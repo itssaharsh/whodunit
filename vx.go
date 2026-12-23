@@ -9,8 +9,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"regexp"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 )
 
@@ -22,6 +25,7 @@ func vx(in io.Reader, args ...string) (string, error) {
 	c := exec.CommandContext(ctx, "vx", args...)
 	var out, bad bytes.Buffer
 	c.Stdin, c.Stdout, c.Stderr = in, &out, &bad
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // Ctrl-C is for whodunit, which cleans up with this very command
 	if err := c.Run(); err != nil {
 		return out.String(), fmt.Errorf("vx %s: %w: %s", strings.Join(args[:min(3, len(args))], " "), err, strings.TrimSpace(bad.String()))
 	}
@@ -37,9 +41,13 @@ func vxJSON(into any, args ...string) error {
 }
 
 type named struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID     string            `json:"id"`
+	Name   string            `json:"name"`
+	Labels map[string]string `json:"labels"`
 }
+
+// label is on all that whodunit makes: on a point it names the recording, on a fork and its disk their point.
+const label = "whodunit"
 
 // inside runs a command in a machine and gives back what it wrote.
 func inside(machine string, command ...string) (string, error) {
@@ -89,7 +97,13 @@ func pastNetwork() (string, error) {
 // A fork is the machine as it was at a point, running on its own, its gate shut.
 type fork struct{ id, address string }
 
+// changing is held while a fork is made or dropped. A question that is stopped takes it for good, so no fork is made
+// after the sweep.
+var changing sync.Mutex
+
 func newFork(point, network string) (*fork, error) {
+	changing.Lock()
+	defer changing.Unlock()
 	var p struct {
 		Disks []struct {
 			Disk string `json:"disk"`
@@ -102,25 +116,31 @@ func newFork(point, network string) (*fork, error) {
 		return nil, errors.New("the point has no disk: " + point)
 	}
 	var disk, made named
-	if err := vxJSON(&disk, "disk", "copy", p.Disks[0].Disk, "--name", "whodunit-fork"); err != nil {
+	if err := vxJSON(&disk, "disk", "copy", p.Disks[0].Disk, "--name", "whodunit-fork", "--label", label+"="+point); err != nil {
 		return nil, err
 	}
 	if _, err := vx(nil, "disk", "wait", disk.ID); err != nil {
 		return nil, err
 	}
-	if err := vxJSON(&made, "machine", "create", disk.ID, "--point", point, "--name", "whodunit-fork", "--net", "eth0="+network, "--egress", "eth0=none", "--wait"); err != nil {
+	if err := vxJSON(&made, "machine", "create", disk.ID, "--point", point, "--name", "whodunit-fork", "--label", label+"="+point, "--net", "eth0="+network, "--egress", "eth0=none", "--wait"); err != nil {
 		vx(nil, "disk", "remove", disk.ID)
 		return nil, err
 	}
 	address, err := addressOf(made.ID)
 	if err != nil {
-		(&fork{id: made.ID}).drop()
+		(&fork{id: made.ID}).remove()
 		return nil, err
 	}
 	return &fork{made.ID, address}, nil
 }
 
 func (f *fork) drop() {
+	changing.Lock()
+	defer changing.Unlock()
+	f.remove()
+}
+
+func (f *fork) remove() {
 	if _, err := vx(nil, "machine", "stop", f.id, "--force", "--wait"); err != nil {
 		fmt.Fprintln(os.Stderr, "whodunit: a fork is left behind:", err)
 		return
@@ -128,6 +148,46 @@ func (f *fork) drop() {
 	if _, err := vx(nil, "machine", "remove", f.id, "--disks", "boot"); err != nil {
 		fmt.Fprintln(os.Stderr, "whodunit: a fork is left behind:", err)
 	}
+}
+
+// sweep removes the forks of these points, and the disks that were to be one's: what a killed question leaves behind.
+func sweep(points []place) {
+	of := map[string]bool{}
+	for _, p := range points {
+		of[p.ID] = true
+	}
+	var there struct {
+		Machines []named `json:"machines"`
+		Disks    []named `json:"disks"`
+	}
+	if err := vxJSON(&there, "machine", "list"); err != nil {
+		fmt.Fprintln(os.Stderr, "whodunit:", err)
+	}
+	for _, m := range there.Machines {
+		if of[m.Labels[label]] {
+			(&fork{id: m.ID}).remove()
+		}
+	}
+	if err := vxJSON(&there, "disk", "list"); err != nil {
+		fmt.Fprintln(os.Stderr, "whodunit:", err)
+	}
+	for _, d := range there.Disks {
+		if of[d.Labels[label]] {
+			vx(nil, "disk", "remove", d.ID)
+		}
+	}
+}
+
+// sweepWhenStopped is for Ctrl-C and kill: they end a question, and its forks must go with it.
+func sweepWhenStopped(points []place) {
+	told := make(chan os.Signal, 1)
+	signal.Notify(told, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-told
+		changing.Lock()
+		sweep(points)
+		os.Exit(130)
+	}()
 }
 
 // thaw lets the server in a fork run. It has been frozen since the fork began, so that time does not change it.

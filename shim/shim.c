@@ -50,10 +50,14 @@ struct shared {
   uint64_t stacks; /* where the shim's stacks are, one for each slot; the lower half is for the handler of a dying thread */
   uint32_t died;   /* the signal the server dies of */
   uint32_t let_go; /* it may */
-  uint64_t unused[3];
+  uint32_t agent;  /* the server's parent, for as long as there is one to let it go on */
+  uint32_t unused[5];
   struct slot slot[SLOTS];
 };
 #define MAGIC 0x57484f31
+#ifndef AREA
+#define AREA "/run/whodunit/shim"
+#endif
 _Static_assert(sizeof(struct shared) == 4096, "shim.go counts on it");
 
 static struct shared *all;
@@ -139,7 +143,7 @@ static void watch_death(void);
 __attribute__((constructor)) static void attach(void) {
   if (real_clock) return;
   find_clock();
-  long fd = S3(SYS_open, "/run/whodunit/shim", O_RDWR | O_CLOEXEC, 0);
+  long fd = S3(SYS_open, AREA, O_RDWR | O_CLOEXEC, 0);
   if (fd < 0) return;
   struct shared *s = (void *)S6(SYS_mmap, 0, sizeof *s + (uint64_t)SLOTS * RING, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   S1(SYS_close, fd);
@@ -158,6 +162,13 @@ __attribute__((constructor)) static void attach(void) {
 }
 
 static inline uint32_t mode(void) { return __atomic_load_n(&all->mode, __ATOMIC_ACQUIRE); }
+
+/* A frozen thread waits here for the agent. If the agent is gone nobody will let the server go on, so it goes on by
+ * itself, and nothing more is written down. */
+static void await_agent(void) {
+  nap(1000000);
+  if ((uint32_t)S0(SYS_getppid) != all->agent) __atomic_store_n(&all->mode, OFF, __ATOMIC_RELEASE);
+}
 
 /* take_stack gives a thread its slot and its stack, at its first call. */
 __attribute__((used)) void take_stack(void) {
@@ -212,7 +223,7 @@ static uint32_t enter(void) {
   uint32_t m;
   while ((m = mode()) == HOLD || m == FREEZE) {
     __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
-    nap(1000000);
+    await_agent();
   }
   __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
   return m;
@@ -250,7 +261,7 @@ static uint32_t back(char kind, const void *a, uint64_t an, const void *b, uint6
   self->out = (uint64_t)out;
   self->size = size > 0 ? size : 0;
   uint32_t m;
-  while ((m = mode()) == FREEZE) nap(1000000);
+  while ((m = mode()) == FREEZE) await_agent();
   __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
   if (m != RECORD && m != HOLD) return m;
   note(kind, a, an, b, bn);
@@ -638,7 +649,7 @@ static void dying(int sig, siginfo_t *why, void *context) {
     self->size = 0;
     __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
     __atomic_compare_exchange_n(&all->died, &nobody, (uint32_t)sig, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
-    while (!__atomic_load_n(&all->let_go, __ATOMIC_ACQUIRE) && mode() != OFF) nap(1000000);
+    while (!__atomic_load_n(&all->let_go, __ATOMIC_ACQUIRE) && mode() != OFF) await_agent();
   }
   over = 1;
   for (int i = 0; i < FATAL; i++) real_action(fatal[i], &theirs[i], 0);

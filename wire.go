@@ -121,6 +121,7 @@ func readLog(r io.Reader, do func(entry)) error {
 // A recording is a directory: about.json, and the log in parts, log-000001 and on. A part begins just before a point.
 type recording struct {
 	Machine string   `json:"machine"`
+	ID      string   `json:"id"` // the label of its points
 	Token   []byte   `json:"token"`
 	Command []string `json:"command"`
 	dir     string

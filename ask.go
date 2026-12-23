@@ -368,6 +368,7 @@ func askMain(args []string) error {
 	if err != nil {
 		return err
 	}
+	sweepWhenStopped(all)
 	if all, err = usable(all); err != nil {
 		return err
 	}
@@ -619,6 +620,7 @@ func proveMain(args []string) error {
 	if err != nil {
 		return err
 	}
+	sweepWhenStopped(all)
 	if all, err = usable(all); err != nil {
 		return err
 	}

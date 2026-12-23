@@ -44,7 +44,7 @@ func layout() (all []region, left []span, own int, err error) {
 		return nil, nil, 0, err
 	}
 	proc := "/proc/" + strings.TrimSpace(string(b))
-	s, err := openShim(os.O_RDWR)
+	s, err := openShim(shimArea)
 	if err != nil {
 		return nil, nil, 0, err
 	}

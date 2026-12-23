@@ -281,7 +281,7 @@ func recordMain(args []string) error {
 	if *machine == "" || fs.NArg() == 0 || *limit <= 0 {
 		return errors.New("usage: whodunit record -machine ID [flags] -- SERVER [ARGS]")
 	}
-	rec := recording{Machine: *machine, Token: make([]byte, tokenSize), Command: fs.Args(), dir: *dir}
+	rec := recording{Machine: *machine, ID: strings.ToLower(rand.Text()), Token: make([]byte, tokenSize), Command: fs.Args(), dir: *dir}
 	if len(rec.parts()) > 0 {
 		return fmt.Errorf("%s holds a recording already: whodunit forget -dir %s, or give another -dir", *dir, *dir)
 	}
@@ -321,7 +321,7 @@ func recordMain(args []string) error {
 
 	quit, served := make(chan struct{}), make(chan error, 1)
 	go func() { served <- r.serve(quit) }()
-	if err := warm(*machine); err != nil {
+	if err := warm(rec); err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -330,7 +330,7 @@ func recordMain(args []string) error {
 		ctx, stop = context.WithTimeout(ctx, *length)
 		defer stop()
 	}
-	taken := captures(ctx, r, c, *machine, *every, served)
+	taken := captures(ctx, r, c, *every, served)
 	close(quit)
 	err = <-served
 	fmt.Printf("%d points; %d packets in, %d out, %.1f MB of log\n", taken, r.in, r.packets, float64(r.bytes)/1e6)
@@ -342,15 +342,15 @@ func recordMain(args []string) error {
 
 // warm takes a point and lets it go, before the server has clients. The first point copies all the memory in use, which
 // can take seconds; those after it copy only what has changed.
-func warm(machine string) error {
-	memory, err := memoryOf(machine)
+func warm(rec recording) error {
+	memory, err := memoryOf(rec.Machine)
 	if err != nil {
 		return err
 	}
 	if why, err := tight(room(memory)); err != nil || why != "" {
 		return nil // captures says so, and the server is recorded without points
 	}
-	id, err := takePoint(machine)
+	id, err := takePoint(rec)
 	if err == nil {
 		removePoints([]string{id})
 	}
@@ -360,9 +360,9 @@ func warm(machine string) error {
 // room is what must be free in the pool before a point is taken: enough for two.
 func room(memory uint64) int64 { return int64(2*memory + 2<<30) }
 
-func takePoint(machine string) (id string, err error) {
+func takePoint(rec recording) (id string, err error) {
 	var p named
-	if err := vxJSON(&p, "machine", "capture", machine, "--name", "whodunit"); err != nil {
+	if err := vxJSON(&p, "machine", "capture", rec.Machine, "--name", "whodunit", "--label", label+"="+rec.ID); err != nil {
 		return "", err
 	}
 	if _, err := vx(nil, "point", "wait", p.ID); err != nil {
@@ -374,10 +374,10 @@ func takePoint(machine string) (id string, err error) {
 
 // captures takes a point at once and then every so often, each at a place in the recording that is exact: the gate is shut
 // first. It says where the server is after the first point, so nothing a client does is older than the recording.
-func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, every time.Duration, served chan error) (taken int) {
+func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Duration, served chan error) (taken int) {
 	next := time.NewTimer(0)
 	defer next.Stop()
-	memory, err := memoryOf(machine)
+	memory, err := memoryOf(r.rec.Machine)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "whodunit:", err)
 		return 0
@@ -386,7 +386,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 	var firsts, chapter []string
 	for n, died := 0, uint64(0); died == 0; n++ {
 		if n == 1 {
-			fmt.Printf("recording %s: the server is at %s, a point every %s\n", machine, serverSide, every)
+			fmt.Printf("recording %s: the server is at %s, a point every %s\n", r.rec.Machine, serverSide, every)
 		}
 		select {
 		case <-ctx.Done():
@@ -444,7 +444,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 			fmt.Fprintln(os.Stderr, "whodunit: the log cannot be written:", err)
 			return taken
 		}
-		p, err := r.capture(c, machine)
+		p, err := r.capture(c)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
 			continue
@@ -456,7 +456,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 }
 
 // capture takes one point and notes it.
-func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error) {
+func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	r.mu.Lock()
 	r.shutAt, r.late = time.Now(), false
 	r.mu.Unlock()
@@ -465,7 +465,7 @@ func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error
 		return "", err
 	}
 	at := time.Now().UnixNano()
-	if id, err = takePoint(machine); err != nil {
+	if id, err = takePoint(r.rec); err != nil {
 		return "", err
 	}
 	r.mu.Lock()
@@ -611,7 +611,8 @@ func startAgent(rec recording) error {
 	return nil
 }
 
-// forgetMain removes a recording and its points.
+// forgetMain removes a recording with its points, also one that a killed recorder had no time to write down, and what
+// killed questions left.
 func forgetMain(args []string) error {
 	fs := flag.NewFlagSet("forget", flag.ExitOnError)
 	dir := fs.String("dir", "recording", "the recording")
@@ -620,7 +621,14 @@ func forgetMain(args []string) error {
 	if err != nil {
 		return err
 	}
-	for _, p := range all {
+	sweep(all)
+	var there struct {
+		Points []named `json:"points"`
+	}
+	if err := vxJSON(&there, "point", "list", "--label", label+"="+rec.ID); err != nil {
+		return err
+	}
+	for _, p := range there.Points {
 		removePoints([]string{p.ID})
 	}
 	// Only what whodunit wrote: the directory may be somebody's.

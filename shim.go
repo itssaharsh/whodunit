@@ -50,8 +50,8 @@ type shimSlot struct {
 type shimShared struct {
 	magic, mode, used, owner uint32
 	turn, stacks             uint64
-	died, letGo              uint32
-	_                        [3]uint64
+	died, letGo, agent       uint32
+	_                        [5]uint32
 	slot                     [shimSlots]shimSlot
 }
 
@@ -67,16 +67,16 @@ func makeShim() (*shim, error) {
 		return nil, err
 	}
 	os.Remove(shimArea)
-	s, err := openShim(os.O_RDWR | os.O_CREATE)
+	s, err := openShim(shimArea)
 	if err != nil {
 		return nil, err
 	}
-	s.magic, s.mode = shimMagic, modeRecord
+	s.magic, s.mode, s.agent = shimMagic, modeRecord, uint32(os.Getpid())
 	return s, nil
 }
 
-func openShim(flags int) (*shim, error) {
-	f, err := os.OpenFile(shimArea, flags, 0o600)
+func openShim(path string) (*shim, error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err
 	}
