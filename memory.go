@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -32,19 +33,20 @@ const (
 	deadStack  = "below the end of a thread's stack, where no program may read"
 	processor  = "where the kernel writes which processor a thread runs on (rseq)"
 	ownStack   = "on the stacks of whodunit's shim, which are not the server's"
+	ownMemory  = "in the file and the data of whodunit's shim: the answers it writes down, not the server's memory"
 	nextAnswer = "what the kernel had already put down for a call that had not come back: it belongs after the point"
 )
 
-// layout lists the server's writable regions, and what to leave out of them.
-func layout() (all []region, left []span, err error) {
+// layout lists the server's writable regions, what to leave out of them, and how many bytes the shim itself has mapped.
+func layout() (all []region, left []span, own int, err error) {
 	b, err := os.ReadFile(pidFile)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
 	proc := "/proc/" + strings.TrimSpace(string(b))
 	s, err := openShim(os.O_RDWR)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
 	// Where each thread's stack ends: at its call into the shim if it stands there, else at its stack pointer.
 	var ends []uint64
@@ -71,17 +73,21 @@ func layout() (all []region, left []span, err error) {
 			ends = append(ends, sp-128) // the ABI lets a function use 128 bytes below its stack pointer
 		}
 	}
-	maps, err := os.ReadFile(proc + "/maps")
+	lines, err := os.ReadFile(proc + "/maps")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
-	for _, line := range strings.Split(string(maps), "\n") {
+	for _, line := range strings.Split(string(lines), "\n") {
 		f := strings.Fields(line)
-		if len(f) < 5 || f[1][1] != 'w' || (len(f) > 5 && strings.Contains(f[5], "/whodunit")) {
+		if len(f) < 5 || f[1][1] != 'w' {
 			continue
 		}
 		var r region
 		fmt.Sscanf(f[0], "%x-%x", &r.From, &r.To)
+		if len(f) > 5 && strings.Contains(f[5], "/whodunit") {
+			own += int(r.To - r.From)
+			continue
+		}
 		if len(f) > 5 {
 			r.Name = f[5]
 		}
@@ -92,7 +98,7 @@ func layout() (all []region, left []span, err error) {
 		}
 		all = append(all, r)
 	}
-	return all, left, nil
+	return all, left, own, nil
 }
 
 // memoryMain runs inside a machine: it writes the server's writable memory to standard output. First a line that
@@ -100,7 +106,7 @@ func layout() (all []region, left []span, err error) {
 func memoryMain([]string) error {
 	var im image
 	var err error
-	im.Regions, im.Left, err = layout()
+	im.Regions, im.Left, im.Own, err = layout()
 	if err != nil {
 		return err
 	}
@@ -152,6 +158,7 @@ func memoryMain([]string) error {
 type image struct {
 	Regions []region
 	Left    []span
+	Own     int                 // bytes of the shim's own mappings, which are not read at all
 	pages   []map[uint64][]byte // for each region
 }
 
@@ -210,11 +217,41 @@ type word struct {
 	a, b   uint64
 }
 
-// A verdict on two memories: every byte is compared, and every word that differs is in one of the two lists.
+// A verdict on two memories: every byte is either compared or left out for a reason.
 type memoryVerdict struct {
-	Compared int            // bytes
-	Differ   []word         // words that differ
-	Left     map[string]int // words that differ where that means nothing, by the reason
+	Compared int    // bytes
+	Differ   []word // words that differ
+	Left     leftOut
+}
+
+// leftOut is what was not compared, by the reason: how many bytes, and how many words among them differ.
+type leftOut map[string]struct{ Bytes, Differ int }
+
+func (l leftOut) add(why string, bytes, differ int) {
+	x := l[why]
+	x.Bytes, x.Differ = x.Bytes+bytes, x.Differ+differ
+	l[why] = x
+}
+
+// also takes in what another replay left out: the most bytes in one replay, and all the words that differ.
+func (l leftOut) also(more leftOut) {
+	for why, m := range more {
+		x := l[why]
+		x.Bytes, x.Differ = max(x.Bytes, m.Bytes), x.Differ+m.Differ
+		l[why] = x
+	}
+}
+
+func (l leftOut) String() string {
+	s := "left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):\n"
+	for _, why := range slices.Sorted(maps.Keys(l)) {
+		found := fmt.Sprintf("%d words differed there in all", l[why].Differ)
+		if why == ownMemory {
+			found = "not read at all"
+		}
+		s += fmt.Sprintf("  %d bytes %s; %s\n", l[why].Bytes, why, found)
+	}
+	return s
 }
 
 func (v *memoryVerdict) String() string {
@@ -235,8 +272,8 @@ func compare(real, fork *image) (*memoryVerdict, error) {
 	if len(real.Regions) != len(fork.Regions) {
 		return nil, fmt.Errorf("the server has %d writable regions, not %d", len(fork.Regions), len(real.Regions))
 	}
-	left := append(slices.Clone(real.Left), fork.Left...)
-	v := &memoryVerdict{Left: map[string]int{}}
+	v := &memoryVerdict{Left: leftOut{}}
+	v.Left.add(ownMemory, real.Own, 0)
 	for i, r := range real.Regions {
 		if s := fork.Regions[i]; r != s {
 			return nil, fmt.Errorf("the region %x-%x %s is %x-%x %s in the fork", r.From, r.To, r.Name, s.From, s.To, s.Name)
@@ -246,7 +283,6 @@ func compare(real, fork *image) (*memoryVerdict, error) {
 			if p == nil && q == nil {
 				continue
 			}
-			v.Compared += page
 			// A page that does not exist reads as zeros.
 			if p == nil {
 				p = nothing
@@ -254,17 +290,22 @@ func compare(real, fork *image) (*memoryVerdict, error) {
 			if q == nil {
 				q = nothing
 			}
-			if bytes.Equal(p, q) {
+			if bytes.Equal(p, q) && !touches(real.Left, at) && !touches(fork.Left, at) {
+				v.Compared += page
 				continue
 			}
 			for o := uint64(0); o < page; o += 8 {
 				x, y := binary.LittleEndian.Uint64(p[o:]), binary.LittleEndian.Uint64(q[o:])
-				if x == y {
+				differ := 0
+				if x != y {
+					differ = 1
+				}
+				if why := reason(real.Left, fork.Left, at+o); why != "" {
+					v.Left.add(why, 8, differ)
 					continue
 				}
-				if why := reason(left, at+o); why != "" {
-					v.Left[why]++
-				} else {
+				v.Compared += 8
+				if differ == 1 {
 					v.Differ = append(v.Differ, word{r.Name, at + o, x, y})
 				}
 			}
@@ -273,8 +314,24 @@ func compare(real, fork *image) (*memoryVerdict, error) {
 	return v, nil
 }
 
-// reason says why the word at an address is left out: all of it must be in one span. It is empty if it is not.
-func reason(left []span, at uint64) string {
+func touches(left []span, at uint64) bool {
+	return slices.ContainsFunc(left, func(s span) bool { return s.From < at+page && s.To > at })
+}
+
+// reason says why the word at an address is left out. It is empty if it is not. Stack counts as dead only where it is
+// dead in both: a fork that stands at another depth than the real server is not at the same place.
+func reason(real, fork []span, at uint64) string {
+	a, b := within(real, at), within(fork, at)
+	for _, why := range []string{a, b} {
+		if why != "" && (why != deadStack || a == b) {
+			return why
+		}
+	}
+	return ""
+}
+
+// within says which span holds the whole word at an address.
+func within(left []span, at uint64) string {
 	for _, s := range left {
 		if at >= s.From && at+8 <= s.To {
 			return s.Why

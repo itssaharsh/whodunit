@@ -6,11 +6,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"maps"
 	"net"
 	"os"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -292,7 +290,7 @@ func askMain(args []string) error {
 		return err
 	}
 	var found []write
-	left := map[string]int{}
+	left := leftOut{}
 	for i := 1; i <= *times; i++ {
 		w, o, m, err := replayWatched(rec, window, network, v, bad, truth)
 		if err != nil {
@@ -300,9 +298,7 @@ func askMain(args []string) error {
 		}
 		fmt.Printf("replay %d: %s; %s; %s\n", i, w.line(), o, m)
 		found = append(found, w)
-		for why, n := range m.Left {
-			left[why] = max(left[why], n)
-		}
+		left.also(m.Left)
 	}
 	for _, w := range found[1:] {
 		if w.line() != found[0].line() || w.given != found[0].given {
@@ -324,15 +320,8 @@ func askMain(args []string) error {
 		against = "the same replies, the same writable memory, word for word, and the same answer to the check"
 	}
 	fmt.Printf("checked: %d of %d replays ended as the real machine did: %s; %.1f s in all\n", *times, *times, against, time.Since(began).Seconds())
-	sayLeft(left)
+	fmt.Print(left)
 	return nil
-}
-
-// sayLeft says what a comparison of memories left out, and why.
-func sayLeft(left map[string]int) {
-	for _, why := range slices.Sorted(maps.Keys(left)) {
-		fmt.Printf("left out of the memory: %d words %s\n", left[why], why)
-	}
 }
 
 // A truth is how the real server stood at a point.
@@ -429,10 +418,16 @@ func usable(all []place) (there []place, err error) {
 	for _, p := range list.Points {
 		have[p.ID] = true
 	}
+	moving := 0
 	for _, p := range all {
 		if have[p.ID] && p.Still {
 			there = append(there, p)
+		} else if have[p.ID] {
+			moving++
 		}
+	}
+	if moving > 0 {
+		fmt.Printf("%d points are not used: the server did not stand still there\n", moving)
 	}
 	return there, nil
 }
@@ -457,8 +452,8 @@ func proveMain(args []string) error {
 	if err != nil {
 		return err
 	}
-	same, tried := 0, 0
-	left := map[string]int{}
+	same, tried, untouched := 0, 0, 0
+	left := leftOut{}
 	for i := 0; i+1 < len(all) && (*most == 0 || tried < *most); i++ {
 		tried++
 		verdict := "SAME"
@@ -477,7 +472,11 @@ func proveMain(args []string) error {
 			}
 			defer f.drop()
 			if *spoil {
-				fmt.Println("changed", w.spoil())
+				what, ok := w.spoil()
+				fmt.Println("changed", what)
+				if !ok {
+					untouched++
+				}
 			}
 			o, err := play(f, rec.Token, w, *speed)
 			if err != nil {
@@ -488,9 +487,7 @@ func proveMain(args []string) error {
 				return o, err
 			}
 			verdict += ", " + m.String()
-			for why, n := range m.Left {
-				left[why] += n
-			}
+			left.also(m.Left)
 			return o, nil
 		}()
 		if err != nil {
@@ -501,12 +498,16 @@ func proveMain(args []string) error {
 		fmt.Printf("%2d -> %2d: %s; %s\n", i, i+1, o, verdict)
 	}
 	fmt.Printf("%d of %d windows the same\n", same, tried)
-	sayLeft(left)
+	if untouched > 0 {
+		fmt.Printf("%d of these had no request to change a byte in\n", untouched)
+	}
+	fmt.Print(left)
 	return nil
 }
 
 // spoil changes one byte near the end of the longest packet for the server in the window's second half, and says which.
-func (w *window) spoil() string {
+// It is false if there was nothing to change.
+func (w *window) spoil() (string, bool) {
 	longest := -1
 	for i, x := range w.log {
 		if x.kind == 'I' && x.n > w.from.n+(w.to.n-w.from.n)/2 && (longest < 0 || len(x.body) > len(w.log[longest].body)) {
@@ -514,16 +515,16 @@ func (w *window) spoil() string {
 		}
 	}
 	if longest < 0 {
-		return "nothing"
+		return "nothing", false
 	}
 	b := w.log[longest].body
 	s, ok := parse(b, false)
 	if !ok || s.payload < 4 {
-		return "nothing: no packet carries anything"
+		return "nothing: no packet carries anything", false
 	}
 	was := words(b)
 	b[len(b)-3] ^= 1
 	binary.BigEndian.PutUint16(b[s.head+16:], 0)
 	binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
-	return fmt.Sprintf("packet %d from %s to %s", w.log[longest].n, was, words(b))
+	return fmt.Sprintf("packet %d from %s to %s", w.log[longest].n, was, words(b)), true
 }
