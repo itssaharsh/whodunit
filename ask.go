@@ -571,14 +571,20 @@ func replayWatched(rec recording, window *window, network string, v variable, ho
 	if m, err = f.against(t, o, rec.Token); err != nil {
 		return w, o, m, err
 	}
-	i := len(all) // the first write since when it has been so
-	for i > 0 && holds(all[i-1].value) {
-		i--
-	}
+	i := since(all, holds)
 	if i == len(all) {
 		return w, o, m, errors.New("no write of it was caught here: the kernel or another process wrote it, or it was so already")
 	}
 	return all[i], o, m, nil
+}
+
+// since finds the write from which on it has been so: the first of the last writes that all make it true.
+func since(all []write, holds func(uint64) bool) int {
+	i := len(all)
+	for i > 0 && holds(all[i-1].value) {
+		i--
+	}
+	return i
 }
 
 // usable leaves out points that are gone, and those where the server did not stand still.

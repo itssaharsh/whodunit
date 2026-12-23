@@ -17,8 +17,9 @@ func reply(flags byte, seq, acked uint32, body string) []byte {
 	return p
 }
 
-// fakeFork plays an agent in a fork whose kernel picked 5000 where the real one had picked 1000. A lossy one loses its answer once.
-func fakeFork(t *testing.T, token []byte, answer string, lossy bool) (acks chan uint32) {
+// fakeFork plays an agent in a fork whose kernel picked 5000 where the real one had picked 1000. On its way one thing is
+// lost once: its answer, the last packet before the answer, the word to open the gate, or the word that it is open.
+func fakeFork(t *testing.T, token []byte, answer, lost string) (acks chan uint32) {
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: agentPort})
 	if err != nil {
 		t.Skip("the agent's port is taken here:", err)
@@ -29,6 +30,7 @@ func fakeFork(t *testing.T, token []byte, answer string, lossy bool) (acks chan 
 		buf := make([]byte, 65536)
 		var in, out uint64
 		var last message
+		shut := true
 		for {
 			n, from, err := c.ReadFromUDP(buf)
 			if err != nil {
@@ -36,14 +38,31 @@ func fakeFork(t *testing.T, token []byte, answer string, lossy bool) (acks chan 
 			}
 			m, _ := decode(buf[:n], token)
 			say := func(m message) { c.WriteToUDP(m.encode(token), from) }
+			lose := func(what string) bool {
+				if lost != what {
+					return false
+				}
+				lost = ""
+				return true
+			}
 			switch m.kind {
+			case 'G':
+				if !lose("open it") {
+					shut = false
+					if !lose("it is open") {
+						say(message{'O', in, out, 0, nil})
+					}
+				}
 			case 'Q':
 				say(message{'R', in, out, 1, nil})
 			case 'H':
 				say(message{'S', in, out, 0, nil})
 			case 'D':
-				in = m.a
 				s, _ := parse(m.body, false)
+				if shut || m.a <= in || s.payload > 0 && lose("packet") {
+					continue
+				}
+				in = m.a
 				acks <- s.ack
 				switch {
 				case s.flags&syn != 0:
@@ -53,7 +72,7 @@ func fakeFork(t *testing.T, token []byte, answer string, lossy bool) (acks chan 
 					time.Sleep(20 * time.Millisecond) // the client's next packet must wait for this
 					out++
 					last = message{'E', out, in, 0, reply(ack, 5001, 105, answer)}
-					if !lossy {
+					if !lose("answer") {
 						say(last)
 					}
 				}
@@ -78,12 +97,12 @@ func TestPlay(t *testing.T) {
 		{'I', 5, 4, 0, packet(ack, 105, 1005, "")},
 	}
 	for _, c := range []struct {
-		answer                       string
-		lossy                        bool
+		answer, lost                 string
 		same, other, missing, forced int
-	}{{"PONG", false, 4, 0, 0, 0}, {"PONG", true, 4, 0, 0, 0}, {"PANG", false, 3, 1, 0, 0}, {"", false, 0, 0, 4, 1}} {
-		t.Run("the fork says "+c.answer, func(t *testing.T) {
-			acks := fakeFork(t, token, c.answer, c.lossy)
+	}{{"PONG", "", 4, 0, 0, 0}, {"PONG", "answer", 4, 0, 0, 0}, {"PONG", "packet", 4, 0, 0, 0}, {"PONG", "open it", 4, 0, 0, 0}, {"PONG", "it is open", 4, 0, 0, 0},
+		{"PANG", "", 3, 1, 0, 0}, {"", "", 0, 0, 4, 1}} {
+		t.Run("the fork says "+c.answer+", lost: "+c.lost, func(t *testing.T) {
+			acks := fakeFork(t, token, c.answer, c.lost)
 			w, err := between(each(log), place{}, place{n: 4, e: 2})
 			if err != nil {
 				t.Fatal(err)
@@ -105,9 +124,14 @@ func TestPlay(t *testing.T) {
 			}
 		})
 	}
-	fakeFork(t, token, "", false)
-	if _, err := play(&fork{"test", "127.0.0.1"}, token, &window{from: place{n: 1}, to: place{n: 4, e: 2}}, 1); err == nil {
-		t.Fatal("a fork of another point was taken")
+	fakeFork(t, token, "", "")
+	if _, err := play(&fork{"test", "127.0.0.1"}, token, &window{from: place{n: 1}, to: place{n: 4, e: 2}}, 1); err == nil || !strings.Contains(err.Error(), "the fork is at") {
+		t.Fatal("a fork of another point was taken:", err)
+	}
+	for _, bad := range []outcome{{Forced: 1}, {Other: 1}, {Missing: 1}} {
+		if bad.faithful() {
+			t.Errorf("%+v is taken for faithful", bad)
+		}
 	}
 }
 
@@ -122,6 +146,7 @@ func each(log []entry) func(func(entry)) error {
 
 func TestBetween(t *testing.T) {
 	log := []entry{
+		{'I', 0, 1, 0, packet(ack, 1, 1, "before")},
 		{'E', 0, 1, 1, reply(ack, 1000, 1, "old")},
 		{'X', 0, 0, 0, []byte("abcd")},
 		{'I', 0, 2, 0, packet(ack, 1, 1, "in")},
@@ -140,7 +165,7 @@ func TestBetween(t *testing.T) {
 			t.Fatalf("%+v", d)
 		}
 	}
-	if _, err := between(each(log[3:]), from, to); err == nil {
+	if _, err := between(each(log[4:]), from, to); err == nil {
 		t.Fatal("a packet that is gone was not missed")
 	}
 }
@@ -159,6 +184,19 @@ func TestSaidAgain(t *testing.T) {
 	for _, s := range p.sides {
 		if got := string(s.streams[0].data); got != ":12" {
 			t.Fatalf("%q is expected in the window", got)
+		}
+	}
+}
+
+func TestUnsaid(t *testing.T) {
+	for _, c := range []struct {
+		sent, seq uint32
+		body      string
+		from      uint32
+		left      string
+	}{{5, 5, "new", 5, "new"}, {5, 3, "abNEW", 5, "NEW"}, {9, 3, "old", 6, ""}, {1, 0xffffffff, "abNEW", 1, "NEW"}} {
+		if seq, body := unsaid(c.sent, c.seq, []byte(c.body)); seq != c.from || string(body) != c.left {
+			t.Errorf("of %q at %d, %d said: %q at %d is left, not %q at %d", c.body, c.seq, c.sent, body, seq, c.left, c.from)
 		}
 	}
 }
@@ -248,6 +286,22 @@ func TestCondition(t *testing.T) {
 	}
 	if a, b := signed.show(0xffffff33), plain.show(0xffffff33); a != "-205" || b != "4294967091 (-205 with a sign)" {
 		t.Fatal(a, b)
+	}
+}
+
+func TestSince(t *testing.T) {
+	below := func(x uint64) bool { return int64(x) < 0 }
+	for _, c := range []struct {
+		wrote []int64
+		want  int
+	}{{[]int64{1, 0, -1, -2}, 2}, {[]int64{-1, 0, -1}, 2}, {[]int64{-1, -2}, 0}, {[]int64{-1, 0}, 2}, {nil, 0}} {
+		var all []write
+		for _, x := range c.wrote {
+			all = append(all, write{value: uint64(x)})
+		}
+		if got := since(all, below); got != c.want {
+			t.Errorf("%v: %d, not %d", c.wrote, got, c.want)
+		}
 	}
 }
 

@@ -18,7 +18,7 @@ import (
 //
 //	recorder  D n         the nth packet for the server
 //	          Q           who are you: answered by R
-//	          H           shut the gate: a capture comes; answered by S
+//	          H k         shut the gate: the kth capture comes; answered by S
 //	          Y t o again the answers of thread t are here up to o; again is 1 when the rest must be sent again
 //	          W e         say again what the server in a fork said after its eth packet
 //	          T           let the server in a fork run on its own, the gate still shut; answered by T
@@ -26,7 +26,7 @@ import (
 //	          G _ _ time  open the gate of a fork; its clock starts at time (0: runs on)
 //	agent     E e n       the eth packet the server said, when it had been given n
 //	          R n e fork  what it has let in and out; fork is 1 in a machine started from a point; the body is a standing
-//	          S n e still the gate is shut, at exactly this place; still is 1 when all the server's threads stand still
+//	          S n e c     the gate is shut, at exactly this place; c is 2k, plus 1 when all the server's threads stand still
 //	          X t o       answers thread t has had, from offset o
 //	          O n e late  the gate is open again; late is 1 when no capture came while it was shut
 //	          L n         a packet is missing: send again from n+1

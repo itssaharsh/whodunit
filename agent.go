@@ -39,7 +39,8 @@ type agent struct {
 	seen      *uint64         // in, where a debugger's script can read it
 	peer      unix.Sockaddr
 	shut      bool
-	shutSince int64 // on the monotonic clock
+	held      uint64 // the number of the recorder's word that shut it
+	shutSince int64  // on the monotonic clock
 	shutTime  int64 // on the wall clock
 	fork      bool
 	still     bool     // every thread of the server stood still when the gate was shut
@@ -284,8 +285,11 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		a.peer = from
 		a.say(message{'R', a.in, a.out, a.isFork(), a.standing(a.shim.positions())})
 	case 'H':
+		if !a.fork && !a.shut && m.a == a.held {
+			return // it came twice, and the gate has been shut and open since
+		}
 		if !a.shut {
-			a.shut = true
+			a.shut, a.held = true, m.a
 			if !a.fork {
 				a.still = a.shim.hold()
 				a.at, a.turn = a.shim.positions(), atomic.LoadUint64(&a.shim.turn)
@@ -294,9 +298,9 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 			}
 			a.shutSince, a.shutTime = now(unix.CLOCK_MONOTONIC), now(unix.CLOCK_REALTIME)
 		}
-		var still uint64
+		still := m.a << 1
 		if a.still {
-			still = 1
+			still |= 1
 		}
 		at := a.at
 		if a.fork {
@@ -325,6 +329,10 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		atomic.StoreUint32(&a.shim.mode, modeOff)
 		unix.Sendto(a.udp, message{kind: 'T'}.encode(a.token), 0, from)
 	case 'G':
+		if a.fork && !a.shut { // it is open: only the answer was lost
+			a.say(message{'O', a.in, a.out, 0, nil})
+			return
+		}
 		if a.fork && m.c != 0 {
 			a.rename()
 			a.setClock(int64(m.c))

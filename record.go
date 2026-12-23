@@ -56,6 +56,7 @@ type recorder struct {
 	bytes    uint64
 	heardTo  map[uint64]uint64 // for each thread: up to where its answers are here
 	acked    map[uint64]uint64
+	asked    uint64      // how often the gate was asked to shut
 	late     bool        // the gate opened before the capture came: the point is not at the place it was meant for
 	ended    chan uint64 // the server dies of this signal, or has ended (0)
 	shutAt   time.Time
@@ -241,7 +242,8 @@ func (r *recorder) heard(m message) {
 	}
 }
 
-// ask sends one message to an agent and waits for the answer of a kind.
+// ask sends one message to an agent and waits for the answer of a kind. A shut gate's answer must be to this very message:
+// one that came twice would give the next point the place of the last.
 func ask(c *net.UDPConn, token []byte, m message, kind byte, within time.Duration) (message, error) {
 	buf := make([]byte, 65536)
 	for end := time.Now().Add(within); time.Now().Before(end); {
@@ -258,7 +260,7 @@ func ask(c *net.UDPConn, token []byte, m message, kind byte, within time.Duratio
 				time.Sleep(10 * time.Millisecond) // nobody listens there yet
 				break
 			}
-			if got, ok := decode(buf[:n], token); ok && got.kind == kind {
+			if got, ok := decode(buf[:n], token); ok && got.kind == kind && (kind != 'S' || got.c>>1 == m.a) {
 				return got, nil
 			}
 		}
@@ -460,7 +462,8 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	r.mu.Lock()
 	r.shutAt, r.late = time.Now(), false
 	r.mu.Unlock()
-	s, err := ask(c, r.token, message{kind: 'H'}, 'S', time.Second)
+	r.asked++
+	s, err := ask(c, r.token, message{kind: 'H', a: r.asked}, 'S', time.Second)
 	if err != nil {
 		return "", err
 	}
@@ -475,7 +478,7 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 		removePoints([]string{id})
 		return "", errors.New("virtax took it too late, the server did not wait for it")
 	}
-	here := stop{ID: id, Still: s.c == 1}
+	here := stop{ID: id, Still: s.c&1 == 1}
 	json.Unmarshal(s.body, &here.standing)
 	if !r.complete(here.At) {
 		fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this point cannot end a replay")

@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestRoom(t *testing.T) {
@@ -69,5 +71,38 @@ func TestLogLimit(t *testing.T) {
 	}
 	if files, _ := os.ReadDir(r.rec.dir); len(files) != 2 {
 		t.Fatal(files)
+	}
+}
+
+// A network may deliver an answer twice. The second one must not become the place of the next point.
+func TestPlaceComesOnce(t *testing.T) {
+	token := []byte("12345678")
+	agent, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer agent.Close()
+	go func() {
+		buf := make([]byte, 100)
+		for place := uint64(1); ; place++ {
+			n, from, err := agent.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			m, _ := decode(buf[:n], token)
+			for range 2 {
+				agent.WriteToUDP(message{'S', place, 0, m.a<<1 | 1, nil}.encode(token), from)
+			}
+		}
+	}()
+	c, err := net.DialUDP("udp4", nil, agent.LocalAddr().(*net.UDPAddr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for k := uint64(1); k <= 3; k++ {
+		if s, err := ask(c, token, message{kind: 'H', a: k}, 'S', time.Second); err != nil || s.a != k {
+			t.Fatalf("point %d is put at place %d (%v)", k, s.a, err)
+		}
 	}
 }

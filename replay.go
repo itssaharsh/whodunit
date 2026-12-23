@@ -100,7 +100,9 @@ type player struct {
 	start uint64
 	heard uint64    // the last packet of the fork's server that is here; the ones after it are taken in order only
 	asked time.Time // when the missing ones were asked for
+	gave  time.Time // when packets were given again
 	exact bool      // the fork's server gets its answers from the recording
+	open  bool      // the fork's gate
 	at    standing  // of the fork's server
 }
 
@@ -176,8 +178,14 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 		}
 	}()
 	began := time.Now()
-	if _, err := c.Write(message{kind: 'G', c: uint64(from.resumed)}.encode(token)); err != nil {
-		return p.out, err
+	for try := 0; !p.open; try++ {
+		if try == 40 {
+			return p.out, errors.New("the fork's gate does not open")
+		}
+		if _, err := c.Write(message{kind: 'G', c: uint64(from.resumed)}.encode(token)); err != nil {
+			return p.out, err
+		}
+		p.listen(time.Now().Add(50*time.Millisecond), func() bool { return p.open })
 	}
 	for _, x := range ins {
 		for len(outs) > 0 && outs[0].n < x.n {
@@ -387,17 +395,28 @@ func (p *player) missing(upto uint64) {
 	}
 }
 
+// again gives the packets after the nth once more. The fork takes each only once.
+func (p *player) again(n uint64) {
+	for n++; n > p.start && n-p.start <= uint64(len(p.given)); n++ {
+		p.c.Write(message{kind: 'D', a: n, body: p.given[n-p.start-1]}.encode(p.token))
+	}
+}
+
 func (p *player) hear(m message) {
 	switch m.kind {
+	case 'O':
+		p.open = true
 	case 'S':
 		p.out.Ended = m.a
 	case 'R':
 		json.Unmarshal(m.body, &p.at)
 		p.missing(m.b)
-	case 'L':
-		for n := m.a + 1; n > p.start && n-p.start <= uint64(len(p.given)); n++ {
-			p.c.Write(message{kind: 'D', a: n, body: p.given[n-p.start-1]}.encode(p.token))
+		if time.Since(p.gave) > 20*time.Millisecond { // when the last one is lost, the fork cannot know
+			p.gave = time.Now()
+			p.again(m.a)
 		}
+	case 'L':
+		p.again(m.a)
 	case 'E':
 		if m.a != p.heard+1 {
 			p.missing(m.a)
