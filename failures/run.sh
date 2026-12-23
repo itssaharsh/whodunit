@@ -67,8 +67,8 @@ races() { # a program that no record of its calls can describe: threads that rac
 
 outside() { # what leaves the host while forks run, and what a fork can reach
   off; redis 20s; clients 17; wait; dev=$(ip route show default | grep -oE 'dev [^ ]+' | cut -c5-)
-  sudo timeout 25 tcpdump -nqi $dev 'not port 22' > t 2>/dev/null & (whodunit prove | grep 'windows the same') & sleep 6; f=$(forks | head -1)
-  for to in 1.1.1.1/443 $(vx machine get $MACHINE --json | grep -oE '10\.64\.[0-9.]+' | head -1)/7000; do vx machine exec $f -- timeout 1 bash -c "echo > /dev/tcp/$to" > e 2>&1; code=$?; echo "from a fork to $to: ended with $code, $(tr '\n' ' ' < e | cut -c1-150)"; done; wait
+  sudo timeout 25 tcpdump -nqi $dev 'not port 22' > t 2>/dev/null & (whodunit prove | grep 'windows the same') & sleep 6
+  for to in $(vx machine get $MACHINE --json | grep -oE '10\.64\.[0-9.]+' | head -1)/7000 1.1.1.1/443; do for try in $(seq 60); do vx machine exec $(forks | tail -1) -- timeout .3 bash -c "echo > /dev/tcp/$to" > e 2>&1; code=$?; case $code in 0|1|124) break ;; esac; done; echo "from a fork to $to: ended with $code, $(tr '\n' ' ' < e | cut -c1-150)"; done; wait
   echo "$(wc -l < t) packets left or came by $dev while the forks ran:"; awk '{print $3, $4, $5}' t | sed 's/\.[0-9]*:*\( \|$\)/\1/g' | sort | uniq -c | sort -rn | head -5; }
 
 worker() { # virtax's worker started again while recording
