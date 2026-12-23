@@ -208,7 +208,7 @@ vx machine exec $MACHINE -- sh -c 'apt-get update && apt-get install -y gdb gcc 
 vx machine fs write $MACHINE /root/victim.c --input examples/victim.c
 vx machine exec $MACHINE -- gcc -g -O1 -fno-stack-protector -D_FORTIFY_SOURCE=0 -o /root/victim /root/victim.c
 whodunit record -machine $MACHINE -for 30s -- /root/victim > said &
-until grep recording said; do sleep .2; done    # its first point can take some seconds
+until grep recording said || ! kill -0 $!; do sleep .2; done    # the first point can take some seconds
 python3 examples/victim_load.py 1 25 12; wait
 whodunit ask 'sessions[17].quota'
 
@@ -221,6 +221,8 @@ bash bugs/run.sh
 - `whodunit prove` replays every window of a recording; with `-spoil` it changes a byte in each and has to find it.
 - `-check COMMAND` adds a check of your own, such as `redis-cli debug digest`.
 - `whodunit forget` removes a recording and its points.
+- When `record` ends, the server runs on. Stop it before you record again:
+  `vx machine exec $MACHINE -- sh -c 'pkill whodunit; pkill victim'`.
 
 ## State
 
