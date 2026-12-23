@@ -439,21 +439,26 @@ func proveMain(args []string) error {
 	return nil
 }
 
-// spoiled is the log with the last byte before the line end changed in one request in the middle of a window.
+// spoiled is the log with one byte changed near the end of the longest packet for the server in the window's second half.
 func spoiled(log []entry, from, to place) []entry {
-	log = append([]entry(nil), log...)
+	longest := -1
 	for i, x := range log {
-		if x.kind != 'I' || x.n <= from.n+(to.n-from.n)/2 || x.n > to.n {
-			continue
-		}
-		if s, ok := parse(x.body, false); ok && s.payload > 3 {
-			b := append([]byte(nil), x.body...)
-			b[len(b)-3] ^= 1
-			binary.BigEndian.PutUint16(b[s.head+16:], 0)
-			binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
-			log[i].body = b
-			break
+		if x.kind == 'I' && x.n > from.n+(to.n-from.n)/2 && x.n <= to.n && (longest < 0 || len(x.body) > len(log[longest].body)) {
+			longest = i
 		}
 	}
+	if longest < 0 {
+		return log
+	}
+	b := append([]byte(nil), log[longest].body...)
+	s, ok := parse(b, false)
+	if !ok || s.payload < 4 {
+		return log
+	}
+	b[len(b)-3] ^= 1
+	binary.BigEndian.PutUint16(b[s.head+16:], 0)
+	binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
+	log = append([]entry(nil), log...)
+	log[longest].body = b
 	return log
 }

@@ -9,6 +9,9 @@ import (
 // patience is how long a replay waits for the fork to say what the real server had said by then.
 const patience = 400 * time.Millisecond
 
+// lost is how often a fork may keep silent before the replay gives up on it.
+const lost = 3
+
 // A side is what the replay knows of one connection: what the fork has said on it, and what the recording says.
 type side struct {
 	said    bool
@@ -164,7 +167,9 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 			outs = outs[1:]
 		}
 		p.listen(began.Add(time.Duration(float64(x.time-from.resumed)/speed)), nil)
-		p.settle()
+		if p.settle(); p.out.Forced > lost {
+			return p.out, fmt.Errorf("the fork left the recording near packet %d, %d packets into the window", x.n, p.out.Packets)
+		}
 		body := x.body
 		if s, ok := parse(body, false); ok {
 			side := p.side(s.conn)

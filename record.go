@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -18,6 +19,11 @@ import (
 
 	"golang.org/x/sys/unix"
 )
+
+// mostPoints is how many points one recording takes. A machine's memory on virtax 0.1.19 has at most 64 layers, one
+// for each capture, and every point holds all the layers below its own: removing the oldest points frees none of them.
+// shortcut: a recording ends its points here; chapters (keep each chapter's first point, drop the rest) when longer ones matter.
+const mostPoints = 60
 
 // kept is how many of the last packets for the server can be sent again.
 const kept = 1 << 16
@@ -34,6 +40,8 @@ type recorder struct {
 	err      error
 	packets  uint64
 	bytes    uint64
+	shutAt   time.Time
+	shut     []time.Duration // how long each capture kept the world waiting
 }
 
 func (r *recorder) note(x entry) {
@@ -115,6 +123,11 @@ func (r *recorder) heard(m message) {
 		r.note(entry{'E', time.Now().UnixNano(), m.b, m.a, append([]byte(nil), m.body...)})
 		unix.Write(r.tun, m.body)
 	case 'O':
+		r.mu.Lock()
+		if !r.shutAt.IsZero() {
+			r.shut, r.shutAt = append(r.shut, time.Since(r.shutAt)), time.Time{}
+		}
+		r.mu.Unlock()
 		r.note(entry{'O', time.Now().UnixNano(), m.a, m.b, nil})
 	case 'L':
 		if r.in-min(r.in, m.a) >= kept {
@@ -160,7 +173,6 @@ func recordMain(args []string) error {
 	fs := flag.NewFlagSet("record", flag.ExitOnError)
 	machine := fs.String("machine", "", "the machine the server runs in")
 	every := fs.Duration("every", time.Second, "take a point this often")
-	keep := fs.Int("keep", 50, "keep this many points; older ones are removed")
 	length := fs.Duration("for", 0, "stop after this long (0: until interrupted)")
 	dir := fs.String("dir", "recording", "where the recording goes")
 	fs.Parse(args)
@@ -216,18 +228,18 @@ func recordMain(args []string) error {
 	go func() { served <- r.serve(quit) }()
 	fmt.Printf("recording %s: the server is at %s, a point every %s\n", *machine, serverSide, *every)
 
-	taken := captures(ctx, r, c, *machine, *every, *keep, served)
+	taken := captures(ctx, r, c, *machine, *every, served)
 	close(quit)
 	err = <-served
 	fmt.Printf("%d points; %d packets in, %d out, %.1f MB of log\n", taken, r.in, r.packets, float64(r.bytes)/1e6)
+	if slices.Sort(r.shut); len(r.shut) > 0 {
+		fmt.Printf("the server heard nothing for %d ms at a point (median), %d ms at worst\n", r.shut[len(r.shut)/2].Milliseconds(), r.shut[len(r.shut)-1].Milliseconds())
+	}
 	return err
 }
 
 // captures takes a point every so often, each at a place in the recording that is exact: the gate is shut first.
-func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, every time.Duration, keep int, served chan error) (taken int) {
-	var ids []string
-	var removing sync.WaitGroup
-	defer removing.Wait()
+func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, every time.Duration, served chan error) (taken int) {
 	next := time.NewTicker(every)
 	defer next.Stop()
 	for {
@@ -239,6 +251,9 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 			return taken
 		case <-next.C:
 		}
+		r.mu.Lock()
+		r.shutAt = time.Now()
+		r.mu.Unlock()
 		s, err := ask(c, r.token, message{kind: 'H'}, 'S', time.Second)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
@@ -256,16 +271,9 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 			fmt.Fprintln(os.Stderr, "whodunit: a point failed:", err)
 			continue
 		}
-		if ids = append(ids, p.ID); len(ids) > keep {
-			old := ids[0]
-			ids = ids[1:]
-			removing.Add(1)
-			go func() {
-				defer removing.Done()
-				if _, err := vx(nil, "point", "remove", old); err != nil {
-					fmt.Fprintln(os.Stderr, "whodunit: an old point stays:", err)
-				}
-			}()
+		if taken == mostPoints {
+			fmt.Fprintf(os.Stderr, "whodunit: that was the last of %d points; packets are still recorded\n", taken)
+			next.Stop()
 		}
 	}
 }
