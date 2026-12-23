@@ -31,6 +31,7 @@ type span struct {
 const (
 	deadStack  = "below the end of a thread's stack, where no program may read"
 	processor  = "where the kernel writes which processor a thread runs on (rseq)"
+	ownStack   = "on the stacks of whodunit's shim, which are not the server's"
 	nextAnswer = "what the kernel had already put down for a call that had not come back: it belongs after the point"
 )
 
@@ -48,6 +49,7 @@ func layout() (all []region, left []span, err error) {
 	// Where each thread's stack ends: at its call into the shim if it stands there, else at its stack pointer.
 	var ends []uint64
 	inShim := map[string]bool{}
+	left = append(left, span{s.stacks, s.stacks + shimSlots*shimStack, ownStack})
 	for i := range s.threads() {
 		t := &s.slot[i]
 		if t.parked == 1 {

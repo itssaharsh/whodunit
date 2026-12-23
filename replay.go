@@ -98,8 +98,10 @@ type player struct {
 	out   outcome
 	given [][]byte // from the first packet of the window on, to give again
 	start uint64
-	exact bool     // the fork's server gets its answers from the recording
-	at    standing // of the fork's server
+	heard uint64    // the last packet of the fork's server that is here; the ones after it are taken in order only
+	asked time.Time // when the missing ones were asked for
+	exact bool      // the fork's server gets its answers from the recording
+	at    standing  // of the fork's server
 }
 
 func (p *player) side(c conn) *side {
@@ -111,10 +113,11 @@ func (p *player) side(c conn) *side {
 	return s
 }
 
-// play gives a fork of one place the packets that came after it, up to another place, in the order and at the
-// times of the recording. An incoming packet waits until the fork has said everything the real server had said when
+// play gives a fork of a window's first point the packets that came after it, up to the window's end, in the order of
+// the recording. An incoming packet waits until the fork has said everything the real server had said when
 // it was given that packet, so the fork and the real server see the same order of events.
-func play(f *fork, token []byte, log []entry, from, to place, speed float64) (outcome, error) {
+func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
+	from, to := w.from, w.to
 	c, err := dial(f.address)
 	if err != nil {
 		return outcome{}, err
@@ -134,28 +137,26 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 	if to.Astray != "" {
 		return outcome{}, errors.New("this window cannot be replayed: " + to.Astray)
 	}
-	p := &player{c: c, token: token, in: make(chan message, 1<<16), sides: map[conn]*side{}, start: from.n}
+	p := &player{c: c, token: token, in: make(chan message, 1<<16), sides: map[conn]*side{}, start: from.n, heard: from.e}
+	for c, s := range w.sides {
+		s.streams = []*stream{{}}
+		p.sides[c] = &s
+	}
 	var ins, outs []entry
-	for _, x := range log {
+	for _, x := range w.log {
 		switch x.kind {
 		case 'I':
-			if x.n > from.n && x.n <= to.n {
-				ins = append(ins, x)
-			}
+			ins = append(ins, x)
 		case 'E':
-			if x.e <= from.e {
-				p.before(x)
-			} else if x.e <= to.e {
-				outs = append(outs, x)
-				p.expect(x)
-			}
+			outs = append(outs, x)
+			p.expect(x)
 		}
 	}
 	// With the server's own answers at hand the clock on the wall does not matter: it goes as fast as it can.
 	exact := len(to.At) > 0
 	p.exact = exact
 	if exact {
-		if err := f.feed(log, from, to); err != nil {
+		if err := f.feed(w); err != nil {
 			return p.out, err
 		}
 	}
@@ -241,18 +242,18 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 	return p.out, nil
 }
 
-// feed puts the answers the server had between two places into the fork, where the agent finds them.
-func (f *fork) feed(log []entry, from, to place) error {
+// feed puts the answers the server had in a window into the fork, where the agent finds them.
+func (f *fork) feed(w *window) error {
 	var b bytes.Buffer
-	for _, x := range log {
-		if x.kind != 'X' || x.n >= uint64(len(to.At)) {
+	for _, x := range w.log {
+		if x.kind != 'X' {
 			continue
 		}
 		var low uint64
-		if x.n < uint64(len(from.At)) {
-			low = from.At[x.n]
+		if x.n < uint64(len(w.from.At)) {
+			low = w.from.At[x.n]
 		}
-		first, last := max(x.e, low), min(x.e+uint64(len(x.body)), to.At[x.n])
+		first, last := max(x.e, low), min(x.e+uint64(len(x.body)), w.to.At[x.n])
 		if first < last {
 			if err := (entry{'X', 0, x.n, first, x.body[first-x.e : last-x.e]}).write(&b); err != nil {
 				return err
@@ -260,21 +261,6 @@ func (f *fork) feed(log []entry, from, to place) error {
 		}
 	}
 	return put(f.id, feedFile, "600", &b)
-}
-
-// before learns from what the server said up to the point where each connection stands.
-func (p *player) before(x entry) {
-	s, ok := parse(x.body, true)
-	if !ok || s.flags&rst != 0 {
-		return
-	}
-	d := p.side(s.conn)
-	if s.flags&syn != 0 || !d.said || before(d.sent, s.end()) {
-		d.sent, d.said = s.end(), true
-	}
-	if t := saidAt(x.body, s.head); t != 0 {
-		d.echo = t
-	}
 }
 
 // expect learns what the real server said in the window.
@@ -292,7 +278,20 @@ func (p *player) expect(x entry) {
 		return
 	}
 	at := s.head + int(x.body[s.head+12]>>4)*4
-	d.streams[len(d.streams)-1].put(s.seq, x.body[at:at+s.payload])
+	seq, body := s.seq, x.body[at:at+s.payload]
+	if len(d.streams) == 1 && d.said {
+		seq, body = unsaid(d.sent, seq, body) // said before the window and only said again in it
+	}
+	d.streams[len(d.streams)-1].put(seq, body)
+}
+
+// unsaid leaves out of a packet's bytes those before a number: they were said already.
+func unsaid(sent, seq uint32, body []byte) (uint32, []byte) {
+	if before(seq, sent) {
+		skip := min(int(sent-seq), len(body))
+		return seq + uint32(skip), body[skip:]
+	}
+	return seq, body
 }
 
 // pass moves over one thing the real server said: from here on the fork must have said it too.
@@ -336,8 +335,9 @@ func (p *player) settle() {
 		return
 	}
 	ok := p.listen(time.Now().Add(patience), p.allSettled)
-	// A fork that has its answers may wait a while for its clock to end a wait that began in the real server.
-	for i := 0; p.exact && !ok && i < 10 && p.at.Astray == ""; i++ {
+	// Something may be lost on the way: the answer to Q tells. And a fork that has its answers may wait a while for its
+	// clock to end a wait that began in the real server.
+	for i := 0; !ok && (i < 1 || p.exact && i < 10) && p.at.Astray == ""; i++ {
 		p.c.Write(message{kind: 'Q'}.encode(p.token))
 		ok = p.listen(time.Now().Add(patience), p.allSettled)
 	}
@@ -379,17 +379,31 @@ func (p *player) listen(until time.Time, enough func() bool) bool {
 	}
 }
 
+// missing asks for what the fork's server has said and did not arrive: its packets up to a number should be here.
+func (p *player) missing(upto uint64) {
+	if upto > p.heard && time.Since(p.asked) > 2*time.Millisecond {
+		p.asked = time.Now()
+		p.c.Write(message{kind: 'W', a: p.heard}.encode(p.token))
+	}
+}
+
 func (p *player) hear(m message) {
 	switch m.kind {
 	case 'S':
 		p.out.Ended = m.a
 	case 'R':
 		json.Unmarshal(m.body, &p.at)
+		p.missing(m.b)
 	case 'L':
 		for n := m.a + 1; n > p.start && n-p.start <= uint64(len(p.given)); n++ {
 			p.c.Write(message{kind: 'D', a: n, body: p.given[n-p.start-1]}.encode(p.token))
 		}
 	case 'E':
+		if m.a != p.heard+1 {
+			p.missing(m.a)
+			return
+		}
+		p.heard++
 		s, ok := parse(m.body, true)
 		if !ok {
 			return
@@ -415,11 +429,9 @@ func (p *player) hear(m message) {
 		}
 		at := s.head + int(m.body[s.head+12]>>4)*4
 		if body := m.body[at : at+s.payload]; len(body) > 0 && d.opened < len(d.streams) {
-			// Bytes said before are not counted twice.
 			seq := s.seq
-			if d.said && before(seq, d.sent) {
-				skip := min(int(d.sent-seq), len(body))
-				seq, body = seq+uint32(skip), body[skip:]
+			if d.said {
+				seq, body = unsaid(d.sent, seq, body)
 			}
 			same, other := d.streams[d.opened].compare(seq-d.delta, body)
 			p.out.Same += same

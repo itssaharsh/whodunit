@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"os/signal"
@@ -21,10 +22,15 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// mostPoints is how many points one recording takes. A machine's memory on virtax 0.1.19 has at most 64 layers, one
-// for each capture, and every point holds all the layers below its own: removing the oldest points frees none of them.
-// shortcut: a recording ends its points here; chapters (keep each chapter's first point, drop the rest) when longer ones matter.
-const mostPoints = 60
+// A machine's memory on virtax 0.1.19 has at most 64 layers, one for each capture, and every point holds all the
+// layers below its own. So points come in chapters. When the layers run out, a chapter keeps its first point only, and
+// the layers of the others melt into one. The past gets coarser, not shorter, until there are too many chapters: then
+// all points go and the recording starts over.
+// shortcut: about 20 minutes at a point a second; chapters of chapters when a longer past matters.
+const (
+	mostLayers   = 60
+	mostChapters = 30
+)
 
 // kept is how many of the last packets for the server can be sent again.
 const kept = 1 << 16
@@ -37,7 +43,14 @@ type recorder struct {
 	in       uint64
 	ring     [kept][]byte
 	mu       sync.Mutex
+	rec      recording
+	file     *os.File
 	log      *bufio.Writer
+	parts    []part
+	used     int64 // bytes in all parts
+	limit    int64
+	skip     bool     // the part being written is too large by itself: it is lost, up to the next point
+	gone     []string // points whose part of the log is gone
 	err      error
 	packets  uint64
 	bytes    uint64
@@ -47,13 +60,71 @@ type recorder struct {
 	shut     []time.Duration // how long each capture kept the world waiting
 }
 
+// A part is one file of the log. It begins just before a point, so the oldest part can go without hurting the others.
+type part struct {
+	number int
+	bytes  int64
+	points []string
+}
+
 func (r *recorder) note(x entry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	size := int64(entryHead + len(x.body))
+	r.bytes += uint64(size)
+	if r.skip {
+		return
+	}
 	if err := x.write(r.log); err != nil && r.err == nil {
 		r.err = err
 	}
-	r.bytes += uint64(entryHead + len(x.body))
+	r.parts[len(r.parts)-1].bytes += size
+	for r.used += size; r.used > r.limit; {
+		if len(r.parts) > 1 {
+			r.dropPart()
+			continue
+		}
+		fmt.Fprintf(os.Stderr, "whodunit: the log since the last point is larger than its limit of %.1f GB: it is lost, up to the next point\n", float64(r.limit)/1e9)
+		r.gone = append(r.gone, r.parts[0].points...)
+		r.used, r.parts[0].bytes, r.parts[0].points, r.skip = 0, 0, nil, true
+		r.log.Reset(r.file)
+		if err := r.file.Truncate(0); err != nil && r.err == nil {
+			r.err = err
+		}
+	}
+}
+
+func (r *recorder) dropPart() {
+	p := r.parts[0]
+	if p.number == 1 {
+		fmt.Fprintf(os.Stderr, "whodunit: the log is at its limit of %.1f GB: from now on its oldest part goes, and with it that part of the past\n", float64(r.limit)/1e9)
+	}
+	if err := os.Remove(r.rec.part(p.number)); err != nil && r.err == nil {
+		r.err = err
+	}
+	r.used -= p.bytes
+	r.gone = append(r.gone, p.points...)
+	r.parts = r.parts[1:]
+}
+
+// turn begins a new part of the log.
+func (r *recorder) turn() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	next := 1
+	if n := len(r.parts); n > 0 {
+		next = r.parts[n-1].number + 1
+		if err := errors.Join(r.log.Flush(), r.file.Close()); err != nil {
+			return err
+		}
+	}
+	f, err := os.OpenFile(r.rec.part(next), os.O_CREATE|os.O_WRONLY|os.O_EXCL|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	r.file, r.log, r.skip = f, bufio.NewWriterSize(f, 1<<20), false
+	r.parts = append(r.parts, part{number: next})
+	return nil
 }
 
 func (r *recorder) flush() error {
@@ -197,12 +268,13 @@ func recordMain(args []string) error {
 	every := fs.Duration("every", time.Second, "take a point this often")
 	length := fs.Duration("for", 0, "stop after this long (0: until interrupted)")
 	dir := fs.String("dir", "recording", "where the recording goes")
+	limit := fs.Float64("log", 4, "how many GB the log may take; when it is full, its oldest part goes")
 	fs.Parse(args)
-	if *machine == "" || fs.NArg() == 0 {
+	if *machine == "" || fs.NArg() == 0 || *limit <= 0 {
 		return errors.New("usage: whodunit record -machine ID [flags] -- SERVER [ARGS]")
 	}
 	rec := recording{Machine: *machine, Token: make([]byte, tokenSize), Command: fs.Args(), dir: *dir}
-	if _, err := os.Stat(rec.logPath()); err == nil {
+	if len(rec.parts()) > 0 {
 		return fmt.Errorf("%s holds a recording already: whodunit forget -dir %s, or give another -dir", *dir, *dir)
 	}
 	rand.Read(rec.Token)
@@ -221,12 +293,11 @@ func recordMain(args []string) error {
 	if err := rec.save(); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(rec.logPath(), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
-	if err != nil {
+	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, rec: rec, limit: int64(*limit * 1e9), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
+	if err := r.turn(); err != nil {
 		return err
 	}
-	defer f.Close()
-	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, log: bufio.NewWriterSize(f, 1<<20), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
+	defer func() { r.file.Close() }()
 	if r.udp, err = udpSocket(0); err != nil {
 		return err
 	}
@@ -264,6 +335,13 @@ func recordMain(args []string) error {
 func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, every time.Duration, served chan error) (taken int) {
 	next := time.NewTicker(every)
 	defer next.Stop()
+	memory, err := memoryOf(machine)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "whodunit:", err)
+		return 0
+	}
+	full := ""
+	var firsts, chapter []string
 	for {
 		select {
 		case <-ctx.Done():
@@ -274,40 +352,160 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 		case <-next.C:
 		}
 		r.mu.Lock()
-		r.shutAt = time.Now()
+		gone := r.gone
+		r.gone = nil
 		r.mu.Unlock()
-		s, err := ask(c, r.token, message{kind: 'H'}, 'S', time.Second)
+		removePoints(gone)
+		if len(firsts)+len(chapter) >= mostLayers {
+			if firsts = append(firsts, chapter[0]); len(firsts) < mostChapters {
+				removePoints(chapter[1:])
+			} else {
+				fmt.Fprintln(os.Stderr, "whodunit: the recording starts over: virtax holds no more layers of this machine's memory, so the past up to here goes")
+				removePoints(append(firsts, chapter[1:]...))
+				firsts = nil
+			}
+			chapter = nil
+		}
+
+		// A full pool stops every disk, the recorded server's too. So whodunit stops first.
+		why, err := tight(memory)
+		if err != nil {
+			why = fmt.Sprintf("nobody can say how full the storage is (%v)", err)
+		}
+		if (why == "") != (full == "") {
+			if why != "" {
+				fmt.Fprintf(os.Stderr, "whodunit: NO MORE POINTS: %s. The server runs on and its packets are recorded; points go on when there is room\n", why)
+			} else {
+				fmt.Fprintln(os.Stderr, "whodunit: there is room again: points go on")
+			}
+		}
+		if full = why; full != "" {
+			continue
+		}
+
+		if err := r.turn(); err != nil {
+			fmt.Fprintln(os.Stderr, "whodunit: the log cannot be written:", err)
+			return taken
+		}
+		p, err := r.capture(c, machine)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
 			continue
 		}
-		at := time.Now().UnixNano()
-		var p named
-		if err := vxJSON(&p, "machine", "capture", machine, "--name", "whodunit"); err != nil {
-			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
-			continue
-		}
-		here := stop{ID: p.ID, Still: s.c == 1}
-		json.Unmarshal(s.body, &here.standing)
-		if !r.complete(here.At) {
-			fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this point cannot end a replay")
-			here.Still = false
-		}
-		if len(here.At) == 0 {
-			fmt.Fprintln(os.Stderr, "whodunit: the server did not load the shim (is it a static program?): no answer about it can be proven")
-		}
-		body, _ := json.Marshal(here)
-		r.note(entry{'P', at, s.a, s.b, body})
 		taken++
-		if _, err := vx(nil, "point", "wait", p.ID); err != nil {
-			fmt.Fprintln(os.Stderr, "whodunit: a point failed:", err)
-			continue
-		}
-		if taken == mostPoints {
-			fmt.Fprintf(os.Stderr, "whodunit: that was the last of %d points; packets are still recorded\n", taken)
-			next.Stop()
+		chapter = append(chapter, p)
+	}
+}
+
+// capture takes one point and notes it.
+func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error) {
+	r.mu.Lock()
+	r.shutAt = time.Now()
+	r.mu.Unlock()
+	s, err := ask(c, r.token, message{kind: 'H'}, 'S', time.Second)
+	if err != nil {
+		return "", err
+	}
+	at := time.Now().UnixNano()
+	var p named
+	if err := vxJSON(&p, "machine", "capture", machine, "--name", "whodunit"); err != nil {
+		return "", err
+	}
+	if _, err := vx(nil, "point", "wait", p.ID); err != nil {
+		removePoints([]string{p.ID})
+		return "", err
+	}
+	here := stop{ID: p.ID, Still: s.c == 1}
+	json.Unmarshal(s.body, &here.standing)
+	if !r.complete(here.At) {
+		fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this point cannot end a replay")
+		here.Still = false
+	}
+	if len(here.At) == 0 {
+		fmt.Fprintln(os.Stderr, "whodunit: the server did not load the shim (is it a static program?): no answer about it can be proven")
+	}
+	body, _ := json.Marshal(here)
+	r.mu.Lock()
+	last := &r.parts[len(r.parts)-1]
+	last.points = append(last.points, p.ID)
+	r.mu.Unlock()
+	r.note(entry{'P', at, s.a, s.b, body})
+	return p.ID, nil
+}
+
+func removePoints(all []string) {
+	for _, p := range all {
+		if _, err := vx(nil, "point", "remove", p); err != nil && !strings.Contains(err.Error(), "no such") {
+			fmt.Fprintln(os.Stderr, "whodunit:", err)
 		}
 	}
+}
+
+// A pool is virtax's storage, as vx cluster pool shows it.
+type pool struct {
+	Volumes []struct {
+		Size uint64 `json:"size"`
+		By   []struct {
+			Node   string `json:"node"`
+			Handed uint64 `json:"handed"`
+			Used   uint64 `json:"used"`
+		} `json:"by"`
+	} `json:"volumes"`
+}
+
+// room is how much more fits before virtax lets the writes of running machines wait. Each worker keeps free 5% of what
+// it was handed and of what is not handed out yet, at least 64 GiB and at most half. The fullest worker counts.
+func (p pool) room() int64 {
+	least := int64(math.MaxInt64)
+	handed, used := map[string]uint64{}, map[string]uint64{}
+	var left uint64
+	for _, v := range p.Volumes {
+		left += v.Size
+		for _, by := range v.By {
+			handed[by.Node] += by.Handed
+			used[by.Node] += by.Used
+			left -= min(left, by.Handed)
+		}
+	}
+	for node := range handed {
+		all := handed[node] + left
+		least = min(least, int64(all)-int64(used[node])-int64(min(max(all/20, 64<<30), all/2)))
+	}
+	return least
+}
+
+const workerStorage = "/var/lib/virtax/storage"
+
+// tight says why no more points may be taken, or nothing. One point takes at most the machine's memory and what was
+// written to its disk since the last one; there must be room for two.
+func tight(memory uint64) (string, error) {
+	need := int64(2*memory + 2<<30)
+	var p pool
+	if err := vxJSON(&p, "cluster", "pool"); err != nil {
+		return "", err
+	}
+	if room := p.room(); room < need {
+		return fmt.Sprintf("the storage pool has %.1f GiB left before virtax makes disks wait, and %.1f are needed", float64(room)/(1<<30), float64(need)/(1<<30)), nil
+	}
+	// A worker's own disk must keep 20 GiB or 2% free. It can be seen only when whodunit runs on the worker.
+	var s unix.Statfs_t
+	if unix.Statfs(workerStorage, &s) == nil {
+		size := uint64(s.Bsize)
+		if room := int64(s.Bavail*size) - int64(max(20<<30, s.Blocks*size/50)); room < need {
+			return fmt.Sprintf("the worker's own disk has %.1f GiB left before virtax makes disks wait, and %.1f are needed", float64(room)/(1<<30), float64(need)/(1<<30)), nil
+		}
+	}
+	return "", nil
+}
+
+func memoryOf(machine string) (uint64, error) {
+	var m struct {
+		Shape struct {
+			Memory uint64 `json:"memory"`
+		} `json:"shape"`
+	}
+	err := vxJSON(&m, "machine", "get", machine)
+	return m.Shape.Memory, err
 }
 
 // complete waits until all answers up to a standing are here.
@@ -359,17 +557,17 @@ func forgetMain(args []string) error {
 	fs := flag.NewFlagSet("forget", flag.ExitOnError)
 	dir := fs.String("dir", "recording", "the recording")
 	fs.Parse(args)
-	rec, log, err := openRecording(*dir)
+	rec, all, err := openRecording(*dir)
 	if err != nil {
 		return err
 	}
-	for _, p := range places(log) {
-		if _, err := vx(nil, "point", "remove", p.ID); err != nil && !strings.Contains(err.Error(), "no such") {
-			fmt.Fprintln(os.Stderr, "whodunit:", err)
-		}
+	for _, p := range all {
+		removePoints([]string{p.ID})
 	}
 	// Only what whodunit wrote: the directory may be somebody's.
-	os.Remove(rec.logPath())
+	for _, path := range rec.parts() {
+		os.Remove(path)
+	}
 	os.Remove(*dir + "/about.json")
 	os.Remove(*dir)
 	return nil

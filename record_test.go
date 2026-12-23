@@ -1,0 +1,73 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"testing"
+)
+
+func TestRoom(t *testing.T) {
+	const gib = 1 << 30
+	for _, c := range []struct {
+		pool string
+		want int64
+	}{
+		// What a pool of 160 GiB said: 64 handed to the worker, 37.75 of them used.
+		{`{"reserve":68719476736,"volumes":[{"by":[{"handed":68719476736,"node":"worker-0","used":40533753856}],"handed":68719476736,"size":171798691840,"used":40533753856,"volume":"local"}]}`, 160*gib - 40533753856 - 64*gib},
+		// A small pool keeps half.
+		{`{"volumes":[{"size":34359738368,"by":[{"node":"a","handed":34359738368,"used":17179869184}]}]}`, 0},
+		// The fuller of two workers counts, and neither has what the other was handed.
+		{`{"volumes":[{"size":429496729600,"by":[{"node":"a","handed":214748364800,"used":0},{"node":"b","handed":214748364800,"used":107374182400}]}]}`, 36 * gib},
+	} {
+		var p pool
+		if err := json.Unmarshal([]byte(c.pool), &p); err != nil {
+			t.Fatal(err)
+		}
+		if got := p.room(); got != c.want {
+			t.Fatalf("%s: %d, not %d", c.pool, got, c.want)
+		}
+	}
+}
+
+func TestLogLimit(t *testing.T) {
+	r := &recorder{rec: recording{dir: t.TempDir()}, limit: 1000}
+	packets := func(from, to uint64) {
+		for n := from; n <= to; n++ {
+			r.note(entry{'I', 0, n, 0, make([]byte, 100-entryHead)})
+		}
+	}
+	point := func(id string, n uint64) {
+		if err := r.turn(); err != nil {
+			t.Fatal(err)
+		}
+		r.parts[len(r.parts)-1].points = []string{id}
+		r.note(entry{'P', 1, n, 0, []byte(`{"id":"` + id + `"}`)})
+	}
+	point("a", 0)
+	packets(1, 4)
+	point("b", 4)
+	packets(5, 8)
+	point("c", 8)
+	packets(9, 10) // more than 1,000 bytes now: the oldest part goes
+	if err := r.flush(); err != nil {
+		t.Fatal(err)
+	}
+	all, err := places(r.rec.each)
+	if err != nil || len(all) != 2 || all[0].ID != "b" || len(r.gone) != 1 || r.gone[0] != "a" {
+		t.Fatal(all, r.gone, err)
+	}
+	if _, err := between(r.rec.each, all[0], all[1]); err != nil {
+		t.Fatal(err)
+	}
+	packets(11, 30) // no point comes, and the last part alone is too large
+	point("d", 30)
+	if err := r.flush(); err != nil {
+		t.Fatal(err)
+	}
+	if all, err = places(r.rec.each); err != nil || len(all) != 1 || all[0].ID != "d" {
+		t.Fatal(all, err)
+	}
+	if files, _ := os.ReadDir(r.rec.dir); len(files) != 2 {
+		t.Fatal(files)
+	}
+}

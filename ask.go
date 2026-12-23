@@ -216,16 +216,20 @@ func askMain(args []string) error {
 		return errors.New("usage: whodunit ask [flags] EXPRESSION, such as 'sessions[17].quota'")
 	}
 	began := time.Now()
-	rec, log, err := openRecording(*dir)
+	rec, all, err := openRecording(*dir)
 	if err != nil {
 		return err
 	}
-	all, err := usable(places(log))
-	if err != nil {
+	if all, err = usable(all); err != nil {
 		return err
 	}
 	if len(all) < 2 {
 		return errors.New("two points are needed to look between")
+	}
+	covered := "the recording"
+	if parts := rec.parts(); parts[0] != rec.part(1) {
+		covered = "what is left of the recording (its log is at its limit, the oldest part is gone)"
+		fmt.Printf("covered: %s to %s; what came before is gone, because the log has a limit\n", clockTime(all[0].at), clockTime(all[len(all)-1].at))
 	}
 	network, err := pastNetwork()
 	if err != nil {
@@ -260,7 +264,7 @@ func askMain(args []string) error {
 		return err
 	}
 	if first == bad {
-		return fmt.Errorf("it was %d at the first point too, %s: the change is older than the recording", bad, clockTime(all[0].at))
+		return fmt.Errorf("it was %d at the first point too, %s: the change is older than %s", bad, clockTime(all[0].at), covered)
 	}
 	low, high, forks := 0, len(all)-1, 2
 	for high-low > 1 {
@@ -279,6 +283,10 @@ func askMain(args []string) error {
 	from, to := all[low], all[high]
 	fmt.Printf("it became %d between %s and %s (%d forks, %.1f s)\n", bad, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
 
+	window, err := between(rec.each, from, to)
+	if err != nil {
+		return err
+	}
 	truth, err := answerSheet(rec, to, network, *check)
 	if err != nil {
 		return err
@@ -286,7 +294,7 @@ func askMain(args []string) error {
 	var found []write
 	left := map[string]int{}
 	for i := 1; i <= *times; i++ {
-		w, o, m, err := replayWatched(rec, log, from, to, network, v, bad, truth)
+		w, o, m, err := replayWatched(rec, window, network, v, bad, truth)
 		if err != nil {
 			return fmt.Errorf("not proven: replay %d of %d: %w (%s)", i, *times, err, o)
 		}
@@ -306,7 +314,7 @@ func askMain(args []string) error {
 	for _, s := range w.stack {
 		fmt.Println("   ", s)
 	}
-	for _, x := range log {
+	for _, x := range window.log {
 		if x.kind == 'I' && x.n == w.given {
 			fmt.Printf("while the server had packet %d, sent at %s: %s\n", x.n, clockTime(x.time), words(x.body))
 		}
@@ -375,8 +383,8 @@ func (f *fork) against(t truth, o outcome, token []byte) (*memoryVerdict, error)
 
 // replayWatched replays one window with the variable watched. It gives a line only when the fork ended where the
 // real machine did: same value, same replies, same memory, and the caller's check if there is one.
-func replayWatched(rec recording, log []entry, from, to place, network string, v variable, bad uint64, t truth) (w write, o outcome, m *memoryVerdict, err error) {
-	f, err := newFork(from.ID, network)
+func replayWatched(rec recording, window *window, network string, v variable, bad uint64, t truth) (w write, o outcome, m *memoryVerdict, err error) {
+	f, err := newFork(window.from.ID, network)
 	if err != nil {
 		return w, o, m, err
 	}
@@ -384,7 +392,7 @@ func replayWatched(rec recording, log []entry, from, to place, network string, v
 	if err := f.watch(v); err != nil {
 		return w, o, m, err
 	}
-	if o, err = play(f, rec.Token, log, from, to, 1); err != nil {
+	if o, err = play(f, rec.Token, window, 1); err != nil {
 		return w, o, m, err
 	}
 	value, err := f.peek(v)
@@ -438,12 +446,11 @@ func proveMain(args []string) error {
 	speed := fs.Float64("speed", 1, "how much faster than it was")
 	spoil := fs.Bool("spoil", false, "change one byte of one request in each window: then every window must come out different")
 	fs.Parse(args)
-	rec, log, err := openRecording(*dir)
+	rec, all, err := openRecording(*dir)
 	if err != nil {
 		return err
 	}
-	all, err := usable(places(log))
-	if err != nil {
+	if all, err = usable(all); err != nil {
 		return err
 	}
 	network, err := pastNetwork()
@@ -456,6 +463,10 @@ func proveMain(args []string) error {
 		tried++
 		verdict := "SAME"
 		o, err := func() (outcome, error) {
+			w, err := between(rec.each, all[i], all[i+1])
+			if err != nil {
+				return outcome{}, err
+			}
 			t, err := answerSheet(rec, all[i+1], network, *check)
 			if err != nil {
 				return outcome{}, err
@@ -465,13 +476,10 @@ func proveMain(args []string) error {
 				return outcome{}, err
 			}
 			defer f.drop()
-			given := log
 			if *spoil {
-				var what string
-				given, what = spoiled(log, all[i], all[i+1])
-				fmt.Println("changed", what)
+				fmt.Println("changed", w.spoil())
 			}
-			o, err := play(f, rec.Token, given, all[i], all[i+1], *speed)
+			o, err := play(f, rec.Token, w, *speed)
 			if err != nil {
 				return o, err
 			}
@@ -497,26 +505,25 @@ func proveMain(args []string) error {
 	return nil
 }
 
-// spoiled is the log with one byte changed near the end of the longest packet for the server in the window's second half.
-func spoiled(log []entry, from, to place) (bad []entry, what string) {
+// spoil changes one byte near the end of the longest packet for the server in the window's second half, and says which.
+func (w *window) spoil() string {
 	longest := -1
-	for i, x := range log {
-		if x.kind == 'I' && x.n > from.n+(to.n-from.n)/2 && x.n <= to.n && (longest < 0 || len(x.body) > len(log[longest].body)) {
+	for i, x := range w.log {
+		if x.kind == 'I' && x.n > w.from.n+(w.to.n-w.from.n)/2 && (longest < 0 || len(x.body) > len(w.log[longest].body)) {
 			longest = i
 		}
 	}
 	if longest < 0 {
-		return log, "nothing"
+		return "nothing"
 	}
-	b := append([]byte(nil), log[longest].body...)
+	b := w.log[longest].body
 	s, ok := parse(b, false)
 	if !ok || s.payload < 4 {
-		return log, "nothing: no packet carries anything"
+		return "nothing: no packet carries anything"
 	}
+	was := words(b)
 	b[len(b)-3] ^= 1
 	binary.BigEndian.PutUint16(b[s.head+16:], 0)
 	binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
-	bad = append([]entry(nil), log...)
-	bad[longest].body = b
-	return bad, fmt.Sprintf("packet %d from %s to %s", log[longest].n, words(log[longest].body), words(b))
+	return fmt.Sprintf("packet %d from %s to %s", w.log[longest].n, was, words(b))
 }

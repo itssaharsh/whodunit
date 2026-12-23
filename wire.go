@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Between the recorder (or a replayer) and the agent in the machine, over UDP. Every message is the recording's
@@ -18,6 +20,7 @@ import (
 //	          Q           who are you: answered by R
 //	          H           shut the gate: a capture comes; answered by S
 //	          Y t o again the answers of thread t are here up to o; again is 1 when the rest must be sent again
+//	          W e         say again what the server in a fork said after its eth packet
 //	          T           let the server in a fork run on its own, the gate still shut; answered by T
 //	          G _ _ time  open the gate of a fork; its clock starts at time (0: runs on)
 //	agent     E e n       the eth packet the server said, when it had been given n
@@ -91,31 +94,29 @@ func (x entry) write(w io.Writer) error {
 	return err
 }
 
-// readLog reads a whole log. A last entry cut short by a crash is left out.
-// shortcut: the log is held in memory, read by window when recordings outgrow it.
-func readLog(r io.Reader) ([]entry, error) {
-	var log []entry
+// readLog gives out the entries of a log, each good until the next. A last entry cut short by a crash is left out.
+func readLog(r io.Reader, do func(entry)) error {
 	in := bufio.NewReaderSize(r, 1<<20)
-	for {
+	body := make([]byte, 1<<16)
+	for n := 0; ; n++ {
 		var h [entryHead]byte
 		if _, err := io.ReadFull(in, h[:]); errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			return log, nil
+			return nil
 		} else if err != nil {
-			return nil, err
+			return err
 		}
 		size := binary.LittleEndian.Uint32(h[25:])
-		if size > 1<<16 {
-			return nil, fmt.Errorf("the log is damaged after %d entries", len(log))
+		if size > uint32(len(body)) {
+			return fmt.Errorf("the log is damaged after %d entries", n)
 		}
-		x := entry{h[0], int64(binary.LittleEndian.Uint64(h[1:])), binary.LittleEndian.Uint64(h[9:]), binary.LittleEndian.Uint64(h[17:]), make([]byte, size)}
-		if _, err := io.ReadFull(in, x.body); err != nil {
-			return log, nil
+		if _, err := io.ReadFull(in, body[:size]); err != nil {
+			return nil
 		}
-		log = append(log, x)
+		do(entry{h[0], int64(binary.LittleEndian.Uint64(h[1:])), binary.LittleEndian.Uint64(h[9:]), binary.LittleEndian.Uint64(h[17:]), body[:size]})
 	}
 }
 
-// A recording is a directory: about.json, and the log.
+// A recording is a directory: about.json, and the log in parts, log-000001 and on. A part begins just before a point.
 type recording struct {
 	Machine string   `json:"machine"`
 	Token   []byte   `json:"token"`
@@ -123,7 +124,32 @@ type recording struct {
 	dir     string
 }
 
-func (r recording) logPath() string { return filepath.Join(r.dir, "log") }
+func (r recording) part(n int) string { return filepath.Join(r.dir, fmt.Sprintf("log-%06d", n)) }
+
+// parts lists the parts there are, the oldest first. Those before them went because the log has a limit.
+func (r recording) parts() []string {
+	all, _ := filepath.Glob(filepath.Join(r.dir, "log-*"))
+	slices.Sort(all)
+	return all
+}
+
+// each gives out all entries, each good until the next.
+func (r recording) each(do func(entry)) error {
+	for _, path := range r.parts() {
+		f, err := os.Open(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue // the recorder has just let it go
+		} else if err != nil {
+			return err
+		}
+		err = readLog(f, do)
+		f.Close()
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	return nil
+}
 
 func (r recording) save() error {
 	if err := os.MkdirAll(r.dir, 0o700); err != nil {
@@ -136,7 +162,7 @@ func (r recording) save() error {
 	return os.WriteFile(filepath.Join(r.dir, "about.json"), b, 0o600)
 }
 
-func openRecording(dir string) (recording, []entry, error) {
+func openRecording(dir string) (recording, []place, error) {
 	r := recording{dir: dir}
 	b, err := os.ReadFile(filepath.Join(dir, "about.json"))
 	if err != nil {
@@ -145,13 +171,8 @@ func openRecording(dir string) (recording, []entry, error) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		return r, nil, err
 	}
-	f, err := os.Open(r.logPath())
-	if err != nil {
-		return r, nil, err
-	}
-	defer f.Close()
-	log, err := readLog(f)
-	return r, log, err
+	all, err := places(r.each)
+	return r, all, err
 }
 
 // A place is a point in the recording: the machine's memory at the moment n packets had gone in and e had come out.
@@ -169,24 +190,84 @@ type stop struct {
 	standing
 }
 
-func places(log []entry) (all []place) {
+// places finds the points in a log.
+func places(log func(func(entry)) error) (all []place, err error) {
 	open := map[[2]uint64]int64{}
-	for _, x := range log {
-		if x.kind == 'O' {
+	err = log(func(x entry) {
+		switch x.kind {
+		case 'O':
 			open[[2]uint64{x.n, x.e}] = x.time
+		case 'P':
+			p := place{n: x.n, e: x.e, at: x.time}
+			if json.Unmarshal(x.body, &p.stop) == nil {
+				all = append(all, p)
+			}
+		}
+	})
+	for i, p := range all {
+		all[i].resumed = open[[2]uint64{p.n, p.e}]
+		if all[i].resumed == 0 {
+			all[i].resumed = p.at
 		}
 	}
-	for _, x := range log {
-		if x.kind == 'P' {
-			p := place{n: x.n, e: x.e, at: x.time, resumed: open[[2]uint64{x.n, x.e}]}
-			if json.Unmarshal(x.body, &p.stop) != nil {
-				continue
+	return all, err
+}
+
+// A window is what happened between two points.
+type window struct {
+	from, to place
+	log      []entry
+	sides    map[conn]side // how far each connection was at its beginning
+}
+
+// between reads a window out of a log.
+// shortcut: a window is held in memory; replay it as it is read when windows outgrow that.
+func between(log func(func(entry)) error, from, to place) (*window, error) {
+	w := &window{from: from, to: to, sides: map[conn]side{}}
+	var ins uint64
+	err := log(func(x entry) {
+		switch x.kind {
+		case 'I':
+			if x.n <= from.n || x.n > to.n {
+				return
 			}
-			if p.resumed == 0 {
-				p.resumed = p.at
+			ins++
+		case 'E':
+			if x.e <= from.e {
+				w.before(x)
+				return
 			}
-			all = append(all, p)
+			if x.e > to.e {
+				return
+			}
+		case 'X':
+			if x.n >= uint64(len(to.At)) || x.e >= to.At[x.n] || (x.n < uint64(len(from.At)) && x.e+uint64(len(x.body)) <= from.At[x.n]) {
+				return
+			}
+		default:
+			return
 		}
+		x.body = bytes.Clone(x.body)
+		w.log = append(w.log, x)
+	})
+	if err == nil && ins != to.n-from.n {
+		err = fmt.Errorf("the log has only %d of the %d packets between %s and %s", ins, to.n-from.n, clockTime(from.at), clockTime(to.at))
 	}
-	return all
+	return w, err
+}
+
+// before learns from what the server said up to the window how far each connection was.
+func (w *window) before(x entry) {
+	s, ok := parse(x.body, true)
+	if !ok || s.flags&rst != 0 {
+		return
+	}
+	d := w.sides[s.conn]
+	if s.flags&syn != 0 || !d.said || before(d.sent, s.end()) {
+		d.sent, d.said = s.end(), true
+	}
+	if t := saidAt(x.body, s.head); t != 0 {
+		d.echo = t
+	}
+	w.sides[s.conn] = d
 }

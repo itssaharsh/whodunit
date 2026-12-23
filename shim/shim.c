@@ -3,10 +3,12 @@
  * the shim writes down each answer. In a fork it gives the server the recorded answers again, and waits where needed
  * until the fork's own kernel can keep them. So the server does the same work in the same order as it did.
  *
- * It uses no library: the server's own errno is the only thing it asks for.
- * All answers of all threads are numbered, and a fork gives them in that order.
- * shortcut: the order in which threads take mutexes and touch atomics is not recorded; servers with several busy
- * threads can end differently, and the check of their memory says so. Record pthread_mutex_lock when one needs it.
+ * It uses no library: the server's own errno is the only thing it asks for. And it runs on stacks of its own, because
+ * what it does in a fork is not what it did in the recording, and the server's stack must not show it.
+ * All answers of all threads are numbered, and a fork gives them in that order. Taking a mutex is an answer too, so
+ * threads that share their data under mutexes meet in the same order again.
+ * shortcut: the order in which threads touch atomics, read-write locks and spin locks is not recorded; such servers
+ * can end differently, and the check of their memory says so. Record pthread_rwlock_* when one needs it.
  * shortcut: two threads that start at the same moment can trade places. Give out slots in pthread_create then. */
 #define _GNU_SOURCE
 #include <elf.h>
@@ -28,7 +30,7 @@
 #include <time.h>
 
 enum { OFF, RECORD, HOLD, REPLAY };
-enum { SLOTS = 63, RING = 1 << 20 };
+enum { SLOTS = 63, RING = 1 << 20, STACK = 1 << 15 };
 
 /* A slot is one thread. pos counts the bytes of answers it has had, in the recording and in a fork alike; limit is how
  * far the agent has read them (recording) or written them (replay). Keep in step with shim.go. */
@@ -42,8 +44,9 @@ struct slot {
 };
 struct shared {
   uint32_t magic, mode, used, owner;
-  uint64_t turn; /* the number of the next answer */
-  uint64_t unused[5];
+  uint64_t turn;   /* the number of the next answer */
+  uint64_t stacks; /* where the shim's stacks are, one for each slot */
+  uint64_t unused[4];
   struct slot slot[SLOTS];
 };
 #define MAGIC 0x57484f31
@@ -55,6 +58,7 @@ static int (*real_clock)(clockid_t, struct timespec *);
 extern const ptrdiff_t __rseq_offset __attribute__((weak));
 extern const unsigned __rseq_size __attribute__((weak));
 static __thread struct slot *self __attribute__((tls_model("initial-exec")));
+__thread char *own_stack __attribute__((tls_model("initial-exec"))); /* its end; the last word is the server's stack pointer while in use */
 
 static inline long sys(long n, long a, long b, long c, long d, long e, long f) {
   long r;
@@ -139,6 +143,7 @@ __attribute__((constructor)) static void attach(void) {
   if (s->magic != MAGIC || S3(SYS_madvise, m, 4096, MADV_WIPEONFORK) < 0) return;
   /* The first program is the server, also when it becomes another program (sh -c 'exec ...'). */
   if (!__atomic_compare_exchange_n(&s->owner, &nobody, me, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) && nobody != me) return;
+  if (!s->stacks) s->stacks = (uint64_t)S6(SYS_mmap, 0, SLOTS * STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   *m = 1;
   mine = m;
   __atomic_store_n(&all, s, __ATOMIC_RELEASE);
@@ -146,36 +151,57 @@ __attribute__((constructor)) static void attach(void) {
 
 static inline uint32_t mode(void) { return __atomic_load_n(&all->mode, __ATOMIC_ACQUIRE); }
 
-/* enter says what to do in this call, and waits while a capture is under way. */
-static uint32_t enter(void *frame) {
+/* take_stack gives a thread its slot and its stack, at its first call. */
+__attribute__((used)) void take_stack(void) {
   if (!real_clock) attach();
-  if (!all || !*mine) return OFF;
-  if (!self) {
-    uint32_t n = __atomic_fetch_add(&all->used, 1, __ATOMIC_SEQ_CST);
-    if (n >= SLOTS) return OFF;
-    self = &all->slot[n];
-    self->tid = (uint32_t)S0(SYS_gettid);
-    if (&__rseq_size && __rseq_size) self->cpu = (uint64_t)__builtin_thread_pointer() + __rseq_offset;
-  }
-  self->frame = (uint64_t)frame;
+  if (!all || !*mine || self || __atomic_load_n(&all->used, __ATOMIC_ACQUIRE) >= SLOTS) return;
+  uint32_t n = __atomic_fetch_add(&all->used, 1, __ATOMIC_SEQ_CST);
+  if (n >= SLOTS) return;
+  struct slot *s = &all->slot[n];
+  s->tid = (uint32_t)S0(SYS_gettid);
+  if (&__rseq_size && __rseq_size) s->cpu = (uint64_t)__builtin_thread_pointer() + __rseq_offset;
+  own_stack = (char *)all->stacks + (n + 1) * STACK;
+  self = s;
+}
+
+/* Each function for the server enters here, with its body in rax. A signal's handler may call one while the thread is in
+ * another: then the shim's stack is in use and the body runs where the handler runs. */
+__asm__(".text\n.type on_own_stack,@function\non_own_stack:\n"
+        "  mov own_stack@gottpoff(%rip), %r11\n"
+        "  mov %fs:(%r11), %r11\n"
+        "  test %r11, %r11\n"
+        "  jz 2f\n"
+        "1: cmpq $0, -8(%r11)\n"
+        "  jne 3f\n"
+        "  mov %rsp, -8(%r11)\n"
+        "  lea -16(%r11), %rsp\n"
+        "  call *%rax\n"
+        "  mov 8(%rsp), %r11\n"
+        "  movq $0, 8(%rsp)\n"
+        "  mov %r11, %rsp\n"
+        "  ret\n"
+        "2: push %rdi\n  push %rsi\n  push %rdx\n  push %rcx\n  push %r8\n  push %r9\n  push %rax\n"
+        "  call take_stack\n"
+        "  pop %rax\n  pop %r9\n  pop %r8\n  pop %rcx\n  pop %rdx\n  pop %rsi\n  pop %rdi\n"
+        "  mov own_stack@gottpoff(%rip), %r11\n"
+        "  mov %fs:(%r11), %r11\n"
+        "  test %r11, %r11\n"
+        "  jnz 1b\n"
+        "3: jmp *%rax\n.size on_own_stack,.-on_own_stack\n");
+#define EXPORT(type, name)                                                                                     \
+  __asm__(".text\n.globl " #name "\n.type " #name ",@function\n" #name ":\n  lea shim_" #name                  \
+          "(%rip), %rax\n  jmp on_own_stack\n.size " #name ",.-" #name "\n");                                  \
+  __attribute__((used)) type shim_##name
+
+/* enter says what to do in this call, and waits while a capture is under way. */
+static uint32_t enter(void) {
+  if (!self || !*mine) return OFF;
+  self->frame = *(uint64_t *)(own_stack - 8) + 8;
   uint32_t m;
   while ((m = mode()) == HOLD) {
     __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
-    nap(20000);
+    nap(1000000);
   }
-  __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
-  return m;
-}
-#define ENTER() enter((char *)__builtin_frame_address(0) + 16)
-
-/* block and back stand around a system call that may wait. When it comes back the world may be another one: the call
- * may have begun in the live server and ended in a fork. */
-static void block(void) { __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE); }
-static uint32_t back(const void *out, int64_t size) {
-  uint32_t m;
-  self->out = (uint64_t)out;
-  self->size = size > 0 ? size : 0;
-  while ((m = mode()) == HOLD) nap(20000);
   __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
   return m;
 }
@@ -202,6 +228,27 @@ static void note(char kind, const void *a, uint64_t an, const void *b, uint64_t 
   put(&at, a, an);
   put(&at, b, bn);
   __atomic_store_n(&self->pos, at, __ATOMIC_RELEASE);
+}
+
+/* block and back stand around a system call that may wait. back notes the answer, also when the call ended while a
+ * capture was under way: its effect may be out in the world. It says REPLAY when the answer must be the recording's: the
+ * call began in the live server and ended after the point, in a fork. */
+static void block(void) { __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE); }
+static uint32_t back(char kind, const void *a, uint64_t an, const void *b, uint64_t bn, const void *out, int64_t size) {
+  self->out = (uint64_t)out;
+  self->size = size > 0 ? size : 0;
+  __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
+  uint32_t m = mode(), noted = m == RECORD || m == HOLD;
+  if (noted) note(kind, a, an, b, bn);
+  uint64_t end = self->pos;
+  while ((m = mode()) == HOLD) {
+    __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
+    nap(1000000);
+  }
+  __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
+  /* In a fork the agent has put the position back to the point's. */
+  if (m == REPLAY && noted && __atomic_load_n(&self->pos, __ATOMIC_ACQUIRE) >= end) return RECORD;
+  return m;
 }
 
 /* stray: the fork asks for something the real server did not ask for here. It must go no further. */
@@ -268,8 +315,6 @@ static void done(uint64_t at) {
   __atomic_fetch_add(&all->turn, 1, __ATOMIC_SEQ_CST);
 }
 
-#define EXPORT __attribute__((visibility("default")))
-
 /* The clock. */
 static long clock_answer(uint32_t m, char kind, clockid_t c, int64_t *ns) {
   uint64_t at;
@@ -287,21 +332,21 @@ static long clock_answer(uint32_t m, char kind, clockid_t c, int64_t *ns) {
   if (m == RECORD) note(kind, &x, sizeof x, 0, 0);
   return x.result;
 }
-EXPORT int clock_gettime(clockid_t c, struct timespec *t) {
+EXPORT(int, clock_gettime)(clockid_t c, struct timespec *t) {
   int64_t ns;
-  long r = clock_answer(ENTER(), 'c', c, &ns);
+  long r = clock_answer(enter(), 'c', c, &ns);
   if (!r) t->tv_sec = ns / 1000000000, t->tv_nsec = ns % 1000000000;
   return (int)ret(r);
 }
-EXPORT int gettimeofday(struct timeval *restrict t, void *restrict zone) {
+EXPORT(int, gettimeofday)(struct timeval *restrict t, void *restrict zone) {
   int64_t ns;
-  clock_answer(ENTER(), 'c', CLOCK_REALTIME, &ns);
+  clock_answer(enter(), 'c', CLOCK_REALTIME, &ns);
   t->tv_sec = ns / 1000000000, t->tv_usec = ns % 1000000000 / 1000;
   return 0;
 }
-EXPORT time_t time(time_t *t) {
+EXPORT(time_t, time)(time_t *t) {
   int64_t ns;
-  clock_answer(ENTER(), 'c', CLOCK_REALTIME, &ns);
+  clock_answer(enter(), 'c', CLOCK_REALTIME, &ns);
   if (t) *t = ns / 1000000000;
   return ns / 1000000000;
 }
@@ -312,11 +357,9 @@ static int epoll(uint32_t m, int fd, struct epoll_event *ev, int most, int timeo
     if (m == RECORD) block();
     long r = S6(SYS_epoll_pwait, fd, ev, most, timeout, mask, 8);
     if (m == OFF) return (int)ret(r);
-    if ((m = back(ev, r * (int64_t)sizeof *ev)) == RECORD) {
-      int32_t n = (int32_t)r;
-      note('e', &n, sizeof n, ev, n > 0 ? n * sizeof *ev : 0);
-    }
-    if (m != REPLAY) return (int)ret(r);
+    int32_t n = (int32_t)r;
+    int64_t size = n > 0 ? n * (int64_t)sizeof *ev : 0;
+    if (back('e', &n, sizeof n, ev, size, ev, size) != REPLAY) return (int)ret(r);
   }
   uint64_t at;
   int32_t n;
@@ -338,20 +381,17 @@ static int epoll(uint32_t m, int fd, struct epoll_event *ev, int most, int timeo
   done(at);
   return (int)ret(n);
 }
-EXPORT int epoll_wait(int fd, struct epoll_event *ev, int most, int timeout) { return epoll(ENTER(), fd, ev, most, timeout, 0); }
-EXPORT int epoll_pwait(int fd, struct epoll_event *ev, int most, int timeout, const sigset_t *mask) {
-  return epoll(ENTER(), fd, ev, most, timeout, mask);
+EXPORT(int, epoll_wait)(int fd, struct epoll_event *ev, int most, int timeout) { return epoll(enter(), fd, ev, most, timeout, 0); }
+EXPORT(int, epoll_pwait)(int fd, struct epoll_event *ev, int most, int timeout, const sigset_t *mask) {
+  return epoll(enter(), fd, ev, most, timeout, mask);
 }
 static int poll_(uint32_t m, struct pollfd *p, nfds_t n, int timeout) {
   if (m != REPLAY) {
     if (m == RECORD) block();
     long r = S3(SYS_poll, p, n, timeout);
     if (m == OFF) return (int)ret(r);
-    if ((m = back(p, n * sizeof *p)) == RECORD) {
-      int32_t x = (int32_t)r;
-      note('p', &x, sizeof x, p, n * sizeof *p);
-    }
-    if (m != REPLAY) return (int)ret(r);
+    int32_t x = (int32_t)r;
+    if (back('p', &x, sizeof x, p, n * sizeof *p, p, n * sizeof *p) != REPLAY) return (int)ret(r);
   }
   uint64_t at;
   int32_t r;
@@ -368,8 +408,8 @@ static int poll_(uint32_t m, struct pollfd *p, nfds_t n, int timeout) {
   done(at);
   return (int)ret(r);
 }
-EXPORT int poll(struct pollfd *p, nfds_t n, int timeout) { return poll_(ENTER(), p, n, timeout); }
-EXPORT int __poll_chk(struct pollfd *p, nfds_t n, int timeout, size_t size) { return poll_(ENTER(), p, n, timeout); }
+EXPORT(int, poll)(struct pollfd *p, nfds_t n, int timeout) { return poll_(enter(), p, n, timeout); }
+EXPORT(int, __poll_chk)(struct pollfd *p, nfds_t n, int timeout, size_t size) { return poll_(enter(), p, n, timeout); }
 
 /* What is read. Of a socket only the length is written down, since its bytes are in the packets. Of anything else
  * (a file under /proc, the random device, a pipe) the bytes are kept too. */
@@ -384,8 +424,7 @@ static long read_(uint32_t m, int fd, char *to, size_t n, int flags) {
     int64_t r = S6(SYS_recvfrom, fd, to, n, flags, 0, 0);
     int file = r == -ENOTSOCK;
     if (file) r = S3(SYS_read, fd, to, n);
-    if ((m = back(to, r)) == RECORD) note(file ? 'f' : 'r', &r, sizeof r, to, file && r > 0 ? r : 0);
-    if (m != REPLAY) return ret(r);
+    if (back(file ? 'f' : 'r', &r, sizeof r, to, file && r > 0 ? r : 0, to, r) != REPLAY) return ret(r);
     if (r > 0 && !file) { /* it began in the live server and took bytes in the fork */
       uint64_t at;
       int64_t was;
@@ -427,10 +466,10 @@ static long read_(uint32_t m, int fd, char *to, size_t n, int flags) {
   done(at);
   return ret(r);
 }
-EXPORT ssize_t read(int fd, void *to, size_t n) { return read_(ENTER(), fd, to, n, 0); }
-EXPORT ssize_t recv(int fd, void *to, size_t n, int flags) { return read_(ENTER(), fd, to, n, flags); }
-EXPORT ssize_t __read_chk(int fd, void *to, size_t n, size_t size) { return read_(ENTER(), fd, to, n, 0); }
-EXPORT ssize_t __recv_chk(int fd, void *to, size_t n, size_t size, int flags) { return read_(ENTER(), fd, to, n, flags); }
+EXPORT(ssize_t, read)(int fd, void *to, size_t n) { return read_(enter(), fd, to, n, 0); }
+EXPORT(ssize_t, recv)(int fd, void *to, size_t n, int flags) { return read_(enter(), fd, to, n, flags); }
+EXPORT(ssize_t, __read_chk)(int fd, void *to, size_t n, size_t size) { return read_(enter(), fd, to, n, 0); }
+EXPORT(ssize_t, __recv_chk)(int fd, void *to, size_t n, size_t size, int flags) { return read_(enter(), fd, to, n, flags); }
 
 /* What is written: how much the kernel took. */
 static long write_(uint32_t m, int fd, const struct iovec *v, int n, int flags) {
@@ -442,8 +481,7 @@ static long write_(uint32_t m, int fd, const struct iovec *v, int n, int flags) 
     int64_t r = S3(SYS_sendmsg, fd, &h, flags);
     if (r == -ENOTSOCK) r = S3(SYS_writev, fd, v, n);
     if (m == OFF) return ret(r);
-    if ((m = back(0, 0)) == RECORD) note('w', &r, sizeof r, 0, 0);
-    if (m != REPLAY) return ret(r);
+    if (back('w', &r, sizeof r, 0, 0, 0, 0) != REPLAY) return ret(r);
     uint64_t at;
     int64_t was;
     if (!told('w', &at, &was, sizeof was)) return 0;
@@ -474,17 +512,17 @@ static long write_(uint32_t m, int fd, const struct iovec *v, int n, int flags) 
   done(at);
   return ret(r);
 }
-EXPORT ssize_t write(int fd, const void *from, size_t n) {
+EXPORT(ssize_t, write)(int fd, const void *from, size_t n) {
   struct iovec v = {(void *)from, n};
-  return write_(ENTER(), fd, &v, 1, 0);
+  return write_(enter(), fd, &v, 1, 0);
 }
-EXPORT ssize_t writev(int fd, const struct iovec *v, int n) { return write_(ENTER(), fd, v, n, 0); }
-EXPORT ssize_t send(int fd, const void *from, size_t n, int flags) {
+EXPORT(ssize_t, writev)(int fd, const struct iovec *v, int n) { return write_(enter(), fd, v, n, 0); }
+EXPORT(ssize_t, send)(int fd, const void *from, size_t n, int flags) {
   struct iovec v = {(void *)from, n};
-  return write_(ENTER(), fd, &v, 1, flags);
+  return write_(enter(), fd, &v, 1, flags);
 }
-EXPORT ssize_t sendmsg(int fd, const struct msghdr *h, int flags) {
-  uint32_t m = ENTER();
+EXPORT(ssize_t, sendmsg)(int fd, const struct msghdr *h, int flags) {
+  uint32_t m = enter();
   if (m == OFF || h->msg_name || h->msg_controllen) return ret(S3(SYS_sendmsg, fd, h, flags));
   return write_(m, fd, h->msg_iov, (int)h->msg_iovlen, flags);
 }
@@ -492,22 +530,20 @@ EXPORT ssize_t sendmsg(int fd, const struct msghdr *h, int flags) {
 /* A new connection: its number, and who it is. */
 static int accept_(uint32_t m, int fd, struct sockaddr *who, socklen_t *size, int flags) {
   struct { int32_t result; uint32_t size; char who[128]; } __attribute__((packed)) x = {0};
+  long began = -1; /* a connection that a call from before the point got in the fork */
   if (m != REPLAY) {
     if (m == RECORD) block();
     x.size = sizeof x.who;
     long r = S4(SYS_accept4, fd, x.who, &x.size, flags);
     x.result = (int32_t)r;
     if (r < 0) x.size = 0;
-    if (m != OFF && (m = back(0, 0)) == RECORD) note('a', &x, 8, x.who, x.size);
-    if (m == REPLAY) {
-      if (r >= 0) stray('a');
-      goto replay;
-    }
-  } else {
-  replay:;
+    if (m != OFF && (m = back('a', &x, 8, x.who, x.size, 0, 0)) == REPLAY) began = r;
+  }
+  if (m == REPLAY) {
     uint64_t at;
     if (!told('a', &at, &x, 8) || x.size > sizeof x.who || !more(&at, x.who, x.size)) return 0;
-    for (int64_t since = 0; x.result >= 0;) {
+    if (began >= 0 && began != x.result) stray('a');
+    for (int64_t since = 0; x.result >= 0 && began < 0;) {
       struct pollfd p = {fd, POLLIN, 0};
       long r = S3(SYS_poll, &p, 1, 0) > 0 ? S4(SYS_accept4, fd, 0, 0, flags) : -EAGAIN;
       if (r == x.result) break;
@@ -524,8 +560,8 @@ static int accept_(uint32_t m, int fd, struct sockaddr *who, socklen_t *size, in
   }
   return (int)ret(x.result);
 }
-EXPORT int accept(int fd, struct sockaddr *who, socklen_t *size) { return accept_(ENTER(), fd, who, size, 0); }
-EXPORT int accept4(int fd, struct sockaddr *who, socklen_t *size, int flags) { return accept_(ENTER(), fd, who, size, flags); }
+EXPORT(int, accept)(int fd, struct sockaddr *who, socklen_t *size) { return accept_(enter(), fd, who, size, 0); }
+EXPORT(int, accept4)(int fd, struct sockaddr *who, socklen_t *size, int flags) { return accept_(enter(), fd, who, size, flags); }
 
 /* Answers that are only bytes: random numbers, and what the server has used so far. */
 static long bytes_(uint32_t m, long call, long a, long b, long c, char kind, void *to, uint64_t n) {
@@ -539,17 +575,17 @@ static long bytes_(uint32_t m, long call, long a, long b, long c, char kind, voi
   if (m == RECORD) note(kind, &r, sizeof r, to, r < 0 ? 0 : n);
   return ret(r);
 }
-EXPORT ssize_t getrandom(void *to, size_t n, unsigned flags) {
-  uint32_t m = ENTER();
+EXPORT(ssize_t, getrandom)(void *to, size_t n, unsigned flags) {
+  uint32_t m = enter();
   if (n > 256) n = 256; /* what the kernel gives at once without being cut short */
   return bytes_(m, SYS_getrandom, (long)to, n, flags, 'x', to, n);
 }
-EXPORT int getentropy(void *to, size_t n) {
-  uint32_t m = ENTER();
+EXPORT(int, getentropy)(void *to, size_t n) {
+  uint32_t m = enter();
   if (n > 256) return (int)ret(-EIO);
   return bytes_(m, SYS_getrandom, (long)to, n, 0, 'x', to, n) < 0 ? -1 : 0;
 }
-EXPORT int getrusage(__rusage_who_t who, struct rusage *to) { return (int)bytes_(ENTER(), SYS_getrusage, who, (long)to, 0, 'u', to, sizeof *to); }
+EXPORT(int, getrusage)(__rusage_who_t who, struct rusage *to) { return (int)bytes_(enter(), SYS_getrusage, who, (long)to, 0, 'u', to, sizeof *to); }
 
 /* Sleeping: a fork need not wait. */
 static int sleep_(uint32_t m, clockid_t c, int flags, const struct timespec *t, struct timespec *left) {
@@ -559,18 +595,59 @@ static int sleep_(uint32_t m, clockid_t c, int flags, const struct timespec *t, 
     if (m == RECORD) block();
     r = (int32_t)S4(SYS_clock_nanosleep, c, flags, t, left);
     if (m == OFF) return r;
-    if ((m = back(0, 0)) == RECORD) note('s', &r, sizeof r, 0, 0);
-    if (m != REPLAY) return r;
+    if (back('s', &r, sizeof r, 0, 0, 0, 0) != REPLAY) return r;
   }
   if (!told('s', &at, &r, sizeof r)) return 0;
   done(at);
   return r;
 }
-EXPORT int nanosleep(const struct timespec *t, struct timespec *left) { return (int)ret(sleep_(ENTER(), CLOCK_REALTIME, 0, t, left)); }
-EXPORT int clock_nanosleep(clockid_t c, int flags, const struct timespec *t, struct timespec *left) { return -sleep_(ENTER(), c, flags, t, left); }
-EXPORT int usleep(useconds_t us) {
+EXPORT(int, nanosleep)(const struct timespec *t, struct timespec *left) { return (int)ret(sleep_(enter(), CLOCK_REALTIME, 0, t, left)); }
+EXPORT(int, clock_nanosleep)(clockid_t c, int flags, const struct timespec *t, struct timespec *left) { return -sleep_(enter(), c, flags, t, left); }
+EXPORT(int, usleep)(useconds_t us) {
   struct timespec t = {us / 1000000, us % 1000000 * 1000};
-  return (int)ret(sleep_(ENTER(), CLOCK_REALTIME, 0, &t, 0));
+  return (int)ret(sleep_(enter(), CLOCK_REALTIME, 0, &t, 0));
+}
+
+/* Mutexes: who had one when. */
+static int (*real_lock)(pthread_mutex_t *), (*real_try)(pthread_mutex_t *);
+extern void *dlsym(void *, const char *);
+static void find_mutex(void) {
+  real_try = (int (*)(pthread_mutex_t *))dlsym((void *)-1L, "pthread_mutex_trylock"); /* RTLD_NEXT */
+  __atomic_store_n(&real_lock, (int (*)(pthread_mutex_t *))dlsym((void *)-1L, "pthread_mutex_lock"), __ATOMIC_RELEASE);
+}
+EXPORT(int, pthread_mutex_lock)(pthread_mutex_t *mutex) {
+  uint32_t m = enter();
+  int32_t r;
+  uint64_t at;
+  if (!__atomic_load_n(&real_lock, __ATOMIC_ACQUIRE)) find_mutex();
+  if (m == RECORD) {
+    if ((r = real_try(mutex)) != EBUSY) {
+      note('l', &r, sizeof r, 0, 0);
+      return r;
+    }
+    block();
+    r = real_lock(mutex);
+    if ((m = back('l', &r, sizeof r, 0, 0, 0, 0)) != REPLAY) return r;
+    pthread_mutex_unlock(mutex); /* got in a fork, perhaps before its turn */
+  }
+  int turn = m == REPLAY && told('l', &at, &r, sizeof r);
+  r = real_lock(mutex);
+  if (turn) done(at);
+  return r;
+}
+EXPORT(int, pthread_mutex_trylock)(pthread_mutex_t *mutex) {
+  uint32_t m = enter();
+  int32_t r;
+  uint64_t at;
+  if (!__atomic_load_n(&real_lock, __ATOMIC_ACQUIRE)) find_mutex();
+  if (m == REPLAY && told('y', &at, &r, sizeof r)) {
+    if (!r) real_lock(mutex);
+    done(at);
+    return r;
+  }
+  r = real_try(mutex);
+  if (m == RECORD) note('y', &r, sizeof r, 0, 0);
+  return r;
 }
 
 /* Condition variables. The C library waits for them inside itself, where the shim cannot see how a wait ends, so the
@@ -588,10 +665,10 @@ static int wait_(uint32_t m, pthread_cond_t *cond, pthread_mutex_t *mutex, clock
     if (m == RECORD) block();
     int how = FUTEX_WAIT_BITSET | (clock == CLOCK_REALTIME ? FUTEX_CLOCK_REALTIME : 0);
     if (S6(SYS_futex, c, how, seen, until, 0, FUTEX_BITSET_MATCH_ANY) == -ETIMEDOUT) r = ETIMEDOUT;
-    if (m != OFF && (m = back(0, 0)) == RECORD) note('t', &r, sizeof r, 0, 0);
+    if (m != OFF) m = back('t', &r, sizeof r, 0, 0, 0, 0);
   }
   if (m == REPLAY && told('t', &at, &r, sizeof r)) done(at);
-  pthread_mutex_lock(mutex);
+  shim_pthread_mutex_lock(mutex);
   return r;
 }
 static int wake_(uint32_t m, pthread_cond_t *cond, int most) {
@@ -603,19 +680,19 @@ static int wake_(uint32_t m, pthread_cond_t *cond, int most) {
   S3(SYS_futex, c, FUTEX_WAKE, most);
   return 0;
 }
-EXPORT int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *how) {
+EXPORT(int, pthread_cond_init)(pthread_cond_t *cond, const pthread_condattr_t *how) {
   struct cond c = {0, CLOCK_REALTIME};
   if (how) pthread_condattr_getclock(how, &c.clock);
   *(struct cond *)cond = c;
   return 0;
 }
-EXPORT int pthread_cond_destroy(pthread_cond_t *cond) { return 0; }
-EXPORT int pthread_cond_signal(pthread_cond_t *cond) { return wake_(ENTER(), cond, 1); }
-EXPORT int pthread_cond_broadcast(pthread_cond_t *cond) { return wake_(ENTER(), cond, 0x7fffffff); }
-EXPORT int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) { return wait_(ENTER(), cond, mutex, 0, 0); }
-EXPORT int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *until) {
-  return wait_(ENTER(), cond, mutex, ((struct cond *)cond)->clock, until);
+EXPORT(int, pthread_cond_destroy)(pthread_cond_t *cond) { return 0; }
+EXPORT(int, pthread_cond_signal)(pthread_cond_t *cond) { return wake_(enter(), cond, 1); }
+EXPORT(int, pthread_cond_broadcast)(pthread_cond_t *cond) { return wake_(enter(), cond, 0x7fffffff); }
+EXPORT(int, pthread_cond_wait)(pthread_cond_t *cond, pthread_mutex_t *mutex) { return wait_(enter(), cond, mutex, 0, 0); }
+EXPORT(int, pthread_cond_timedwait)(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *until) {
+  return wait_(enter(), cond, mutex, ((struct cond *)cond)->clock, until);
 }
-EXPORT int pthread_cond_clockwait(pthread_cond_t *cond, pthread_mutex_t *mutex, clockid_t clock, const struct timespec *until) {
-  return wait_(ENTER(), cond, mutex, clock, until);
+EXPORT(int, pthread_cond_clockwait)(pthread_cond_t *cond, pthread_mutex_t *mutex, clockid_t clock, const struct timespec *until) {
+  return wait_(enter(), cond, mutex, clock, until);
 }

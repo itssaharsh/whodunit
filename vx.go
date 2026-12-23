@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,9 +14,12 @@ import (
 	"time"
 )
 
-// vx runs virtax's own command, which knows the cluster and the caller's key.
+// vx runs virtax's own command, which knows the cluster and the caller's key. When virtax is short of room or a point
+// has too many layers, the command would wait for ever; whodunit does not.
 func vx(in io.Reader, args ...string) (string, error) {
-	c := exec.Command("vx", args...)
+	ctx, stop := context.WithTimeout(context.Background(), time.Minute)
+	defer stop()
+	c := exec.CommandContext(ctx, "vx", args...)
 	var out, bad bytes.Buffer
 	c.Stdin, c.Stdout, c.Stderr = in, &out, &bad
 	if err := c.Run(); err != nil {

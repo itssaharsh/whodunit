@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -31,6 +32,7 @@ const (
 	shimSlots = 63
 	shimRing  = 1 << 20
 	shimHead  = 4096
+	shimStack = 1 << 15
 
 	parkAtMost = 20 * time.Millisecond // before a point is taken anyway, and marked as one that cannot end a replay
 	chunk      = 1200                  // of answers in one message
@@ -45,8 +47,8 @@ type shimSlot struct {
 
 type shimShared struct {
 	magic, mode, used, owner uint32
-	turn                     uint64
-	_                        [5]uint64
+	turn, stacks             uint64
+	_                        [4]uint64
 	slot                     [shimSlots]shimSlot
 }
 
@@ -120,13 +122,18 @@ func (s *shim) drain(say func(message)) {
 	}
 }
 
-// hold makes every thread of the server wait at its next question to the outside, and says whether all of them do.
+// hold makes every thread of the server wait at its next question to the outside, and says whether all of them do. A
+// thread that has just come back from a call is not asleep yet: what it did must be in its answers first.
 func (s *shim) hold() bool {
 	atomic.StoreUint32(&s.mode, modeHold)
+	return s.quiet()
+}
+
+func (s *shim) quiet() bool {
 	for end := time.Now().Add(parkAtMost); time.Now().Before(end); time.Sleep(20 * time.Microsecond) {
 		all := true
 		for i := range s.threads() {
-			all = all && (atomic.LoadUint32(&s.slot[i].parked) == 1 || asleep(s.owner, s.slot[i].tid))
+			all = all && asleep(s.owner, s.slot[i].tid)
 		}
 		if all {
 			return true
@@ -135,7 +142,7 @@ func (s *shim) hold() bool {
 	return false
 }
 
-// asleep is true for a thread that waits for another thread, or is gone.
+// asleep is true for a thread that waits, or is gone.
 func asleep(pid, tid uint32) bool {
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/task/%d/stat", pid, tid))
 	if err != nil {
@@ -145,11 +152,17 @@ func asleep(pid, tid uint32) bool {
 	return strings.HasPrefix(after, "S")
 }
 
-// forked turns the shim around: from here on the answers come from the recording.
-func (s *shim) forked() {
+// forked turns the shim around: from here on the answers come from the recording. A thread may have had an answer
+// between the point and now; it is not the recording's, so the positions go back to where they were at the point.
+func (s *shim) forked(at []uint64, turn uint64) {
+	s.quiet()
 	for i := range s.slot {
+		if i < len(at) {
+			atomic.StoreUint64(&s.slot[i].pos, at[i])
+		}
 		s.slot[i].limit, s.slot[i].asks = s.slot[i].pos, 0
 	}
+	s.turn = turn
 	s.feed = map[int][]byte{}
 	atomic.StoreUint32(&s.mode, modeReplay)
 }
@@ -187,7 +200,7 @@ type standing struct {
 }
 
 var questions = map[uint32]string{'c': "the clock", 'e': "what is ready (epoll)", 'p': "what is ready (poll)", 'r': "bytes of a socket",
-	'f': "bytes of a file", 'w': "a write", 'a': "a new connection", 'x': "random numbers", 'u': "its use of the processor", 's': "sleep", 't': "a wait for another thread", 'n': "to wake another thread"}
+	'f': "bytes of a file", 'w': "a write", 'a': "a new connection", 'x': "random numbers", 'u': "its use of the processor", 's': "sleep", 't': "a wait for another thread", 'n': "to wake another thread", 'l': "a mutex", 'y': "a mutex if it is free"}
 
 // astray says what a fork's server asked for where the real server had asked for something else.
 func (s *shim) astray() string {
@@ -209,16 +222,13 @@ func (s *shim) load(path string) error {
 		return err
 	}
 	defer f.Close()
-	log, err := readLog(f)
-	if err != nil {
-		return err
-	}
-	for _, x := range log {
-		if err := s.give(int(x.n), x.e, x.body); err != nil {
-			return err
+	var bad error
+	err = readLog(f, func(x entry) {
+		if err := s.give(int(x.n), x.e, x.body); err != nil && bad == nil {
+			bad = err
 		}
-	}
-	return nil
+	})
+	return errors.Join(err, bad)
 }
 
 // forgive forgets lost answers once they are told: what is recorded after this point is whole again.

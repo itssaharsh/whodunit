@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -21,7 +23,7 @@ const (
 	pidFile     = runDir + "/pid"
 	lastFile    = runDir + "/last"
 	feedFile    = runDir + "/feed"
-	carriedFile = "/sys/kernel/virtax/restored" // virtax: how often this memory was carried into a new machine
+	carriedFile = "/sys/kernel/virtax/restored"
 	holdAtMost  = 3 * time.Second
 )
 
@@ -32,15 +34,21 @@ type agent struct {
 	tun, udp  int
 	clock     int
 	in, out   uint64
-	seen      *uint64 // in, where a debugger's script can read it
+	said      [1 << 12][]byte // in a fork: the last packets the server said, to say again
+	seen      *uint64         // in, where a debugger's script can read it
 	peer      unix.Sockaddr
 	shut      bool
 	shutSince int64 // on the monotonic clock
 	shutTime  int64 // on the wall clock
 	fork      bool
-	still     bool // every thread of the server stood still when the gate was shut
+	still     bool     // every thread of the server stood still when the gate was shut
+	at        []uint64 // how many bytes of answers each had had then
+	turn      uint64   // and how many answers all of them
 	shim      *shim
-	carried   string
+	page      *comeback
+	carried   uint64 // how often this memory was carried into a new machine
+	resumes   uint64 // how often it went on after a capture
+	ahead     int64  // in a fork: its wall clock minus its monotonic clock
 	asked     uint64 // the last gap told, and when
 	askedAt   int64
 }
@@ -60,7 +68,8 @@ func agentMain(args []string) error {
 	if err := os.MkdirAll(runDir, 0o755); err != nil {
 		return err
 	}
-	a := &agent{token: token, carried: carriedNow()}
+	a := &agent{token: token, page: openComeback()}
+	a.carried, a.resumes = a.counts()
 	if a.seen, err = shared(lastFile); err != nil {
 		return err
 	}
@@ -116,12 +125,47 @@ func agentMain(args []string) error {
 	return a.serve()
 }
 
-func carriedNow() string {
-	b, err := os.ReadFile(carriedFile)
+// A comeback is the page in which virtax tells a machine, before its processors run again, that it went on after a
+// capture or was carried into a new machine. Only the start of its layout is relied on, and only in version 1.
+type comeback struct {
+	magic    [8]byte
+	version  uint32
+	why      uint32
+	sequence uint64 // carried
+	time     uint64
+	random   [64]byte
+	knows    uint32
+	reserved uint32
+	resumes  uint64
+}
+
+// openComeback gives nil when there is no such page to be read. Then the agent waits for virtax's guest module to set
+// the clock, which comes later.
+func openComeback() *comeback {
+	f, err := os.Open("/dev/mem")
 	if err != nil {
-		return ""
+		return nil
 	}
-	return string(b)
+	defer f.Close()
+	b, err := unix.Mmap(int(f.Fd()), 0xd0000, os.Getpagesize(), unix.PROT_READ, unix.MAP_SHARED)
+	if err != nil {
+		return nil
+	}
+	if c := (*comeback)(unsafe.Pointer(&b[0])); string(c.magic[:]) == "virtaxcb" && c.version == 1 {
+		return c
+	}
+	return nil
+}
+
+func (a *agent) counts() (carried, resumes uint64) {
+	if a.page != nil {
+		return atomic.LoadUint64(&a.page.sequence), atomic.LoadUint64(&a.page.resumes)
+	}
+	b, err := os.ReadFile(carriedFile)
+	if err == nil {
+		fmt.Sscan(string(b), &carried)
+	}
+	return carried, 0
 }
 
 func (a *agent) say(m message) {
@@ -145,15 +189,27 @@ func (a *agent) serve() error {
 			fds = fds[:2]
 		}
 		wait := 10 // the shim wakes nobody, so the agent looks
-		if a.fork && a.shim.top() {
+		if a.fork && a.shim.top() || a.shut {
 			wait = 1
 		}
 		if _, err := unix.Poll(fds, wait); err != nil && err != unix.EINTR {
 			return err
 		}
-		// The clock first: it is how the agent learns that it now runs in another machine.
+		// This first: it is how the agent learns that it now runs in another machine.
+		if a.page != nil {
+			if carried, resumes := a.counts(); carried != a.carried || resumes != a.resumes {
+				a.wentOn(carried)
+				a.resumes = resumes
+			}
+		}
 		if fds[1].Revents != 0 {
-			a.clockSet()
+			rearm(a.clock)
+			if a.page == nil {
+				carried, _ := a.counts()
+				a.wentOn(carried)
+			} else if a.fork {
+				a.setClock(now(unix.CLOCK_MONOTONIC) + a.ahead) // virtax's guest module has set it to today
+			}
 		}
 		if a.shut && !a.fork && now(unix.CLOCK_MONOTONIC)-a.shutSince > int64(holdAtMost) {
 			fmt.Println("whodunit: no capture came; the gate opens again")
@@ -181,6 +237,9 @@ func (a *agent) serve() error {
 				}
 				if n > 0 && buf[0]>>4 == 4 {
 					a.out++
+					if a.fork {
+						a.said[a.out%uint64(len(a.said))] = bytes.Clone(buf[:n])
+					}
 					a.say(message{'E', a.out, a.in, 0, buf[:n]})
 				}
 			}
@@ -207,12 +266,13 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		}
 	case 'Q':
 		a.peer = from
-		a.say(message{'R', a.in, a.out, a.isFork(), a.standing()})
+		a.say(message{'R', a.in, a.out, a.isFork(), a.standing(a.shim.positions())})
 	case 'H':
 		if !a.shut {
 			a.shut = true
 			if !a.fork {
 				a.still = a.shim.hold()
+				a.at, a.turn = a.shim.positions(), atomic.LoadUint64(&a.shim.turn)
 				a.shim.drain(a.say)
 			}
 			a.shutSince, a.shutTime = now(unix.CLOCK_MONOTONIC), now(unix.CLOCK_REALTIME)
@@ -221,7 +281,11 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		if a.still {
 			still = 1
 		}
-		unix.Sendto(a.udp, message{'S', a.in, a.out, still, a.standing()}.encode(a.token), 0, from)
+		at := a.at
+		if a.fork {
+			at = a.shim.positions()
+		}
+		unix.Sendto(a.udp, message{'S', a.in, a.out, still, a.standing(at)}.encode(a.token), 0, from)
 		if !a.fork {
 			a.shim.forgive()
 		}
@@ -231,6 +295,10 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 			if m.c == 1 {
 				a.shim.sent[m.a] = m.b
 			}
+		}
+	case 'W':
+		for n := max(m.a, a.out-min(a.out, uint64(len(a.said)))) + 1; a.fork && n <= a.out; n++ {
+			a.say(message{'E', n, a.in, 0, a.said[n%uint64(len(a.said))]})
 		}
 	case 'T':
 		atomic.StoreUint32(&a.shim.mode, modeOff)
@@ -247,8 +315,8 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 }
 
 // standing says how many bytes of answers each thread of the server has had, and what it asks for in vain.
-func (a *agent) standing() []byte {
-	b, _ := json.Marshal(standing{a.shim.positions(), a.shim.astray()})
+func (a *agent) standing(at []uint64) []byte {
+	b, _ := json.Marshal(standing{at, a.shim.astray()})
 	return b
 }
 
@@ -261,16 +329,20 @@ func (a *agent) open() {
 	a.say(message{kind: 'L', a: a.in})
 }
 
-// clockSet is called when the clock was set: the capture is over, here or in a fork.
-func (a *agent) clockSet() {
-	rearm(a.clock)
-	if c := carriedNow(); c != a.carried {
+// wentOn is called when a capture is over, here or in a fork.
+func (a *agent) wentOn(carried uint64) {
+	if carried != a.carried {
 		// A machine started from the point. Nothing may be said until somebody who plays the world is there, and
 		// the time is the point's.
-		a.carried, a.fork, a.peer = c, true, nil
-		a.shim.forked()
+		a.carried, a.fork, a.peer = carried, true, nil
+		at, turn := a.at, a.turn
+		if !a.shut {
+			at, turn = a.shim.positions(), a.shim.turn
+		}
+		a.shim.forked(at, turn)
 		if !a.shut {
 			a.shut, a.shutSince, a.shutTime = true, now(unix.CLOCK_MONOTONIC), 0
+			a.ahead = now(unix.CLOCK_REALTIME) - now(unix.CLOCK_MONOTONIC)
 			fmt.Println("whodunit: this point was not taken by whodunit; its place in the recording is not exact")
 		} else {
 			a.setClock(a.shutTime + now(unix.CLOCK_MONOTONIC) - a.shutSince)
@@ -283,6 +355,7 @@ func (a *agent) clockSet() {
 }
 
 func (a *agent) setClock(t int64) {
+	a.ahead = t - now(unix.CLOCK_MONOTONIC)
 	ts := unix.NsecToTimespec(t)
 	if err := unix.ClockSettime(unix.CLOCK_REALTIME, &ts); err != nil {
 		fmt.Println("whodunit: the clock cannot be set:", err)
