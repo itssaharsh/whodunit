@@ -86,6 +86,7 @@ type recorder struct {
 	heardTo  map[uint64]uint64 // for each thread: up to where its answers are here
 	acked    map[uint64]uint64
 	asked    uint64      // how often the gate was asked to shut
+	failed   int         // how many captures in a row virtax did not take: it may be out of layers
 	late     bool        // the gate opened before the capture came: the point is not at the place it was meant for
 	ended    chan uint64 // the server dies of this signal, or has ended (0)
 	shutAt   time.Time
@@ -415,7 +416,6 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 	}
 	full := ""
 	var past chapters
-	failed := 0
 	for n, died := 0, uint64(0); died == 0; n++ {
 		if n == 1 {
 			fmt.Printf("recording %s: the server is at %s, a point every %s\n", r.rec.Machine, serverSide, every)
@@ -441,7 +441,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		r.gone = nil
 		r.mu.Unlock()
 		removePoints(gone)
-		gone, over := past.room(failed > 1)
+		gone, over := past.room(r.failed > 1)
 		if over {
 			fmt.Fprintln(os.Stderr, "whodunit: the recording starts over: virtax holds no more layers of this machine's memory, so the past up to here goes")
 		}
@@ -476,12 +476,9 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
 			if errors.Is(err, errLate) {
 				past.late = append(past.late, p)
-			} else {
-				failed++
 			}
 			continue
 		}
-		failed = 0
 		taken++
 		past.now = append(past.now, p)
 	}
@@ -502,8 +499,10 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	}
 	at := time.Now().UnixNano()
 	if id, err = takePoint(r.rec); err != nil {
+		r.failed++
 		return "", err
 	}
+	r.failed = 0
 	r.mu.Lock()
 	late := r.late
 	r.mu.Unlock()

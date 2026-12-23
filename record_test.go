@@ -127,6 +127,19 @@ func TestShutsOnce(t *testing.T) {
 	}
 }
 
+// When the agent is gone the points stay: only what virtax does not take may end a chapter early.
+func TestSilentAgent(t *testing.T) {
+	c, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var r recorder
+	if _, err := r.capture(c); err == nil || r.failed != 0 {
+		t.Fatalf("%v, and %d captures failed", err, r.failed)
+	}
+}
+
 func TestChapters(t *testing.T) {
 	var c chapters
 	there, layers, first := map[string]bool{}, 0, ""
