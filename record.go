@@ -33,17 +33,23 @@ const (
 	perChapter = 30
 )
 
-type chapters struct{ old, firsts, now []string } // points, from old to new
+// Points, from old to new. late are those that came too late to be used. They stay until their chapter goes: virtax merges the
+// layer of a point as soon as it is removed, the next capture waits for that, and then it is late too, and so on.
+type chapters struct{ old, firsts, now, late []string }
 
-func (c *chapters) layers() int { return 2*len(c.old) + 2*len(c.firsts) + len(c.now) }
+func (c *chapters) layers() int { return 2*len(c.old) + 2*len(c.firsts) + len(c.now) + len(c.late) }
 
 // room makes room for the next point: it says which points must go, and whether that is the whole past. squeeze ends the
 // chapter early.
 func (c *chapters) room(squeeze bool) (gone []string, over bool) {
-	if len(c.now) == 0 || len(c.now) < perChapter && c.layers() < mostLayers && !squeeze {
+	if n := len(c.now) + len(c.late); n == 0 || n < perChapter && c.layers() < mostLayers && !squeeze {
 		return nil, false
 	}
-	c.firsts, gone, c.now = append(c.firsts, c.now[0]), c.now[1:], nil
+	gone, c.late = c.late, nil
+	if len(c.now) == 0 {
+		return gone, false
+	}
+	c.firsts, gone, c.now = append(c.firsts, c.now[0]), append(gone, c.now[1:]...), nil
 	if c.layers()+2 <= mostLayers {
 		return gone, false
 	}
@@ -468,7 +474,11 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		p, err := r.capture(c)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
-			failed++
+			if errors.Is(err, errLate) {
+				past.late = append(past.late, p)
+			} else {
+				failed++
+			}
 			continue
 		}
 		failed = 0
@@ -478,7 +488,9 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 	return taken
 }
 
-// capture takes one point and notes it.
+var errLate = errors.New("virtax took it too late, the server did not wait for it")
+
+// capture takes one point and notes it. A late one it only names, with errLate.
 func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	r.mu.Lock()
 	r.shutAt, r.late = time.Now(), false
@@ -496,8 +508,7 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	late := r.late
 	r.mu.Unlock()
 	if late {
-		removePoints([]string{id})
-		return "", errors.New("virtax took it too late, the server did not wait for it")
+		return id, errLate
 	}
 	here := stop{ID: id, Still: s.c&1 == 1}
 	json.Unmarshal(s.body, &here.standing)

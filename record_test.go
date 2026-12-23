@@ -129,7 +129,7 @@ func TestShutsOnce(t *testing.T) {
 
 func TestChapters(t *testing.T) {
 	var c chapters
-	there, layers := map[string]bool{}, 0
+	there, layers, first := map[string]bool{}, 0, ""
 	for n := range 20000 {
 		gone, over := c.room(n == 100)
 		for _, p := range gone {
@@ -144,15 +144,20 @@ func TestChapters(t *testing.T) {
 			}
 			return
 		}
-		if n > 0 && !there["0"] {
+		if first != "" && !there[first] {
 			t.Fatalf("at point %d the first one is gone", n)
 		}
 		if n == 600 && len(c.old) != 0 {
 			t.Fatal("ten minutes at a point a second have no chapters any more")
 		}
 		p := fmt.Sprint(n)
-		there[p], c.now = true, append(c.now, p)
-		if layers = max(layers, c.layers()); layers > mostLayers || len(there) != len(c.old)+len(c.firsts)+len(c.now) {
+		there[p] = true
+		if n < 70 || n%97 == 0 { // it is late
+			c.late = append(c.late, p)
+		} else if c.now = append(c.now, p); first == "" {
+			first = p
+		}
+		if layers = max(layers, c.layers()); layers > mostLayers || len(there) != len(c.old)+len(c.firsts)+len(c.now)+len(c.late) {
 			t.Fatalf("%d layers and %d points at point %d, and %d known", c.layers(), len(there), n, len(c.old)+len(c.firsts)+len(c.now))
 		}
 	}
