@@ -133,8 +133,8 @@ requests a second together, with connections that come and go. A window is the t
 | 150 s, so three chapters (see below) | 32 of 32, two of them about a minute long with 315,221 and 300,489 packets |
 | control: one byte of one request changed in each window | 1 of 58, rightly (see below) |
 
-In all 57 control windows that were caught, only the memory showed the change: every reply byte was the same. We traced the
-one that still matches: the changed `SET` is followed, before the window ends, by another `SET` of the same key, so the
+In 54 of the 57 control windows that were caught, only the memory showed the change: every reply byte was the same. In the
+other 3 one byte of a reply differed. We traced the one that still matches: the changed `SET` is followed, before the window ends, by another `SET` of the same key, so the
 changed value is gone and "the same" is the right answer. That was also so in one of the 57 that were caught. (The 59th
 window had no request to change.) The rows for expiring keys and chapters, and the speeds below, are from just before the
 last change, which only moved the first point to the start.
