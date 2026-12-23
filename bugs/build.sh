@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs in the guest (Debian 13): builds the six old servers of bugs/README.md from their releases, unchanged, into /root/bugs.
+# Runs in the guest (Debian 13): builds the six old servers of the README from their releases, unchanged, into /root/bugs.
 set -e
 mkdir -p /root/bugs && cd /root/bugs
 apt-get install -y -q uuid-dev >/dev/null 2>&1

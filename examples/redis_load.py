@@ -1,21 +1,52 @@
-import os,socket,time,random,sys,json
-rnd=random.Random(int(sys.argv[1])); dur=float(sys.argv[2]); rate=int(sys.argv[3]); ttl=len(sys.argv)>4
-def conn(): s=socket.create_connection((os.environ.get("HOST","10.9.0.2"),6379),timeout=5); s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); return s
-L=[]
-def ask(s,*a):
-    m=b"*%d\r\n"%len(a)+b"".join(b"$%d\r\n%s\r\n"%(len(x),x) for x in (str(y).encode() for y in a)); t=time.perf_counter(); s.sendall(m); r=s.recv(65536); L.append((time.perf_counter()-t)*1000); return r
-cs=[conn() for _ in range(8)]
-for k in range(0,20000): ask(cs[0],"SET","s%d"%k,"v"*400) if k%4==0 else None
-L.clear(); t0=time.time(); n=0; rec=0
-while time.time()-t0<dur:
-    i=rnd.randrange(8); r=rnd.random(); k=rnd.randrange(20000)
-    if r<.3: ask(cs[i],"SET","s%d"%k,"v"*rnd.randrange(50,900))
-    elif r<.5: ask(cs[i],"INCR","c%d"%(k%500))
-    elif r<.65: ask(cs[i],"RPUSH","l%d"%(k%300),n)
-    elif r<.75: ask(cs[i],"LPOP","l%d"%(k%300))
-    elif r<.85: ask(cs[i],"SPOP","set%d"%(k%50)) if r<.80 else ask(cs[i],"SADD","set%d"%(k%50),n)
-    elif r<.88 and ttl: ask(cs[i],"SET","t%d"%k,"x","PX",rnd.randrange(200,3000))
-    elif r<.99: ask(cs[i],"GET","s%d"%k)
-    else: cs[i].close(); cs[i]=conn(); rec+=1
-    n+=1; time.sleep(max(0,t0+n/rate-time.time()))
-q=sorted(L); print(json.dumps({"requests":n,"reconnects":rec,"rate":round(n/(time.time()-t0)),"ms_p50_p99_max":[round(q[int(len(q)*p)],2) for p in (.5,.99,.99999)]}))
+# Traffic for Redis: python3 redis_load.py SEED SECONDS RATE [ttl]. With ttl some keys expire. Prints how long the answers took.
+import json, os, random, socket, sys, time
+
+rnd, seconds, rate, ttl = random.Random(int(sys.argv[1])), float(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4
+took = []
+
+def connect():
+    s = socket.create_connection((os.environ.get("HOST", "10.9.0.2"), 6379), timeout=5)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    return s
+
+def ask(s, *words):
+    words = [str(w).encode() for w in words]
+    message = b"*%d\r\n" % len(words) + b"".join(b"$%d\r\n%s\r\n" % (len(w), w) for w in words)
+    began = time.perf_counter()
+    s.sendall(message)
+    s.recv(65536)
+    took.append((time.perf_counter() - began) * 1000)
+
+clients = [connect() for _ in range(8)]
+for k in range(0, 20000, 4):
+    ask(clients[0], "SET", "s%d" % k, "v" * 400)
+took.clear()
+began, n, reconnects = time.time(), 0, 0
+while time.time() - began < seconds:
+    i, r, k = rnd.randrange(8), rnd.random(), rnd.randrange(20000)
+    s = clients[i]
+    if r < .3:
+        ask(s, "SET", "s%d" % k, "v" * rnd.randrange(50, 900))
+    elif r < .5:
+        ask(s, "INCR", "c%d" % (k % 500))
+    elif r < .65:
+        ask(s, "RPUSH", "l%d" % (k % 300), n)
+    elif r < .75:
+        ask(s, "LPOP", "l%d" % (k % 300))
+    elif r < .80:
+        ask(s, "SPOP", "set%d" % (k % 50))
+    elif r < .85:
+        ask(s, "SADD", "set%d" % (k % 50), n)
+    elif r < .88 and ttl:
+        ask(s, "SET", "t%d" % k, "x", "PX", rnd.randrange(200, 3000))
+    elif r < .99:
+        ask(s, "GET", "s%d" % k)
+    else:
+        s.close()
+        clients[i] = connect()
+        reconnects += 1
+    n += 1
+    time.sleep(max(0, began + n / rate - time.time()))
+took.sort()
+print(json.dumps({"requests": n, "reconnects": reconnects, "rate": round(n / (time.time() - began)),
+                  "ms_p50_p99_max": [round(took[int(len(took) * p)], 2) for p in (.5, .99, .99999)]}))
