@@ -16,9 +16,11 @@ import (
 func TestAgentGone(t *testing.T) {
 	dir := t.TempDir()
 	in := func(name string) string { return filepath.Join(dir, name) }
-	os.WriteFile(in("server.c"), []byte(`#include <time.h>
+	// It ends at once if the shim did not have the heap made before main, and with it glibc's random key.
+	os.WriteFile(in("server.c"), []byte(`#include <malloc.h>
+#include <time.h>
 #include <unistd.h>
-int main(void) { struct timespec t; for (;;) { clock_gettime(CLOCK_MONOTONIC, &t); usleep(1000); if (write(1, ".", 1) < 0) return 1; } }`), 0o600)
+int main(void) { struct timespec t; if (!mallinfo2().arena) return 1; for (;;) { clock_gettime(CLOCK_MONOTONIC, &t); usleep(1000); if (write(1, ".", 1) < 0) return 1; } }`), 0o600)
 	for _, args := range [][]string{
 		{"-o", in("server"), in("server.c")},
 		{"-shared", "-fPIC", "-O2", "-ffreestanding", "-fno-stack-protector", "-fno-builtin", "-fvisibility=hidden", "-nostdlib", `-DAREA="` + in("area") + `"`, "-o", in("shim.so"), "shim/shim.c"},
@@ -57,7 +59,7 @@ int main(void) { struct timespec t; for (;;) { clock_gettime(CLOCK_MONOTONIC, &t
 	agent.Wait()
 	for end := time.Now().Add(3 * time.Second); said() == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
-			t.Fatal("the agent is gone and the server stands still")
+			t.Fatal("the agent is gone and the server stands still, or had no heap")
 		}
 	}
 }

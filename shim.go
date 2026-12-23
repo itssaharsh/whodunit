@@ -206,7 +206,8 @@ func (s *shim) top() (more bool) {
 // missed are calls that tell a server about the outside, or order its threads, and that the shim does not write down.
 var missed = strings.Fields(`select pselect ppoll __ppoll_chk epoll_pwait2 recvfrom __recvfrom_chk recvmsg recvmmsg readv preadv
 	preadv2 signalfd aio_read getaddrinfo times sysinfo pthread_mutex_timedlock pthread_mutex_clocklock pthread_rwlock_rdlock
-	pthread_rwlock_wrlock pthread_spin_lock sem_wait sem_timedwait pthread_barrier_wait io_uring_queue_init`)
+	pthread_rwlock_wrlock pthread_spin_lock sem_wait sem_timedwait pthread_barrier_wait io_uring_queue_init
+	arc4random arc4random_buf arc4random_uniform`)
 
 // missedBy says which of them a running program can call: it reads what the program and its libraries ask of others.
 func missedBy(pid int) (all []string) {

@@ -80,10 +80,12 @@ def long():
         rows.append((os.path.basename(name)[9:-4], number(load[1]), points[1], last and last[1], ended[1], line, max(differ) if differ else "-", seconds(took)))
     table("Ten minutes at 20,000 requests a second", ("run", "requests", "points", "the last one", "the load ended", "the line whodunit named", "words different", "answer after"), rows)
     text = read("long/rr.txt")
-    load, took = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"rr ended with (\d+) after (\d+) ms", text)
-    line = re.search(r"^#0 .*?(\w+) \(.* at (\S+:\d+)", text, re.M)
-    table("The same with rr", ("requests it let through", "a second", "trace", "the line rr named", "answer after"),
-          [(number(load[1]), number(load[2]), re.search(r"(\d+) MB of trace", text)[1] + " MB", line and "`%s`, %s" % line.groups(), seconds(int(took[2]) / 1000))])
+    load, size = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"(\d+) MB of trace", text)
+    def asked(text):
+        line = re.search(r"^(?:\(rr\) )*#0 .*?(\w+) \(.* at (\S+:\d+)", text, re.M)
+        return line and "`%s`, %s" % line.groups(), seconds(int(re.search(r"rr ended with 0 after (\d+) ms", text)[1]) / 1000)
+    table("The same with rr", ("requests it let through", "a second", "trace", "the line rr named", "backwards from the end", "forwards from the start"),
+          [(number(load[1]), number(load[2]), size[1] + " MB") + asked(text) + asked(read("long/rr-forwards.txt"))[1:]])
 
 def windows():
     rows = []

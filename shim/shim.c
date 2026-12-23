@@ -3,7 +3,7 @@
  * the shim writes down each answer. In a fork it gives the server the recorded answers again, and waits where needed
  * until the fork's own kernel can keep them. So the server does the same work in the same order as it did.
  *
- * It uses no library: the server's own errno is the only thing it asks for. And it runs on stacks of its own, because
+ * It uses no library: the server's own errno, and one malloc at the start, are all it asks for. And it runs on stacks of its own, because
  * what it does in a fork is not what it did in the recording, and the server's stack must not show it.
  * All answers of all threads are numbered, and a fork gives them in that order. Taking a mutex is an answer too, so
  * threads that share their data under mutexes meet in the same order again.
@@ -140,6 +140,8 @@ static void find_clock(void) {
 }
 
 static void watch_death(void);
+void *malloc(size_t);
+void free(void *);
 __attribute__((constructor)) static void attach(void) {
   if (real_clock) return;
   find_clock();
@@ -159,6 +161,7 @@ __attribute__((constructor)) static void attach(void) {
   mine = m;
   __atomic_store_n(&all, s, __ATOMIC_RELEASE);
   watch_death();
+  free(malloc(1)); /* glibc draws a random key at the first malloc, unseen from here: now, and not after the first point */
 }
 
 static inline uint32_t mode(void) { return __atomic_load_n(&all->mode, __ATOMIC_ACQUIRE); }
