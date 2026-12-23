@@ -56,7 +56,8 @@ type recorder struct {
 	bytes    uint64
 	heardTo  map[uint64]uint64 // for each thread: up to where its answers are here
 	acked    map[uint64]uint64
-	late     bool // the gate opened before the capture came: the point is not at the place it was meant for
+	late     bool        // the gate opened before the capture came: the point is not at the place it was meant for
+	ended    chan uint64 // the server dies of this signal, or has ended (0)
 	shutAt   time.Time
 	shut     []time.Duration // how long each capture kept the world waiting
 }
@@ -224,6 +225,11 @@ func (r *recorder) heard(m message) {
 			r.acked[m.a] = to
 			r.say(message{'Y', m.a, to, 0, nil})
 		}
+	case 'Z':
+		select {
+		case r.ended <- m.a:
+		default:
+		}
 	case 'L':
 		if r.in-min(r.in, m.a) >= kept {
 			r.err = errors.New("the machine has missed more packets than are kept")
@@ -295,7 +301,7 @@ func recordMain(args []string) error {
 	if err := rec.save(); err != nil {
 		return err
 	}
-	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, rec: rec, limit: int64(*limit * 1e9), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
+	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, rec: rec, limit: int64(*limit * 1e9), ended: make(chan uint64, 1), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
 	if err := r.turn(); err != nil {
 		return err
 	}
@@ -344,13 +350,20 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 	}
 	full := ""
 	var firsts, chapter []string
-	for {
+	for died := uint64(0); died == 0; {
 		select {
 		case <-ctx.Done():
 			return taken
 		case err := <-served:
 			served <- err
 			return taken
+		case died = <-r.ended:
+			if died == 0 {
+				fmt.Fprintln(os.Stderr, "whodunit: the server has ended, and with it the recording")
+				return taken
+			}
+			fmt.Fprintf(os.Stderr, "whodunit: the server dies of %s: one last point, where it failed\n", unix.SignalName(unix.Signal(died)))
+			defer ask(c, r.token, message{kind: 'Z'}, 'Z', time.Second)
 		case <-next.C:
 		}
 		r.mu.Lock()
@@ -401,6 +414,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 		taken++
 		chapter = append(chapter, p)
 	}
+	return taken
 }
 
 // capture takes one point and notes it.

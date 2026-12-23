@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -203,5 +204,72 @@ WRITE 5
 `, "\t", ""))
 	if len(all) != 1 || all[0].value != 16961 || all[0].given != 25825 || all[0].line() != "rename_session at victim.c:15" {
 		t.Fatalf("%+v", all)
+	}
+}
+
+func TestPlaceOfWrite(t *testing.T) {
+	// The register stops one instruction late: in the next line, or already outside a function put into this one.
+	one := func(at, frame string) string {
+		return parseWrites("WRITE 1\nGIVEN 2\nAT " + at + "\n" + frame + "\nEND\n")[0].line()
+	}
+	if s := one("close_it ../lib/net.c:252", "#0  close_it (m=0x5) at ../lib/net.c:256"); s != "close_it at ../lib/net.c:252" {
+		t.Fatal(s)
+	}
+	if s := one("small net.c:9", "#0  0x01 in big (m=0x5) at net.c:80"); s != "small at net.c:9" {
+		t.Fatal(s)
+	}
+}
+
+func TestCondition(t *testing.T) {
+	for question, want := range map[string][]string{
+		"server.dirty > 1000000":        {"server.dirty", ">", "1000000"},
+		"a->b[0].count<-3":              {"a->b[0].count", "<", "-3"},
+		"db.config->listeners[0].c >=0": {"db.config->listeners[0].c", ">=", "0"},
+		"p->flags":                      nil,
+	} {
+		m := condition.FindStringSubmatch(question)
+		if want == nil && m != nil || want != nil && !slices.Equal(m[1:], want) {
+			t.Fatal(question, m)
+		}
+	}
+	signed, plain := variable{size: 4, signed: true}, variable{size: 4}
+	for _, c := range []struct {
+		v     variable
+		x     uint64
+		op, n string
+		want  bool
+	}{{signed, 0xffffff33, "<", "0", true}, {plain, 0xffffff33, "==", "-205", true}, {plain, 0xffffff33, ">", "4", true}, {signed, 7, "==", "0x7", true}, {signed, 7, ">=", "8", false}} {
+		if holds, err := c.v.holds(c.op, c.n); err != nil || holds(c.x) != c.want {
+			t.Fatal(c, err)
+		}
+	}
+	if _, err := plain.holds("<", "0"); err == nil {
+		t.Fatal("a number without a sign below zero")
+	}
+	if a, b := signed.show(0xffffff33), plain.show(0xffffff33); a != "-205" || b != "4294967091 (-205 with a sign)" {
+		t.Fatal(a, b)
+	}
+}
+
+func TestUntil(t *testing.T) {
+	at := func(s int) place { return place{at: time.Date(2026, 12, 23, 14, 3, s, 0, time.Local).UnixNano()} }
+	all := []place{at(1), at(2), at(3)}
+	if some, err := until(all, "14:03:01.5"); err != nil || len(some) != 2 {
+		t.Fatal(some, err)
+	}
+	for _, s := range []string{"14:03:04", "14:03:00", "soon"} {
+		if some, err := until(all, s); err == nil {
+			t.Fatal(s, some)
+		}
+	}
+}
+
+func TestNewest(t *testing.T) {
+	log := []entry{{'I', 0, 1, 0, packet(ack, 1, 1, "PING")}, {'I', 0, 2, 0, packet(fin|ack, 5, 1, "")}, {'I', 0, 3, 0, packet(ack, 6, 1, "")}, {'I', 0, 4, 0, packet(ack, 6, 1, "PONG")}}
+	if x := newest(log, 3); x.n != 2 || !strings.HasPrefix(words(x.body), "the end of the connection from ") {
+		t.Fatal(x.n, words(x.body))
+	}
+	if x := newest(log, 1); x.n != 1 || !strings.HasPrefix(words(x.body), "\"PING\" from ") {
+		t.Fatal(x.n, words(x.body))
 	}
 }

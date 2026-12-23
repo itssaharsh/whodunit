@@ -25,6 +25,7 @@ const (
 	feedFile    = runDir + "/feed"
 	carriedFile = "/sys/kernel/virtax/restored"
 	holdAtMost  = 500 * time.Millisecond // nobody waits longer than this for a capture that is late
+	dieAtMost   = 3 * time.Second        // a dying server waits this long for its last point
 )
 
 // An agent stands between the server and everybody else, inside the machine. It counts what it lets in and out, and
@@ -51,6 +52,9 @@ type agent struct {
 	ahead     int64  // in a fork: its wall clock minus its monotonic clock
 	asked     uint64 // the last gap told, and when
 	askedAt   int64
+	host      string // the machine's name at the last capture
+	ended     chan error
+	diedAt    int64 // on the monotonic clock
 }
 
 func agentMain(args []string) error {
@@ -82,7 +86,7 @@ func agentMain(args []string) error {
 	if a.clock, err = clockWatch(); err != nil {
 		return err
 	}
-	ended := make(chan error, 1)
+	a.ended = make(chan error, 1)
 	started := make(chan error)
 	go func() {
 		// The server gets a network of its own whose only way out is the device. The thread that made it is
@@ -110,17 +114,12 @@ func agentMain(args []string) error {
 			return
 		}
 		started <- os.WriteFile(pidFile, []byte(fmt.Sprintln(cmd.Process.Pid)), 0o644)
-		ended <- cmd.Wait()
+		a.ended <- cmd.Wait()
 	}()
 	if err := <-started; err != nil {
 		return err
 	}
 	fmt.Println("whodunit: the server runs:", strings.Join(command, " "))
-	go func() {
-		err := <-ended
-		fmt.Println("whodunit: the server ended:", err)
-		os.Exit(1)
-	}()
 	runtime.LockOSThread()
 	return a.serve()
 }
@@ -217,6 +216,24 @@ func (a *agent) serve() error {
 		if !a.fork && a.peer != nil {
 			a.shim.drain(a.say)
 		}
+		if died := atomic.LoadUint32(&a.shim.died); died != 0 && !a.fork && atomic.LoadUint32(&a.shim.letGo) == 0 {
+			if a.diedAt == 0 {
+				a.diedAt = now(unix.CLOCK_MONOTONIC)
+				fmt.Println("whodunit: the server dies:", unix.SignalName(unix.Signal(died)))
+			}
+			a.say(message{kind: 'Z', a: uint64(died)})
+			if now(unix.CLOCK_MONOTONIC)-a.diedAt > int64(dieAtMost) {
+				atomic.StoreUint32(&a.shim.letGo, 1)
+			}
+		}
+		select {
+		case err := <-a.ended:
+			for range 3 { // nobody asks for this one again
+				a.say(message{kind: 'Z'})
+			}
+			return fmt.Errorf("the server ended: %w", err)
+		default:
+		}
 		if fds[0].Revents != 0 {
 			for i := 0; i < 64; i++ {
 				n, from, err := unix.Recvfrom(a.udp, buf, 0)
@@ -272,6 +289,7 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 			if !a.fork {
 				a.still = a.shim.hold()
 				a.at, a.turn = a.shim.positions(), atomic.LoadUint64(&a.shim.turn)
+				a.host, _ = os.Hostname()
 				a.shim.drain(a.say)
 			}
 			a.shutSince, a.shutTime = now(unix.CLOCK_MONOTONIC), now(unix.CLOCK_REALTIME)
@@ -299,11 +317,16 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		for n := max(m.a, a.out-min(a.out, uint64(len(a.said)))) + 1; a.fork && n <= a.out; n++ {
 			a.say(message{'E', n, a.in, 0, a.said[n%uint64(len(a.said))]})
 		}
+	case 'Z':
+		atomic.StoreUint32(&a.shim.letGo, 1)
+		unix.Sendto(a.udp, message{kind: 'Z'}.encode(a.token), 0, from)
 	case 'T':
+		a.rename()
 		atomic.StoreUint32(&a.shim.mode, modeOff)
 		unix.Sendto(a.udp, message{kind: 'T'}.encode(a.token), 0, from)
 	case 'G':
 		if a.fork && m.c != 0 {
+			a.rename()
 			a.setClock(int64(m.c))
 			if err := a.shim.load(feedFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 				fmt.Println("whodunit: the answers:", err)
@@ -315,8 +338,18 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 
 // standing says how many bytes of answers each thread of the server has had, and what it asks for in vain.
 func (a *agent) standing(at []uint64) []byte {
-	b, _ := json.Marshal(standing{at, a.shim.astray()})
+	b, _ := json.Marshal(standing{at, a.shim.astray(), atomic.LoadUint32(&a.shim.died)})
 	return b
+}
+
+// rename gives a fork the name of the machine it was, because a server may read it. virtax gives it a new one.
+func (a *agent) rename() {
+	if !a.fork || a.host == "" {
+		return
+	}
+	if err := unix.Sethostname([]byte(a.host)); err != nil {
+		fmt.Println("whodunit: the machine's name cannot be set:", err)
+	}
 }
 
 // open opens the gate; late is 1 when no capture came while it was shut.

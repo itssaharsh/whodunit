@@ -208,14 +208,14 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 	}
 	p.settle()
 	if exact {
-		// The fork stops by itself where the answers end, which is where the real server stood at the next point.
-		there := func() bool { return slices.Equal(p.at.At, to.At) }
+		// The fork stops by itself where the answers end, or where it dies, which is where the real server stood at the next point.
+		there := func() bool { return slices.Equal(p.at.At, to.At) && p.at.Died == to.Died }
 		for end := time.Now().Add(5 * time.Second); !there() && p.at.Astray == "" && time.Now().Before(end); {
 			c.Write(message{kind: 'Q'}.encode(token))
 			p.listen(time.Now().Add(5*time.Millisecond), there)
 		}
 		if !there() {
-			return p.out, fmt.Errorf("the fork's server left the recording: its threads stand at %v, the real ones at %v %s", p.at.At, to.At, p.at.Astray)
+			return p.out, fmt.Errorf("the fork's server left the recording: its threads stand at %v, the real ones at %v %s (died of signal %d, the real one of %d)", p.at.At, to.At, p.at.Astray, p.at.Died, to.Died)
 		}
 	} else {
 		p.listen(began.Add(time.Duration(float64(to.at-from.resumed)/speed)), nil)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -27,12 +28,13 @@ const (
 	modeRecord = 1
 	modeHold   = 2
 	modeReplay = 3
+	modeFreeze = 4
 
 	shimMagic = 0x57484f31
 	shimSlots = 63
 	shimRing  = 1 << 20
 	shimHead  = 4096
-	shimStack = 1 << 15
+	shimStack = 1 << 16
 
 	parkAtMost = 20 * time.Millisecond // before a point is taken anyway, and marked as one that cannot end a replay
 	chunk      = 1200                  // of answers in one message
@@ -48,7 +50,8 @@ type shimSlot struct {
 type shimShared struct {
 	magic, mode, used, owner uint32
 	turn, stacks             uint64
-	_                        [4]uint64
+	died, letGo              uint32
+	_                        [3]uint64
 	slot                     [shimSlots]shimSlot
 }
 
@@ -122,11 +125,18 @@ func (s *shim) drain(say func(message)) {
 	}
 }
 
-// hold makes every thread of the server wait at its next question to the outside, and says whether all of them do. A
-// thread that has just come back from a call is not asleep yet: what it did must be in its answers first.
+// hold makes every thread of the server wait at its next question to the outside, and says whether all of them do.
+// Threads that come back from a call go on to the next one; only when none has, they are frozen where they are.
 func (s *shim) hold() bool {
-	atomic.StoreUint32(&s.mode, modeHold)
-	return s.quiet()
+	for end := time.Now().Add(parkAtMost); ; {
+		atomic.StoreUint32(&s.mode, modeHold)
+		still, at := s.quiet(), s.positions()
+		atomic.StoreUint32(&s.mode, modeFreeze)
+		still = s.quiet() && still
+		if same := slices.Equal(at, s.positions()); same || time.Now().After(end) {
+			return still && same
+		}
+	}
 }
 
 func (s *shim) quiet() bool {
@@ -152,8 +162,7 @@ func asleep(pid, tid uint32) bool {
 	return strings.HasPrefix(after, "S")
 }
 
-// forked turns the shim around: from here on the answers come from the recording. A thread may have had an answer
-// between the point and now; it is not the recording's, so the positions go back to where they were at the point.
+// forked turns the shim around: from here on the answers come from the recording, from the point's positions on.
 func (s *shim) forked(at []uint64, turn uint64) {
 	s.quiet()
 	for i := range s.slot {
@@ -197,6 +206,7 @@ func (s *shim) top() (more bool) {
 type standing struct {
 	At     []uint64 `json:"at"`
 	Astray string   `json:"astray,omitempty"`
+	Died   uint32   `json:"died,omitempty"` // the signal it dies of; it stands where it failed
 }
 
 var questions = map[uint32]string{'c': "the clock", 'e': "what is ready (epoll)", 'p': "what is ready (poll)", 'r': "bytes of a socket",

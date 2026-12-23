@@ -17,6 +17,7 @@
 #include <linux/futex.h>
 #include <poll.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/auxv.h>
@@ -28,9 +29,10 @@
 #include <sys/time.h>
 #include <sys/uio.h>
 #include <time.h>
+#include <ucontext.h>
 
-enum { OFF, RECORD, HOLD, REPLAY };
-enum { SLOTS = 63, RING = 1 << 20, STACK = 1 << 15 };
+enum { OFF, RECORD, HOLD, REPLAY, FREEZE };
+enum { SLOTS = 63, RING = 1 << 20, STACK = 1 << 16 };
 
 /* A slot is one thread. pos counts the bytes of answers it has had, in the recording and in a fork alike; limit is how
  * far the agent has read them (recording) or written them (replay). Keep in step with shim.go. */
@@ -45,14 +47,17 @@ struct slot {
 struct shared {
   uint32_t magic, mode, used, owner;
   uint64_t turn;   /* the number of the next answer */
-  uint64_t stacks; /* where the shim's stacks are, one for each slot */
-  uint64_t unused[4];
+  uint64_t stacks; /* where the shim's stacks are, one for each slot; the lower half is for the handler of a dying thread */
+  uint32_t died;   /* the signal the server dies of */
+  uint32_t let_go; /* it may */
+  uint64_t unused[3];
   struct slot slot[SLOTS];
 };
 #define MAGIC 0x57484f31
 _Static_assert(sizeof(struct shared) == 4096, "shim.go counts on it");
 
 static struct shared *all;
+extern void *dlsym(void *, const char *);
 static uint32_t *mine; /* a page that a fork() of the server finds empty: children are not recorded */
 static int (*real_clock)(clockid_t, struct timespec *);
 extern const ptrdiff_t __rseq_offset __attribute__((weak));
@@ -130,6 +135,7 @@ static void find_clock(void) {
     if (syms[i].st_shndx && same(names + syms[i].st_name, "__vdso_clock_gettime")) real_clock = (void *)(syms[i].st_value + shift);
 }
 
+static void watch_death(void);
 __attribute__((constructor)) static void attach(void) {
   if (real_clock) return;
   find_clock();
@@ -143,10 +149,12 @@ __attribute__((constructor)) static void attach(void) {
   if (s->magic != MAGIC || S3(SYS_madvise, m, 4096, MADV_WIPEONFORK) < 0) return;
   /* The first program is the server, also when it becomes another program (sh -c 'exec ...'). */
   if (!__atomic_compare_exchange_n(&s->owner, &nobody, me, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) && nobody != me) return;
-  if (!s->stacks) s->stacks = (uint64_t)S6(SYS_mmap, 0, SLOTS * STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  for (uint32_t i = 0; i < s->used && i < SLOTS; i++) s->slot[i].cpu = s->slot[i].size = s->slot[i].parked = 0; /* its memory is gone */
+  s->stacks = (uint64_t)S6(SYS_mmap, 0, SLOTS * STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   *m = 1;
   mine = m;
   __atomic_store_n(&all, s, __ATOMIC_RELEASE);
+  watch_death();
 }
 
 static inline uint32_t mode(void) { return __atomic_load_n(&all->mode, __ATOMIC_ACQUIRE); }
@@ -161,6 +169,8 @@ __attribute__((used)) void take_stack(void) {
   s->tid = (uint32_t)S0(SYS_gettid);
   if (&__rseq_size && __rseq_size) s->cpu = (uint64_t)__builtin_thread_pointer() + __rseq_offset;
   own_stack = (char *)all->stacks + (n + 1) * STACK;
+  stack_t was, ours = {own_stack - STACK, 0, STACK / 2};
+  if (S2(SYS_sigaltstack, 0, &was) == 0 && was.ss_flags & SS_DISABLE) S2(SYS_sigaltstack, &ours, 0);
   self = s;
 }
 
@@ -193,12 +203,14 @@ __asm__(".text\n.type on_own_stack,@function\non_own_stack:\n"
           "(%rip), %rax\n  jmp on_own_stack\n.size " #name ",.-" #name "\n");                                  \
   __attribute__((used)) type shim_##name
 
-/* enter says what to do in this call, and waits while a capture is under way. */
+/* enter says what to do in this call, and waits while a capture is under way. While the threads are held each goes on to
+ * its next call and waits here, which is where a fork stops too. Then they are frozen: nothing more is written down. */
 static uint32_t enter(void) {
   if (!self || !*mine) return OFF;
   self->frame = *(uint64_t *)(own_stack - 8) + 8;
+  self->size = 0;
   uint32_t m;
-  while ((m = mode()) == HOLD) {
+  while ((m = mode()) == HOLD || m == FREEZE) {
     __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
     nap(1000000);
   }
@@ -230,25 +242,19 @@ static void note(char kind, const void *a, uint64_t an, const void *b, uint64_t 
   __atomic_store_n(&self->pos, at, __ATOMIC_RELEASE);
 }
 
-/* block and back stand around a system call that may wait. back notes the answer, also when the call ended while a
- * capture was under way: its effect may be out in the world. It says REPLAY when the answer must be the recording's: the
- * call began in the live server and ended after the point, in a fork. */
+/* block and back stand around a system call that may wait. A call that ends while the threads are frozen belongs after
+ * the point: back waits, and then notes the answer in the live server, or says REPLAY in a fork, where the answer must be
+ * the recording's. */
 static void block(void) { __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE); }
 static uint32_t back(char kind, const void *a, uint64_t an, const void *b, uint64_t bn, const void *out, int64_t size) {
   self->out = (uint64_t)out;
   self->size = size > 0 ? size : 0;
+  uint32_t m;
+  while ((m = mode()) == FREEZE) nap(1000000);
   __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
-  uint32_t m = mode(), noted = m == RECORD || m == HOLD;
-  if (noted) note(kind, a, an, b, bn);
-  uint64_t end = self->pos;
-  while ((m = mode()) == HOLD) {
-    __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
-    nap(1000000);
-  }
-  __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
-  /* In a fork the agent has put the position back to the point's. */
-  if (m == REPLAY && noted && __atomic_load_n(&self->pos, __ATOMIC_ACQUIRE) >= end) return RECORD;
-  return m;
+  if (m != RECORD && m != HOLD) return m;
+  note(kind, a, an, b, bn);
+  return RECORD;
 }
 
 /* stray: the fork asks for something the real server did not ask for here. It must go no further. */
@@ -608,9 +614,65 @@ EXPORT(int, usleep)(useconds_t us) {
   return (int)ret(sleep_(enter(), CLOCK_REALTIME, 0, &t, 0));
 }
 
+/* A server that dies. The shim's handler comes first: the thread stands still where it failed until the recorder has taken
+ * a point of it. Then the signal goes where it would have gone, to the server's own handler or to the end. A fork
+ * stops at the same place. The server may set its handlers as ever; the shim keeps them until then. */
+static const int fatal[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
+enum { FATAL = sizeof fatal / sizeof *fatal };
+static struct sigaction theirs[FATAL];
+static uint32_t over; /* the shim is out of the way */
+static int (*real_action)(int, const struct sigaction *, struct sigaction *);
+static __sighandler_t (*real_signal)(int, __sighandler_t);
+
+static struct sigaction *kept(int sig) {
+  if (!all || !*mine || over) return 0;
+  for (int i = 0; i < FATAL; i++)
+    if (fatal[i] == sig) return &theirs[i];
+  return 0;
+}
+static void dying(int sig, siginfo_t *why, void *context) {
+  if (self && *mine && mode() != OFF) {
+    uint32_t nobody = 0;
+    /* In a call into the shim the server's stack ends where it was called. */
+    if (!*(uint64_t *)(own_stack - 8)) self->frame = (uint64_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP] - 128;
+    self->size = 0;
+    __atomic_store_n(&self->parked, 1, __ATOMIC_RELEASE);
+    __atomic_compare_exchange_n(&all->died, &nobody, (uint32_t)sig, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+    while (!__atomic_load_n(&all->let_go, __ATOMIC_ACQUIRE) && mode() != OFF) nap(1000000);
+  }
+  over = 1;
+  for (int i = 0; i < FATAL; i++) real_action(fatal[i], &theirs[i], 0);
+  if (why->si_code <= 0) S3(SYS_tgkill, S0(SYS_getpid), S0(SYS_gettid), sig); /* it was sent, not caused: it will not come again */
+}
+static void find_action(void) {
+  real_signal = (__sighandler_t (*)(int, __sighandler_t))dlsym((void *)-1L, "signal");
+  real_action = (int (*)(int, const struct sigaction *, struct sigaction *))dlsym((void *)-1L, "sigaction");
+}
+static void watch_death(void) {
+  struct sigaction ours = {.sa_sigaction = dying, .sa_flags = SA_SIGINFO | SA_ONSTACK};
+  find_action();
+  for (int i = 0; i < FATAL; i++) real_action(fatal[i], &ours, &theirs[i]);
+}
+EXPORT(int, sigaction)(int sig, const struct sigaction *to, struct sigaction *was) {
+  struct sigaction *t = kept(sig);
+  if (!real_action) find_action();
+  if (!t) return real_action(sig, to, was);
+  struct sigaction before = *t;
+  if (to) *t = *to;
+  if (was) *was = before;
+  return 0;
+}
+EXPORT(__sighandler_t, signal)(int sig, __sighandler_t to) {
+  struct sigaction *t = kept(sig);
+  if (!real_signal) find_action();
+  if (!t) return real_signal(sig, to);
+  __sighandler_t before = t->sa_handler;
+  *t = (struct sigaction){.sa_handler = to, .sa_flags = SA_RESTART};
+  return before;
+}
+
 /* Mutexes: who had one when. */
 static int (*real_lock)(pthread_mutex_t *), (*real_try)(pthread_mutex_t *);
-extern void *dlsym(void *, const char *);
 static void find_mutex(void) {
   real_try = (int (*)(pthread_mutex_t *))dlsym((void *)-1L, "pthread_mutex_trylock"); /* RTLD_NEXT */
   __atomic_store_n(&real_lock, (int (*)(pthread_mutex_t *))dlsym((void *)-1L, "pthread_mutex_lock"), __ATOMIC_RELEASE);

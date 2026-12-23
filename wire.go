@@ -22,6 +22,7 @@ import (
 //	          Y t o again the answers of thread t are here up to o; again is 1 when the rest must be sent again
 //	          W e         say again what the server in a fork said after its eth packet
 //	          T           let the server in a fork run on its own, the gate still shut; answered by T
+//	          Z           the last point of a dying server is taken: let it die; answered by Z
 //	          G _ _ time  open the gate of a fork; its clock starts at time (0: runs on)
 //	agent     E e n       the eth packet the server said, when it had been given n
 //	          R n e fork  what it has let in and out; fork is 1 in a machine started from a point; the body is a standing
@@ -29,6 +30,7 @@ import (
 //	          X t o       answers thread t has had, from offset o
 //	          O n e late  the gate is open again; late is 1 when no capture came while it was shut
 //	          L n         a packet is missing: send again from n+1
+//	          Z signal    the server stands where it failed and waits for its last point; 0: it has ended
 const (
 	tokenSize = 8
 	headSize  = tokenSize + 1 + 24
