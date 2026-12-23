@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -103,6 +104,24 @@ func TestPlaceComesOnce(t *testing.T) {
 	for k := uint64(1); k <= 3; k++ {
 		if s, err := ask(c, token, message{kind: 'H', a: k}, 'S', time.Second); err != nil || s.a != k {
 			t.Fatalf("point %d is put at place %d (%v)", k, s.a, err)
+		}
+	}
+}
+
+// The word to shut the gate may come twice too. The second one must not shut it when it is open again: nobody would come.
+func TestShutsOnce(t *testing.T) {
+	s, err := openShim(filepath.Join(t.TempDir(), "shim"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &agent{shim: s, udp: -1}
+	for _, c := range []struct {
+		word uint64
+		shut bool
+	}{{1, true}, {1, false}, {2, true}, {1, false}, {3, true}} {
+		a.shut = false
+		if a.heard(message{kind: 'H', a: c.word}, nil); a.shut != c.shut {
+			t.Errorf("word %d: shut is %v", c.word, a.shut)
 		}
 	}
 }

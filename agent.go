@@ -285,8 +285,8 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		a.peer = from
 		a.say(message{'R', a.in, a.out, a.isFork(), a.standing(a.shim.positions())})
 	case 'H':
-		if !a.fork && !a.shut && m.a == a.held {
-			return // it came twice, and the gate has been shut and open since
+		if !a.fork && !a.shut && m.a <= a.held {
+			return // it came twice or late, and the gate has been shut and open since
 		}
 		if !a.shut {
 			a.shut, a.held = true, m.a
