@@ -71,13 +71,18 @@ server, and the measurements below were made again afterwards.
 | first, plain questions | not named | writer only | pass | not proven | pass | not named |
 | second, conditions in 3, 4 and 6 | not named | not proven | not proven | pass | pass | not named |
 | third, `-at` in 1 and 6 | writer only | writer only | pass | pass | pass | not named, then pass |
+| fourth, on a new machine | writer only | writer only | pass | pass | pass | pass |
+| fifth, this README's steps from an empty clone | writer only | writer only | not named | pass | pass | pass |
+| sixth, the same again | writer only | writer only | not named | pass | pass | pass |
 | last, the final code on a new machine | writer only | writer only | pass | pass | pass | pass |
 
 Why they failed: the server crashed and left no point after the bug (1, first); a fork had another host name, which Redis
 reads (4); a thread was held one call away from where a fork stops (2); replays had to agree on something that need not be
 the same (3); gdb does not know names in a function that the compiler put into another (6, first); the value was right
-again by the end (1 and 6, second); and we asked for less than zero of a number without a sign (6, third). In the first try
-our own traffic script also failed to set off bug 4.
+again by the end (1 and 6, second); we asked for less than zero of a number without a sign (6, third); and the recording
+began too late, so the count was below zero at its first point (3, fifth and sixth: first because virtax copies all the
+memory in use for a machine's first point, then because the first kept point came a second after the start). In the first
+try our own traffic script also failed to set off bug 4.
 
 **When bug 1 kills the server.** It does so only when both watched keys share a slot of the table. This question was not on
 the list; we added it when whodunit had learned to keep a dying server's last moment. Seven attempts of ours to make it
