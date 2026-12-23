@@ -308,7 +308,11 @@ func askMain(args []string) error {
 			fmt.Printf("while the server had packet %d, sent at %s: %s\n", x.n, clockTime(x.time), words(x.body))
 		}
 	}
-	fmt.Printf("checked: %d of %d replays, each ending as the real machine did one point later; %.1f s in all\n", *times, *times, time.Since(began).Seconds())
+	against := "the same value and the same replies as the real machine; the rest of its state was not compared (-check)"
+	if *check != "" {
+		against = "the same value, the same replies and the same answer to the check as the real machine"
+	}
+	fmt.Printf("checked: %d of %d replays, %s; %.1f s in all\n", *times, *times, against, time.Since(began).Seconds())
 	return nil
 }
 

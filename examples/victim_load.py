@@ -1,7 +1,7 @@
 # the world: 8 connections, about 1000 requests a second, one poisoned request at a time nobody notes for us
-import socket,time,random,sys,json
+import os,socket,time,random,sys,json
 rnd=random.Random(int(sys.argv[1])); dur=float(sys.argv[2]); poison=float(sys.argv[3])
-def conn(): s=socket.create_connection(("10.9.0.2",7777),timeout=5); s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); return s
+def conn(): s=socket.create_connection((os.environ.get("HOST","10.9.0.2"),7777),timeout=5); s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); return s
 L=[]
 def ask(s,m):
     _a=time.perf_counter(); s.sendall(m.encode()+b"\n"); b=b""

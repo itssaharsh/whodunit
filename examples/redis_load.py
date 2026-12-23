@@ -1,6 +1,6 @@
-import socket,time,random,sys,json
+import os,socket,time,random,sys,json
 rnd=random.Random(int(sys.argv[1])); dur=float(sys.argv[2]); rate=int(sys.argv[3]); ttl=len(sys.argv)>4
-def conn(): s=socket.create_connection(("10.9.0.2",6379),timeout=5); s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); return s
+def conn(): s=socket.create_connection((os.environ.get("HOST","10.9.0.2"),6379),timeout=5); s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); return s
 L=[]
 def ask(s,*a):
     m=b"*%d\r\n"%len(a)+b"".join(b"$%d\r\n%s\r\n"%(len(x),x) for x in (str(y).encode() for y in a)); t=time.perf_counter(); s.sendall(m); r=s.recv(65536); L.append((time.perf_counter()-t)*1000); return r
