@@ -27,7 +27,7 @@ import (
 //	          R n e fork  what it has let in and out; fork is 1 in a machine started from a point; the body is a standing
 //	          S n e still the gate is shut, at exactly this place; still is 1 when all the server's threads stand still
 //	          X t o       answers thread t has had, from offset o
-//	          O n e       the gate is open again
+//	          O n e late  the gate is open again; late is 1 when no capture came while it was shut
 //	          L n         a packet is missing: send again from n+1
 const (
 	tokenSize = 8

@@ -223,11 +223,11 @@ func askMain(args []string) error {
 	if all, err = usable(all); err != nil {
 		return err
 	}
+	covered, parts := "the recording", rec.parts()
 	if len(all) < 2 {
-		return errors.New("two points are needed to look between")
+		return fmt.Errorf("two points are needed to look between, and %d are there (%d parts of the log are left)", len(all), len(parts))
 	}
-	covered := "the recording"
-	if parts := rec.parts(); parts[0] != rec.part(1) {
+	if parts[0] != rec.part(1) {
 		covered = "what is left of the recording (its log is at its limit, the oldest part is gone)"
 		fmt.Printf("covered: %s to %s; what came before is gone, because the log has a limit\n", clockTime(all[0].at), clockTime(all[len(all)-1].at))
 	}

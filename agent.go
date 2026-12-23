@@ -24,7 +24,7 @@ const (
 	lastFile    = runDir + "/last"
 	feedFile    = runDir + "/feed"
 	carriedFile = "/sys/kernel/virtax/restored"
-	holdAtMost  = 3 * time.Second
+	holdAtMost  = 500 * time.Millisecond // nobody waits longer than this for a capture that is late
 )
 
 // An agent stands between the server and everybody else, inside the machine. It counts what it lets in and out, and
@@ -212,8 +212,7 @@ func (a *agent) serve() error {
 			}
 		}
 		if a.shut && !a.fork && now(unix.CLOCK_MONOTONIC)-a.shutSince > int64(holdAtMost) {
-			fmt.Println("whodunit: no capture came; the gate opens again")
-			a.open()
+			a.open(1)
 		}
 		if !a.fork && a.peer != nil {
 			a.shim.drain(a.say)
@@ -310,7 +309,7 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 				fmt.Println("whodunit: the answers:", err)
 			}
 		}
-		a.open()
+		a.open(0)
 	}
 }
 
@@ -320,12 +319,13 @@ func (a *agent) standing(at []uint64) []byte {
 	return b
 }
 
-func (a *agent) open() {
+// open opens the gate; late is 1 when no capture came while it was shut.
+func (a *agent) open(late uint64) {
 	a.shut = false
 	if !a.fork {
 		atomic.StoreUint32(&a.shim.mode, modeRecord)
 	}
-	a.say(message{kind: 'O', a: a.in, b: a.out})
+	a.say(message{'O', a.in, a.out, late, nil})
 	a.say(message{kind: 'L', a: a.in})
 }
 
@@ -350,7 +350,7 @@ func (a *agent) wentOn(carried uint64) {
 		return
 	}
 	if a.shut && !a.fork {
-		a.open()
+		a.open(0)
 	}
 }
 

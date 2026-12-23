@@ -56,6 +56,7 @@ type recorder struct {
 	bytes    uint64
 	heardTo  map[uint64]uint64 // for each thread: up to where its answers are here
 	acked    map[uint64]uint64
+	late     bool // the gate opened before the capture came: the point is not at the place it was meant for
 	shutAt   time.Time
 	shut     []time.Duration // how long each capture kept the world waiting
 }
@@ -84,7 +85,7 @@ func (r *recorder) note(x entry) {
 			r.dropPart()
 			continue
 		}
-		fmt.Fprintf(os.Stderr, "whodunit: the log since the last point is larger than its limit of %.1f GB: it is lost, up to the next point\n", float64(r.limit)/1e9)
+		fmt.Fprintf(os.Stderr, "whodunit: the log since the last point is larger than its limit of %.3g GB: it is lost, up to the next point\n", float64(r.limit)/1e9)
 		r.gone = append(r.gone, r.parts[0].points...)
 		r.used, r.parts[0].bytes, r.parts[0].points, r.skip = 0, 0, nil, true
 		r.log.Reset(r.file)
@@ -97,7 +98,7 @@ func (r *recorder) note(x entry) {
 func (r *recorder) dropPart() {
 	p := r.parts[0]
 	if p.number == 1 {
-		fmt.Fprintf(os.Stderr, "whodunit: the log is at its limit of %.1f GB: from now on its oldest part goes, and with it that part of the past\n", float64(r.limit)/1e9)
+		fmt.Fprintf(os.Stderr, "whodunit: the log is at its limit of %.3g GB: from now on its oldest part goes, and with it that part of the past\n", float64(r.limit)/1e9)
 	}
 	if err := os.Remove(r.rec.part(p.number)); err != nil && r.err == nil {
 		r.err = err
@@ -201,6 +202,7 @@ func (r *recorder) heard(m message) {
 		if !r.shutAt.IsZero() {
 			r.shut, r.shutAt = append(r.shut, time.Since(r.shutAt)), time.Time{}
 		}
+		r.late = r.late || m.c == 1
 		r.mu.Unlock()
 		r.note(entry{'O', time.Now().UnixNano(), m.a, m.b, nil})
 	case 'X':
@@ -368,7 +370,11 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 		}
 
 		// A full pool stops every disk, the recorded server's too. So whodunit stops first.
-		why, err := tight(memory)
+		need := int64(2*memory + 2<<30)
+		if full != "" {
+			need *= 2 // go on only when it is worth it
+		}
+		why, err := tight(need)
 		if err != nil {
 			why = fmt.Sprintf("nobody can say how full the storage is (%v)", err)
 		}
@@ -400,7 +406,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 // capture takes one point and notes it.
 func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error) {
 	r.mu.Lock()
-	r.shutAt = time.Now()
+	r.shutAt, r.late = time.Now(), false
 	r.mu.Unlock()
 	s, err := ask(c, r.token, message{kind: 'H'}, 'S', time.Second)
 	if err != nil {
@@ -414,6 +420,13 @@ func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error
 	if _, err := vx(nil, "point", "wait", p.ID); err != nil {
 		removePoints([]string{p.ID})
 		return "", err
+	}
+	r.mu.Lock()
+	late := r.late
+	r.mu.Unlock()
+	if late {
+		removePoints([]string{p.ID})
+		return "", errors.New("virtax took it too late, the server did not wait for it")
 	}
 	here := stop{ID: p.ID, Still: s.c == 1}
 	json.Unmarshal(s.body, &here.standing)
@@ -478,8 +491,7 @@ const workerStorage = "/var/lib/virtax/storage"
 
 // tight says why no more points may be taken, or nothing. One point takes at most the machine's memory and what was
 // written to its disk since the last one; there must be room for two.
-func tight(memory uint64) (string, error) {
-	need := int64(2*memory + 2<<30)
+func tight(need int64) (string, error) {
 	var p pool
 	if err := vxJSON(&p, "cluster", "pool"); err != nil {
 		return "", err
