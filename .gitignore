@@ -1,0 +1,7 @@
+# secrets of a cluster, and what a run leaves behind
+.virtax-state/
+*.key
+*.pem
+.env*
+/whodunit
+/recording/

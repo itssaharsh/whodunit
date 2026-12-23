@@ -1,0 +1,435 @@
+package main
+
+import (
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const program = "/usr/local/bin/whodunit" // where the agent is in the machine
+
+// peekMain runs inside a machine: it prints bytes of the server's memory.
+func peekMain(args []string) error {
+	if len(args) != 2 {
+		return errors.New("usage: whodunit peek ADDRESS SIZE")
+	}
+	at, err := strconv.ParseInt(args[0], 0, 64)
+	if err != nil {
+		return err
+	}
+	size, err := strconv.Atoi(args[1])
+	if err != nil {
+		return err
+	}
+	pid, err := os.ReadFile(pidFile)
+	if err != nil {
+		return err
+	}
+	f, err := os.Open("/proc/" + strings.TrimSpace(string(pid)) + "/mem")
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	b := make([]byte, size)
+	if _, err := f.ReadAt(b, at); err != nil {
+		return err
+	}
+	fmt.Println(hex.EncodeToString(b))
+	return nil
+}
+
+func (f *fork) peek(v variable) (uint64, error) {
+	out, err := inside(f.id, program, "peek", fmt.Sprintf("%#x", v.at), strconv.Itoa(v.size))
+	if err != nil {
+		return 0, err
+	}
+	b, err := hex.DecodeString(strings.TrimSpace(out))
+	if err != nil || len(b) != v.size {
+		return 0, fmt.Errorf("no memory at %#x: %q", v.at, out)
+	}
+	return binary.LittleEndian.Uint64(append(b, make([]byte, 8-len(b))...)), nil
+}
+
+// check runs the caller's own command in the fork; what it prints is compared with the real machine's.
+func (f *fork) check(command string) (string, error) {
+	if command == "" {
+		return "", nil
+	}
+	out, err := inside(f.id, "sh", "-c", command)
+	return strings.TrimSpace(out), err
+}
+
+// A variable is a place in the server's memory that a debug register can watch: 1, 2, 4 or 8 bytes.
+type variable struct {
+	at   uint64
+	size int
+	pid  string
+}
+
+func (v variable) ctype() string {
+	return map[int]string{1: "unsigned char", 2: "unsigned short", 4: "unsigned int", 8: "unsigned long"}[v.size]
+}
+
+// find asks the debugger where an expression of the program lives, in a fork, so the live server is never stopped.
+func (f *fork) find(expression string) (v variable, err error) {
+	pid, err := inside(f.id, "cat", pidFile)
+	if err != nil {
+		return v, err
+	}
+	v.pid = strings.TrimSpace(pid)
+	out, err := inside(f.id, "gdb", "-p", v.pid, "-batch", "-ex", "set debuginfod enabled off",
+		"-ex", fmt.Sprintf(`printf "whodunit %%lu %%lu\n", (unsigned long)&(%s), (unsigned long)sizeof(%s)`, expression, expression))
+	m := regexp.MustCompile(`(?m)^whodunit (\d+) (\d+)$`).FindStringSubmatch(out)
+	if m == nil {
+		return v, fmt.Errorf("the debugger does not know %q: %v\n%s", expression, err, tail(out, 6))
+	}
+	v.at, _ = strconv.ParseUint(m[1], 10, 64)
+	v.size, _ = strconv.Atoi(m[2])
+	if v.ctype() == "" || v.at%uint64(v.size) != 0 {
+		return v, fmt.Errorf("%s is %d bytes at %#x; a debug register watches 1, 2, 4 or 8 aligned bytes: ask about one field of it", expression, v.size, v.at)
+	}
+	return v, nil
+}
+
+func tail(s string, lines int) string {
+	all := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.Join(all[max(0, len(all)-lines):], "\n")
+}
+
+// A write is one change of the variable that the debug register caught in a replay.
+type write struct {
+	value uint64
+	given uint64 // the last packet the server had been given
+	stack []string
+}
+
+var source = regexp.MustCompile(`(?:^#\d+\s+(?:0x[0-9a-f]+ in )?)(\S+) \(.*\) at (\S+:\d+)`)
+
+// line is the innermost frame with source code: the write itself may be inside a library's copy loop.
+func (w write) line() string {
+	for _, f := range w.stack {
+		if m := source.FindStringSubmatch(f); m != nil && !strings.HasPrefix(m[2], "../sysdeps") && !strings.HasPrefix(m[2], "./") {
+			return m[1] + " at " + m[2]
+		}
+	}
+	if len(w.stack) > 0 {
+		return w.stack[0]
+	}
+	return "nowhere"
+}
+
+// watch puts a debug register on the variable. The fork's gate is still shut, so nothing can be missed.
+func (f *fork) watch(v variable) error {
+	place := fmt.Sprintf("*(%s*)%#x", v.ctype(), v.at)
+	script := fmt.Sprintf(`set pagination off
+set confirm off
+set debuginfod enabled off
+handle all nostop noprint pass
+watch -l %s
+commands
+silent
+printf "WRITE %%lu\n", (unsigned long)%s
+python import struct; print("GIVEN %%d" %% struct.unpack("<Q", open("%s", "rb").read())[0])
+bt 8
+echo END\n
+continue
+end
+echo READY\n
+continue
+`, place, place, lastFile)
+	if err := put(f.id, runDir+"/watch.gdb", "644", strings.NewReader(script)); err != nil {
+		return err
+	}
+	out, err := inside(f.id, "sh", "-c", fmt.Sprintf(`cd %s; setsid gdb -p %s -batch -x watch.gdb >watch.log 2>&1 </dev/null &
+i=0; while [ $i -lt 300 ]; do grep -q ^READY %s/watch.log 2>/dev/null && exit 0; i=$((i+1)); sleep 0.05; done; cat %s/watch.log; exit 1`, runDir, v.pid, runDir, runDir))
+	if err != nil {
+		return fmt.Errorf("the debugger did not get ready: %w\n%s", err, tail(out, 8))
+	}
+	return nil
+}
+
+func (f *fork) writes() ([]write, error) {
+	out, err := inside(f.id, "cat", runDir+"/watch.log")
+	if err != nil {
+		return nil, err
+	}
+	return parseWrites(out), nil
+}
+
+func parseWrites(out string) (all []write) {
+	var w *write
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "WRITE "):
+			w = &write{}
+			w.value, _ = strconv.ParseUint(line[6:], 10, 64)
+		case w == nil:
+		case strings.HasPrefix(line, "GIVEN "):
+			w.given, _ = strconv.ParseUint(line[6:], 10, 64)
+		case line == "END":
+			all, w = append(all, *w), nil
+		case strings.HasPrefix(line, "#"):
+			w.stack = append(w.stack, strings.TrimSpace(line))
+		case len(w.stack) > 0 && strings.TrimSpace(line) != "": // a long frame goes on in the next line
+			w.stack[len(w.stack)-1] += " " + strings.TrimSpace(line)
+		}
+	}
+	return all
+}
+
+func clockTime(t int64) string { return time.Unix(0, t).Format("15:04:05.000") }
+
+// words shows the first bytes of what a packet carried.
+func words(p []byte) string {
+	s, ok := parse(p, false)
+	if !ok {
+		return ""
+	}
+	at := s.head + int(p[s.head+12]>>4)*4
+	body := p[at : at+s.payload]
+	if len(body) > 120 {
+		body = body[:120]
+	}
+	return fmt.Sprintf("%q from %s:%d", body, net.IP(s.addr[:]), s.port)
+}
+
+func askMain(args []string) error {
+	fs := flag.NewFlagSet("ask", flag.ExitOnError)
+	dir := fs.String("dir", "recording", "the recording")
+	times := fs.Int("times", 3, "how many replays must agree")
+	check := fs.String("check", "", "a command that prints the server's state; replay and real machine must print the same")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		return errors.New("usage: whodunit ask [flags] EXPRESSION, such as 'sessions[17].quota'")
+	}
+	began := time.Now()
+	rec, log, err := openRecording(*dir)
+	if err != nil {
+		return err
+	}
+	all, err := kinds(places(log))
+	if err != nil {
+		return err
+	}
+	if len(all) < 2 {
+		return errors.New("two points are needed to look between")
+	}
+	network, err := pastNetwork()
+	if err != nil {
+		return err
+	}
+	last := all[len(all)-1]
+	f, err := newFork(last.id, network)
+	if err != nil {
+		return err
+	}
+	v, err := f.find(fs.Arg(0))
+	if err != nil {
+		f.drop()
+		return err
+	}
+	bad, err := f.peek(v)
+	f.drop()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s is %d (%d bytes at %#x) at the last point, %s\n", fs.Arg(0), bad, v.size, v.at, clockTime(last.at))
+	valueAt := func(p place) (uint64, error) {
+		f, err := newFork(p.id, network)
+		if err != nil {
+			return 0, err
+		}
+		defer f.drop()
+		return f.peek(v)
+	}
+	first, err := valueAt(all[0])
+	if err != nil {
+		return err
+	}
+	if first == bad {
+		return fmt.Errorf("it was %d at the first point too, %s: the change is older than the recording", bad, clockTime(all[0].at))
+	}
+	low, high, forks := 0, len(all)-1, 2
+	for high-low > 1 {
+		middle := (low + high) / 2
+		value, err := valueAt(all[middle])
+		if err != nil {
+			return err
+		}
+		forks++
+		if value == bad {
+			high = middle
+		} else {
+			low = middle
+		}
+	}
+	from, to := all[low], all[high]
+	fmt.Printf("it became %d between %s and %s (%d forks, %.1f s)\n", bad, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
+
+	// The next real point is the answer sheet.
+	real, err := newFork(to.id, network)
+	if err != nil {
+		return err
+	}
+	truth, err := real.check(*check)
+	real.drop()
+	if err != nil {
+		return fmt.Errorf("the check does not run: %w", err)
+	}
+	var found []write
+	for i := 1; i <= *times; i++ {
+		w, o, err := replayWatched(rec, log, from, to, network, v, bad, *check, truth)
+		if err != nil {
+			return fmt.Errorf("not proven: replay %d of %d: %w (%s)", i, *times, err, o)
+		}
+		fmt.Printf("replay %d: %s; %s\n", i, w.line(), o)
+		found = append(found, w)
+	}
+	for _, w := range found[1:] {
+		if w.line() != found[0].line() || w.given != found[0].given {
+			return errors.New("not proven: the replays do not agree")
+		}
+	}
+	w := found[0]
+	fmt.Printf("\n%s was set to %d by %s\n", fs.Arg(0), bad, w.line())
+	for _, s := range w.stack {
+		fmt.Println("   ", s)
+	}
+	for _, x := range log {
+		if x.kind == 'I' && x.n == w.given {
+			fmt.Printf("while the server had packet %d, sent at %s: %s\n", x.n, clockTime(x.time), words(x.body))
+		}
+	}
+	fmt.Printf("checked: %d of %d replays, each ending as the real machine did one point later; %.1f s in all\n", *times, *times, time.Since(began).Seconds())
+	return nil
+}
+
+// replayWatched replays one window with the variable watched. It gives a line only when the fork ended where the
+// real machine did: same value, same replies, and the caller's check.
+func replayWatched(rec recording, log []entry, from, to place, network string, v variable, bad uint64, check, truth string) (w write, o outcome, err error) {
+	f, err := newFork(from.id, network)
+	if err != nil {
+		return w, o, err
+	}
+	defer f.drop()
+	if err := f.watch(v); err != nil {
+		return w, o, err
+	}
+	if o, err = play(f, rec.Token, log, from, to, 1); err != nil {
+		return w, o, err
+	}
+	value, err := f.peek(v)
+	if err != nil {
+		return w, o, err
+	}
+	if value != bad {
+		return w, o, fmt.Errorf("the replay left %d, the real machine %d", value, bad)
+	}
+	if !o.faithful() {
+		return w, o, errors.New("the replay's replies are not the real machine's")
+	}
+	if got, err := f.check(check); err != nil || got != truth {
+		return w, o, fmt.Errorf("the check says %q, the real machine %q %v", got, truth, err)
+	}
+	all, err := f.writes()
+	if err != nil {
+		return w, o, err
+	}
+	for i := len(all) - 1; i >= 0; i-- {
+		if all[i].value == bad {
+			return all[i], o, nil
+		}
+	}
+	return w, o, errors.New("the value came, but no write was caught: the kernel or another process wrote it")
+}
+
+// kinds leaves out points that are gone.
+func kinds(all []place) (there []place, err error) {
+	var list struct {
+		Points []named `json:"points"`
+	}
+	if err := vxJSON(&list, "point", "list"); err != nil {
+		return nil, err
+	}
+	have := map[string]bool{}
+	for _, p := range list.Points {
+		have[p.ID] = true
+	}
+	for _, p := range all {
+		if have[p.id] {
+			there = append(there, p)
+		}
+	}
+	return there, nil
+}
+
+// proveMain replays every window of a recording and holds the end of each against the next real point.
+func proveMain(args []string) error {
+	fs := flag.NewFlagSet("prove", flag.ExitOnError)
+	dir := fs.String("dir", "recording", "the recording")
+	check := fs.String("check", "", "a command that prints the server's state")
+	most := fs.Int("windows", 0, "stop after this many (0: all)")
+	speed := fs.Float64("speed", 1, "how much faster than it was")
+	fs.Parse(args)
+	rec, log, err := openRecording(*dir)
+	if err != nil {
+		return err
+	}
+	all, err := kinds(places(log))
+	if err != nil {
+		return err
+	}
+	network, err := pastNetwork()
+	if err != nil {
+		return err
+	}
+	same, tried := 0, 0
+	for i := 0; i+1 < len(all) && (*most == 0 || tried < *most); i++ {
+		tried++
+		verdict := "SAME"
+		o, err := func() (outcome, error) {
+			real, err := newFork(all[i+1].id, network)
+			if err != nil {
+				return outcome{}, err
+			}
+			truth, err := real.check(*check)
+			real.drop()
+			if err != nil {
+				return outcome{}, err
+			}
+			f, err := newFork(all[i].id, network)
+			if err != nil {
+				return outcome{}, err
+			}
+			defer f.drop()
+			o, err := play(f, rec.Token, log, all[i], all[i+1], *speed)
+			if err != nil {
+				return o, err
+			}
+			got, err := f.check(*check)
+			if err == nil && got != truth {
+				err = fmt.Errorf("the check says %.12s, the real machine %.12s", got, truth)
+			}
+			if err == nil && !o.faithful() {
+				err = errors.New("the replies differ")
+			}
+			return o, err
+		}()
+		if err != nil {
+			verdict = "DIFFERENT: " + err.Error()
+		} else {
+			same++
+		}
+		fmt.Printf("%2d -> %2d: %s; %s\n", i, i+1, o, verdict)
+	}
+	fmt.Printf("%d of %d windows the same\n", same, tried)
+	return nil
+}
