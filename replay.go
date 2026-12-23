@@ -115,6 +115,9 @@ func (p *player) side(c conn) *side {
 	return s
 }
 
+// opening is how long a fork may take to read the answers of a window before its gate opens: some seconds for a whole chapter.
+const opening = time.Minute
+
 // play gives a fork of a window's first point the packets that came after it, up to the window's end, in the order of
 // the recording. An incoming packet waits until the fork has said everything the real server had said when
 // it was given that packet, so the fork and the real server see the same order of events.
@@ -178,8 +181,8 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 		}
 	}()
 	began := time.Now()
-	for try := 0; !p.open; try++ {
-		if try == 40 {
+	for !p.open {
+		if time.Since(began) > opening {
 			return p.out, errors.New("the fork's gate does not open")
 		}
 		if _, err := c.Write(message{kind: 'G', c: uint64(from.resumed)}.encode(token)); err != nil {

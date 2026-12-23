@@ -18,7 +18,8 @@ func reply(flags byte, seq, acked uint32, body string) []byte {
 }
 
 // fakeFork plays an agent in a fork whose kernel picked 5000 where the real one had picked 1000. On its way one thing is
-// lost once: its answer, the last packet before the answer, the word to open the gate, or the word that it is open.
+// lost once: its answer, the last packet before the answer, the word to open the gate, or the word that it is open. Or nothing is
+// lost, and the gate opens slowly.
 func fakeFork(t *testing.T, token []byte, answer, lost string) (acks chan uint32) {
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: agentPort})
 	if err != nil {
@@ -47,6 +48,9 @@ func fakeFork(t *testing.T, token []byte, answer, lost string) (acks chan uint32
 			}
 			switch m.kind {
 			case 'G':
+				if lose("slow") {
+					time.Sleep(2500 * time.Millisecond)
+				}
 				if !lose("open it") {
 					shut = false
 					if !lose("it is open") {
@@ -99,7 +103,7 @@ func TestPlay(t *testing.T) {
 	for _, c := range []struct {
 		answer, lost                 string
 		same, other, missing, forced int
-	}{{"PONG", "", 4, 0, 0, 0}, {"PONG", "answer", 4, 0, 0, 0}, {"PONG", "packet", 4, 0, 0, 0}, {"PONG", "open it", 4, 0, 0, 0}, {"PONG", "it is open", 4, 0, 0, 0},
+	}{{"PONG", "", 4, 0, 0, 0}, {"PONG", "answer", 4, 0, 0, 0}, {"PONG", "packet", 4, 0, 0, 0}, {"PONG", "open it", 4, 0, 0, 0}, {"PONG", "it is open", 4, 0, 0, 0}, {"PONG", "slow", 4, 0, 0, 0},
 		{"PANG", "", 3, 1, 0, 0}, {"", "", 0, 0, 4, 1}} {
 		t.Run("the fork says "+c.answer+", lost: "+c.lost, func(t *testing.T) {
 			acks := fakeFork(t, token, c.answer, c.lost)
