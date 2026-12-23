@@ -166,7 +166,8 @@ the planted overflow, which stays inside one struct; `-D_FORTIFY_SOURCE=3` stops
 - **The log.** `-log` limits it (4 GB unless you say otherwise). The oldest part goes first, with its point, and `ask`
   says which time is still covered.
 - **The first point** copies all the memory in use, which can take seconds. It is taken, and thrown away, before `record`
-  says that the server is there; the later ones copy only what has changed.
+  says that the server is there; the later ones copy only what has changed. The first kept one is taken then too, so
+  nothing that a client does is older than the recording.
 - **A server that dies** waits for its last point, at most 3 seconds, before its own handler gets the signal.
 - **Late points.** If virtax takes a point later than half a second after the gate was shut, the gate opens anyway and the
   point is thrown away.

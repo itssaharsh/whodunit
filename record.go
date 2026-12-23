@@ -330,8 +330,6 @@ func recordMain(args []string) error {
 		ctx, stop = context.WithTimeout(ctx, *length)
 		defer stop()
 	}
-	fmt.Printf("recording %s: the server is at %s, a point every %s\n", *machine, serverSide, *every)
-
 	taken := captures(ctx, r, c, *machine, *every, served)
 	close(quit)
 	err = <-served
@@ -374,9 +372,10 @@ func takePoint(machine string) (id string, err error) {
 	return p.ID, nil
 }
 
-// captures takes a point every so often, each at a place in the recording that is exact: the gate is shut first.
+// captures takes a point at once and then every so often, each at a place in the recording that is exact: the gate is shut
+// first. It says where the server is after the first point, so nothing a client does is older than the recording.
 func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, every time.Duration, served chan error) (taken int) {
-	next := time.NewTicker(every)
+	next := time.NewTimer(0)
 	defer next.Stop()
 	memory, err := memoryOf(machine)
 	if err != nil {
@@ -385,7 +384,10 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 	}
 	full := ""
 	var firsts, chapter []string
-	for died := uint64(0); died == 0; {
+	for n, died := 0, uint64(0); died == 0; n++ {
+		if n == 1 {
+			fmt.Printf("recording %s: the server is at %s, a point every %s\n", machine, serverSide, every)
+		}
 		select {
 		case <-ctx.Done():
 			return taken
@@ -400,6 +402,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 			fmt.Fprintf(os.Stderr, "whodunit: the server dies of %s: one last point, where it failed\n", unix.SignalName(unix.Signal(died)))
 			defer ask(c, r.token, message{kind: 'Z'}, 'Z', time.Second)
 		case <-next.C:
+			next.Reset(every)
 		}
 		r.mu.Lock()
 		gone := r.gone
