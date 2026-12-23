@@ -378,6 +378,7 @@ func proveMain(args []string) error {
 	check := fs.String("check", "", "a command that prints the server's state")
 	most := fs.Int("windows", 0, "stop after this many (0: all)")
 	speed := fs.Float64("speed", 1, "how much faster than it was")
+	spoil := fs.Bool("spoil", false, "change one byte of one request in each window: then every window must come out different")
 	fs.Parse(args)
 	rec, log, err := openRecording(*dir)
 	if err != nil {
@@ -410,7 +411,11 @@ func proveMain(args []string) error {
 				return outcome{}, err
 			}
 			defer f.drop()
-			o, err := play(f, rec.Token, log, all[i], all[i+1], *speed)
+			given := log
+			if *spoil {
+				given = spoiled(log, all[i], all[i+1])
+			}
+			o, err := play(f, rec.Token, given, all[i], all[i+1], *speed)
 			if err != nil {
 				return o, err
 			}
@@ -432,4 +437,23 @@ func proveMain(args []string) error {
 	}
 	fmt.Printf("%d of %d windows the same\n", same, tried)
 	return nil
+}
+
+// spoiled is the log with the last byte before the line end changed in one request in the middle of a window.
+func spoiled(log []entry, from, to place) []entry {
+	log = append([]entry(nil), log...)
+	for i, x := range log {
+		if x.kind != 'I' || x.n <= from.n+(to.n-from.n)/2 || x.n > to.n {
+			continue
+		}
+		if s, ok := parse(x.body, false); ok && s.payload > 3 {
+			b := append([]byte(nil), x.body...)
+			b[len(b)-3] ^= 1
+			binary.BigEndian.PutUint16(b[s.head+16:], 0)
+			binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
+			log[i].body = b
+			break
+		}
+	}
+	return log
 }
