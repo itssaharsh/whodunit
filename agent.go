@@ -115,6 +115,8 @@ func agentMain(args []string) error {
 			return
 		}
 		started <- os.WriteFile(pidFile, []byte(fmt.Sprintln(cmd.Process.Pid)), 0o644)
+		time.Sleep(200 * time.Millisecond) // its libraries are there by then
+		fmt.Println(notRecorded, strings.Join(missedBy(cmd.Process.Pid), ", "))
 		a.ended <- cmd.Wait()
 	}()
 	if err := <-started; err != nil {

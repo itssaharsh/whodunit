@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -124,4 +125,36 @@ func TestShutsOnce(t *testing.T) {
 			t.Errorf("word %d: shut is %v", c.word, a.shut)
 		}
 	}
+}
+
+func TestChapters(t *testing.T) {
+	var c chapters
+	there, layers := map[string]bool{}, 0
+	for n := range 20000 {
+		gone, over := c.room(n == 100)
+		for _, p := range gone {
+			if !there[p] {
+				t.Fatal("a point went twice:", p)
+			}
+			delete(there, p)
+		}
+		if over {
+			if n < 2*3600 || len(there) != 0 { // two hours at a point a second
+				t.Fatalf("it started over at point %d, with %d points left", n, len(there))
+			}
+			return
+		}
+		if n > 0 && !there["0"] {
+			t.Fatalf("at point %d the first one is gone", n)
+		}
+		if n == 600 && len(c.old) != 0 {
+			t.Fatal("ten minutes at a point a second have no chapters any more")
+		}
+		p := fmt.Sprint(n)
+		there[p], c.now = true, append(c.now, p)
+		if layers = max(layers, c.layers()); layers > mostLayers || len(there) != len(c.old)+len(c.firsts)+len(c.now) {
+			t.Fatalf("%d layers and %d points at point %d, and %d known", c.layers(), len(there), n, len(c.old)+len(c.firsts)+len(c.now))
+		}
+	}
+	t.Fatal("it never started over; the most layers were", layers)
 }

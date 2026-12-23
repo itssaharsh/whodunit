@@ -1,6 +1,7 @@
 package main
 
 import (
+	"debug/elf"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -200,6 +201,34 @@ func (s *shim) top() (more bool) {
 		more = more || len(b[n:]) > 0
 	}
 	return more
+}
+
+// missed are calls that tell a server about the outside, or order its threads, and that the shim does not write down.
+var missed = strings.Fields(`select pselect ppoll __ppoll_chk epoll_pwait2 recvfrom __recvfrom_chk recvmsg recvmmsg readv preadv
+	preadv2 signalfd aio_read getaddrinfo times sysinfo pthread_mutex_timedlock pthread_mutex_clocklock pthread_rwlock_rdlock
+	pthread_rwlock_wrlock pthread_spin_lock sem_wait sem_timedwait pthread_barrier_wait io_uring_queue_init`)
+
+// missedBy says which of them a running program can call: it reads what the program and its libraries ask of others.
+func missedBy(pid int) (all []string) {
+	maps, _ := os.ReadFile(fmt.Sprintf("/proc/%d/maps", pid))
+	read := map[string]bool{}
+	for line := range strings.Lines(string(maps)) {
+		f := strings.Fields(line)
+		if len(f) < 6 || read[f[5]] || f[5] == shimFile || strings.Contains(f[5], "/libc.so") || strings.Contains(f[5], "/ld-linux") {
+			continue
+		}
+		read[f[5]] = true
+		if e, err := elf.Open(f[5]); err == nil {
+			symbols, _ := e.ImportedSymbols()
+			for _, s := range symbols {
+				if slices.Contains(missed, s.Name) && !slices.Contains(all, s.Name) {
+					all = append(all, s.Name)
+				}
+			}
+			e.Close()
+		}
+	}
+	return all
 }
 
 // A standing is where the server's threads are in the recording's answers.

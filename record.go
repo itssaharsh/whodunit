@@ -23,14 +23,37 @@ import (
 )
 
 // A machine's memory on virtax 0.1.19 has at most 64 layers, one for each capture, and every point holds all the
-// layers below its own. So points come in chapters. When the layers run out, a chapter keeps its first point only, and
-// the layers of the others melt into one. The past gets coarser, not shorter, until there are too many chapters: then
-// all points go and the recording starts over.
-// shortcut: about 20 minutes at a point a second; chapters of chapters when a longer past matters.
+// layers below its own. So layers can only go from the top, and points come in chapters. A chapter that is over keeps its
+// first point only; the layers of the others melt into one before the next point is taken, which leaves two layers for a
+// chapter. When the layers run out, all chapters become one old one in the same way: the past gets coarser, not shorter.
+// shortcut: a point a second fills them in 11 minutes, then all that is one step. The virtax after 0.1.19 merges the layers
+// under a machine's own points too: then thin out the points instead.
 const (
-	mostLayers   = 60
-	mostChapters = 30
+	mostLayers = 58
+	perChapter = 30
 )
+
+type chapters struct{ old, firsts, now []string } // points, from old to new
+
+func (c *chapters) layers() int { return 2*len(c.old) + 2*len(c.firsts) + len(c.now) }
+
+// room makes room for the next point: it says which points must go, and whether that is the whole past. squeeze ends the
+// chapter early.
+func (c *chapters) room(squeeze bool) (gone []string, over bool) {
+	if len(c.now) == 0 || len(c.now) < perChapter && c.layers() < mostLayers && !squeeze {
+		return nil, false
+	}
+	c.firsts, gone, c.now = append(c.firsts, c.now[0]), c.now[1:], nil
+	if c.layers()+2 <= mostLayers {
+		return gone, false
+	}
+	c.old, gone, c.firsts = append(c.old, c.firsts[0]), append(gone, c.firsts[1:]...), nil
+	if c.layers()+2 <= mostLayers {
+		return gone, false
+	}
+	gone, c.old = append(gone, c.old...), nil
+	return gone, true
+}
 
 // kept is how many of the last packets for the server can be sent again.
 const kept = 1 << 16
@@ -385,7 +408,8 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		return 0
 	}
 	full := ""
-	var firsts, chapter []string
+	var past chapters
+	failed := 0
 	for n, died := 0, uint64(0); died == 0; n++ {
 		if n == 1 {
 			fmt.Printf("recording %s: the server is at %s, a point every %s\n", r.rec.Machine, serverSide, every)
@@ -411,16 +435,11 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		r.gone = nil
 		r.mu.Unlock()
 		removePoints(gone)
-		if len(firsts)+len(chapter) >= mostLayers {
-			if firsts = append(firsts, chapter[0]); len(firsts) < mostChapters {
-				removePoints(chapter[1:])
-			} else {
-				fmt.Fprintln(os.Stderr, "whodunit: the recording starts over: virtax holds no more layers of this machine's memory, so the past up to here goes")
-				removePoints(append(firsts, chapter[1:]...))
-				firsts = nil
-			}
-			chapter = nil
+		gone, over := past.room(failed > 1)
+		if over {
+			fmt.Fprintln(os.Stderr, "whodunit: the recording starts over: virtax holds no more layers of this machine's memory, so the past up to here goes")
 		}
+		removePoints(gone)
 
 		// A full pool stops every disk, the recorded server's too. So whodunit stops first.
 		need := room(memory)
@@ -449,10 +468,12 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		p, err := r.capture(c)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
+			failed++
 			continue
 		}
+		failed = 0
 		taken++
-		chapter = append(chapter, p)
+		past.now = append(past.now, p)
 	}
 	return taken
 }
@@ -590,6 +611,8 @@ func (r *recorder) complete(at []uint64) bool {
 	return false
 }
 
+const notRecorded = "whodunit: not recorded:"
+
 // startAgent copies this program into the machine and starts the server under it.
 func startAgent(rec recording) error {
 	self, err := os.Open("/proc/self/exe")
@@ -603,13 +626,18 @@ func startAgent(rec recording) error {
 	// The token goes in by the standard input, so that it is on no command line.
 	start := append([]string{"machine", "exec", "--no-terminal", "--input", rec.Machine, "--", "sh", "-c",
 		`read -r WHODUNIT_TOKEN; export WHODUNIT_TOKEN; mkdir -p /run/whodunit; setsid whodunit agent -- "$@" >/run/whodunit/log 2>&1 </dev/null &
-		sleep 0.5; cat /run/whodunit/log`, "sh"}, rec.Command...)
+		for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.3; grep -qE "not recorded:|ended" /run/whodunit/log && break; done; cat /run/whodunit/log`, "sh"}, rec.Command...)
 	out, err := vx(strings.NewReader(hex.EncodeToString(rec.Token)+"\n"), start...)
 	if err != nil {
 		return err
 	}
 	if !strings.Contains(out, "the server runs") || strings.Contains(out, "the server ended") {
 		return fmt.Errorf("the server did not start: %s", out)
+	}
+	_, calls, _ := strings.Cut(out, notRecorded)
+	calls, _, _ = strings.Cut(calls, "\n")
+	if calls = strings.TrimSpace(calls); calls != "" {
+		fmt.Fprintf(os.Stderr, "whodunit: the server can call %s. What these answer is not recorded: where it matters a replay ends differently, and then no line is named\n", calls)
 	}
 	return nil
 }
