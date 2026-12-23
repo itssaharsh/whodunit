@@ -99,7 +99,7 @@ func TestPlay(t *testing.T) {
 
 func TestSpoiled(t *testing.T) {
 	log := []entry{{'I', 0, 1, 0, packet(ack, 1, 1, "first")}, {'I', 0, 2, 0, packet(ack, 6, 1, "second")}}
-	bad := spoiled(log, place{}, place{n: 2})
+	bad, _ := spoiled(log, place{}, place{n: 2})
 	if !bytes.Equal(bad[0].body, log[0].body) || bytes.Equal(bad[1].body, log[1].body) || !valid(bad[1].body) {
 		t.Fatal("not one byte of the second packet")
 	}
@@ -107,7 +107,7 @@ func TestSpoiled(t *testing.T) {
 
 func TestLog(t *testing.T) {
 	var b bytes.Buffer
-	for _, x := range []entry{{'I', 5, 1, 0, []byte("one")}, {'P', 6, 1, 0, []byte("pnt_1")}, {'O', 9, 1, 0, nil}, {'E', 10, 1, 1, []byte("two")}} {
+	for _, x := range []entry{{'I', 5, 1, 0, []byte("one")}, {'P', 6, 1, 0, []byte(`{"id":"pnt_1","still":true,"at":[7]}`)}, {'O', 9, 1, 0, nil}, {'E', 10, 1, 1, []byte("two")}} {
 		if err := x.write(&b); err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestLog(t *testing.T) {
 	if err != nil || len(log) != 3 {
 		t.Fatal(len(log), err)
 	}
-	if p := places(log); len(p) != 1 || p[0] != (place{"pnt_1", 1, 0, 6, 9}) {
+	if p := places(log); len(p) != 1 || p[0].ID != "pnt_1" || p[0].n != 1 || p[0].at != 6 || p[0].resumed != 9 || !p[0].Still || p[0].At[0] != 7 {
 		t.Fatalf("%+v", p)
 	}
 }

@@ -6,9 +6,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,9 +61,12 @@ func (f *fork) peek(v variable) (uint64, error) {
 }
 
 // check runs the caller's own command in the fork; what it prints is compared with the real machine's.
-func (f *fork) check(command string) (string, error) {
+func (f *fork) check(command string, token []byte) (string, error) {
 	if command == "" {
 		return "", nil
+	}
+	if err := f.thaw(token); err != nil {
+		return "", err
 	}
 	out, err := inside(f.id, "sh", "-c", command)
 	return strings.TrimSpace(out), err
@@ -215,7 +220,7 @@ func askMain(args []string) error {
 	if err != nil {
 		return err
 	}
-	all, err := kinds(places(log))
+	all, err := usable(places(log))
 	if err != nil {
 		return err
 	}
@@ -227,7 +232,7 @@ func askMain(args []string) error {
 		return err
 	}
 	last := all[len(all)-1]
-	f, err := newFork(last.id, network)
+	f, err := newFork(last.ID, network)
 	if err != nil {
 		return err
 	}
@@ -243,7 +248,7 @@ func askMain(args []string) error {
 	}
 	fmt.Printf("%s is %d (%d bytes at %#x) at the last point, %s\n", fs.Arg(0), bad, v.size, v.at, clockTime(last.at))
 	valueAt := func(p place) (uint64, error) {
-		f, err := newFork(p.id, network)
+		f, err := newFork(p.ID, network)
 		if err != nil {
 			return 0, err
 		}
@@ -274,24 +279,22 @@ func askMain(args []string) error {
 	from, to := all[low], all[high]
 	fmt.Printf("it became %d between %s and %s (%d forks, %.1f s)\n", bad, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
 
-	// The next real point is the answer sheet.
-	real, err := newFork(to.id, network)
+	truth, err := answerSheet(rec, to, network, *check)
 	if err != nil {
 		return err
 	}
-	truth, err := real.check(*check)
-	real.drop()
-	if err != nil {
-		return fmt.Errorf("the check does not run: %w", err)
-	}
 	var found []write
+	left := map[string]int{}
 	for i := 1; i <= *times; i++ {
-		w, o, err := replayWatched(rec, log, from, to, network, v, bad, *check, truth)
+		w, o, m, err := replayWatched(rec, log, from, to, network, v, bad, truth)
 		if err != nil {
 			return fmt.Errorf("not proven: replay %d of %d: %w (%s)", i, *times, err, o)
 		}
-		fmt.Printf("replay %d: %s; %s\n", i, w.line(), o)
+		fmt.Printf("replay %d: %s; %s; %s\n", i, w.line(), o, m)
 		found = append(found, w)
+		for why, n := range m.Left {
+			left[why] = max(left[why], n)
+		}
 	}
 	for _, w := range found[1:] {
 		if w.line() != found[0].line() || w.given != found[0].given {
@@ -308,55 +311,106 @@ func askMain(args []string) error {
 			fmt.Printf("while the server had packet %d, sent at %s: %s\n", x.n, clockTime(x.time), words(x.body))
 		}
 	}
-	against := "the same value and the same replies as the real machine; the rest of its state was not compared (-check)"
+	against := "the same replies and the same writable memory, word for word"
 	if *check != "" {
-		against = "the same value, the same replies and the same answer to the check as the real machine"
+		against = "the same replies, the same writable memory, word for word, and the same answer to the check"
 	}
-	fmt.Printf("checked: %d of %d replays, %s; %.1f s in all\n", *times, *times, against, time.Since(began).Seconds())
+	fmt.Printf("checked: %d of %d replays ended as the real machine did: %s; %.1f s in all\n", *times, *times, against, time.Since(began).Seconds())
+	sayLeft(left)
 	return nil
 }
 
-// replayWatched replays one window with the variable watched. It gives a line only when the fork ended where the
-// real machine did: same value, same replies, and the caller's check.
-func replayWatched(rec recording, log []entry, from, to place, network string, v variable, bad uint64, check, truth string) (w write, o outcome, err error) {
-	f, err := newFork(from.id, network)
+// sayLeft says what a comparison of memories left out, and why.
+func sayLeft(left map[string]int) {
+	for _, why := range slices.Sorted(maps.Keys(left)) {
+		fmt.Printf("left out of the memory: %d words %s\n", left[why], why)
+	}
+}
+
+// A truth is how the real server stood at a point.
+type truth struct {
+	memory       *image
+	check, state string // the caller's own check, and what it said
+}
+
+// answerSheet reads the truth from a fork of the point that nothing is replayed into.
+func answerSheet(rec recording, at place, network, check string) (t truth, err error) {
+	f, err := newFork(at.ID, network)
 	if err != nil {
-		return w, o, err
+		return t, err
+	}
+	defer f.drop()
+	t.check = check
+	if t.memory, err = f.memory(); err != nil {
+		return t, err
+	}
+	if t.state, err = f.check(check, rec.Token); err != nil {
+		return t, fmt.Errorf("the check does not run: %w", err)
+	}
+	return t, nil
+}
+
+// against holds a replay against the truth. No error means the fork ended where the real server did.
+func (f *fork) against(t truth, o outcome, token []byte) (*memoryVerdict, error) {
+	if !o.faithful() {
+		return nil, errors.New("the replay's replies are not the real machine's")
+	}
+	im, err := f.memory()
+	if err != nil {
+		return nil, err
+	}
+	m, err := compare(t.memory, im)
+	if err != nil {
+		return m, err
+	}
+	if len(m.Differ) > 0 {
+		return m, fmt.Errorf("the replay's memory is not the real machine's: %s", m)
+	}
+	state, err := f.check(t.check, token)
+	if err == nil && state != t.state {
+		err = fmt.Errorf("the check says %.20q, on the real machine %.20q", state, t.state)
+	}
+	return m, err
+}
+
+// replayWatched replays one window with the variable watched. It gives a line only when the fork ended where the
+// real machine did: same value, same replies, same memory, and the caller's check if there is one.
+func replayWatched(rec recording, log []entry, from, to place, network string, v variable, bad uint64, t truth) (w write, o outcome, m *memoryVerdict, err error) {
+	f, err := newFork(from.ID, network)
+	if err != nil {
+		return w, o, m, err
 	}
 	defer f.drop()
 	if err := f.watch(v); err != nil {
-		return w, o, err
+		return w, o, m, err
 	}
 	if o, err = play(f, rec.Token, log, from, to, 1); err != nil {
-		return w, o, err
+		return w, o, m, err
 	}
 	value, err := f.peek(v)
 	if err != nil {
-		return w, o, err
+		return w, o, m, err
 	}
 	if value != bad {
-		return w, o, fmt.Errorf("the replay left %d, the real machine %d", value, bad)
-	}
-	if !o.faithful() {
-		return w, o, errors.New("the replay's replies are not the real machine's")
-	}
-	if got, err := f.check(check); err != nil || got != truth {
-		return w, o, fmt.Errorf("the check says %q, the real machine %q %v", got, truth, err)
+		return w, o, m, fmt.Errorf("the replay left %d, the real machine %d", value, bad)
 	}
 	all, err := f.writes()
 	if err != nil {
-		return w, o, err
+		return w, o, m, err
+	}
+	if m, err = f.against(t, o, rec.Token); err != nil {
+		return w, o, m, err
 	}
 	for i := len(all) - 1; i >= 0; i-- {
 		if all[i].value == bad {
-			return all[i], o, nil
+			return all[i], o, m, nil
 		}
 	}
-	return w, o, errors.New("the value came, but no write was caught: the kernel or another process wrote it")
+	return w, o, m, errors.New("the value came, but no write was caught: the kernel or another process wrote it")
 }
 
-// kinds leaves out points that are gone.
-func kinds(all []place) (there []place, err error) {
+// usable leaves out points that are gone, and those where the server did not stand still.
+func usable(all []place) (there []place, err error) {
 	var list struct {
 		Points []named `json:"points"`
 	}
@@ -368,7 +422,7 @@ func kinds(all []place) (there []place, err error) {
 		have[p.ID] = true
 	}
 	for _, p := range all {
-		if have[p.id] {
+		if have[p.ID] && p.Still {
 			there = append(there, p)
 		}
 	}
@@ -388,7 +442,7 @@ func proveMain(args []string) error {
 	if err != nil {
 		return err
 	}
-	all, err := kinds(places(log))
+	all, err := usable(places(log))
 	if err != nil {
 		return err
 	}
@@ -397,40 +451,39 @@ func proveMain(args []string) error {
 		return err
 	}
 	same, tried := 0, 0
+	left := map[string]int{}
 	for i := 0; i+1 < len(all) && (*most == 0 || tried < *most); i++ {
 		tried++
 		verdict := "SAME"
 		o, err := func() (outcome, error) {
-			real, err := newFork(all[i+1].id, network)
+			t, err := answerSheet(rec, all[i+1], network, *check)
 			if err != nil {
 				return outcome{}, err
 			}
-			truth, err := real.check(*check)
-			real.drop()
-			if err != nil {
-				return outcome{}, err
-			}
-			f, err := newFork(all[i].id, network)
+			f, err := newFork(all[i].ID, network)
 			if err != nil {
 				return outcome{}, err
 			}
 			defer f.drop()
 			given := log
 			if *spoil {
-				given = spoiled(log, all[i], all[i+1])
+				var what string
+				given, what = spoiled(log, all[i], all[i+1])
+				fmt.Println("changed", what)
 			}
 			o, err := play(f, rec.Token, given, all[i], all[i+1], *speed)
 			if err != nil {
 				return o, err
 			}
-			got, err := f.check(*check)
-			if err == nil && got != truth {
-				err = fmt.Errorf("the check says %.12s, the real machine %.12s", got, truth)
+			m, err := f.against(t, o, rec.Token)
+			if err != nil {
+				return o, err
 			}
-			if err == nil && !o.faithful() {
-				err = errors.New("the replies differ")
+			verdict += ", " + m.String()
+			for why, n := range m.Left {
+				left[why] += n
 			}
-			return o, err
+			return o, nil
 		}()
 		if err != nil {
 			verdict = "DIFFERENT: " + err.Error()
@@ -440,11 +493,12 @@ func proveMain(args []string) error {
 		fmt.Printf("%2d -> %2d: %s; %s\n", i, i+1, o, verdict)
 	}
 	fmt.Printf("%d of %d windows the same\n", same, tried)
+	sayLeft(left)
 	return nil
 }
 
 // spoiled is the log with one byte changed near the end of the longest packet for the server in the window's second half.
-func spoiled(log []entry, from, to place) []entry {
+func spoiled(log []entry, from, to place) (bad []entry, what string) {
 	longest := -1
 	for i, x := range log {
 		if x.kind == 'I' && x.n > from.n+(to.n-from.n)/2 && x.n <= to.n && (longest < 0 || len(x.body) > len(log[longest].body)) {
@@ -452,17 +506,17 @@ func spoiled(log []entry, from, to place) []entry {
 		}
 	}
 	if longest < 0 {
-		return log
+		return log, "nothing"
 	}
 	b := append([]byte(nil), log[longest].body...)
 	s, ok := parse(b, false)
 	if !ok || s.payload < 4 {
-		return log
+		return log, "nothing: no packet carries anything"
 	}
 	b[len(b)-3] ^= 1
 	binary.BigEndian.PutUint16(b[s.head+16:], 0)
 	binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
-	log = append([]entry(nil), log...)
-	log[longest].body = b
-	return log
+	bad = append([]entry(nil), log...)
+	bad[longest].body = b
+	return bad, fmt.Sprintf("packet %d from %s to %s", log[longest].n, words(log[longest].body), words(b))
 }

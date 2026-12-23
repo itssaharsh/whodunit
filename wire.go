@@ -17,10 +17,13 @@ import (
 //	recorder  D n         the nth packet for the server
 //	          Q           who are you: answered by R
 //	          H           shut the gate: a capture comes; answered by S
+//	          Y t o again the answers of thread t are here up to o; again is 1 when the rest must be sent again
+//	          T           let the server in a fork run on its own, the gate still shut; answered by T
 //	          G _ _ time  open the gate of a fork; its clock starts at time (0: runs on)
 //	agent     E e n       the eth packet the server said, when it had been given n
-//	          R n e fork  what it has let in and out; fork is 1 in a machine started from a point
-//	          S n e       the gate is shut, at exactly this place
+//	          R n e fork  what it has let in and out; fork is 1 in a machine started from a point; the body is a standing
+//	          S n e still the gate is shut, at exactly this place; still is 1 when all the server's threads stand still
+//	          X t o       answers thread t has had, from offset o
 //	          O n e       the gate is open again
 //	          L n         a packet is missing: send again from n+1
 const (
@@ -62,7 +65,8 @@ func decode(b, token []byte) (m message, ok bool) {
 //
 //	I n         a packet for the server
 //	E n e       a packet the server said, its eth, when it had been given n
-//	P n e       a point was taken at exactly this place; the body is its id
+//	X t o       answers that thread t of the server had from the outside, from offset o (shim.go)
+//	P n e       a point was taken at exactly this place; the body is a stop
 //	O n e       the machine ran on after the point at n, e
 type entry struct {
 	kind byte
@@ -152,10 +156,17 @@ func openRecording(dir string) (recording, []entry, error) {
 
 // A place is a point in the recording: the machine's memory at the moment n packets had gone in and e had come out.
 type place struct {
-	id      string
 	n, e    uint64
 	at      int64 // when the gate was shut for it
 	resumed int64 // when the live machine's gate opened again
+	stop
+}
+
+// A stop is what is known of the server at a point.
+type stop struct {
+	ID    string `json:"id"`
+	Still bool   `json:"still"` // it stood still
+	standing
 }
 
 func places(log []entry) (all []place) {
@@ -167,7 +178,10 @@ func places(log []entry) (all []place) {
 	}
 	for _, x := range log {
 		if x.kind == 'P' {
-			p := place{string(x.body), x.n, x.e, x.time, open[[2]uint64{x.n, x.e}]}
+			p := place{n: x.n, e: x.e, at: x.time, resumed: open[[2]uint64{x.n, x.e}]}
+			if json.Unmarshal(x.body, &p.stop) != nil {
+				continue
+			}
 			if p.resumed == 0 {
 				p.resumed = p.at
 			}

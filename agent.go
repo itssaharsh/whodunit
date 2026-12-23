@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -19,6 +20,7 @@ const (
 	runDir      = "/run/whodunit"
 	pidFile     = runDir + "/pid"
 	lastFile    = runDir + "/last"
+	feedFile    = runDir + "/feed"
 	carriedFile = "/sys/kernel/virtax/restored" // virtax: how often this memory was carried into a new machine
 	holdAtMost  = 3 * time.Second
 )
@@ -36,6 +38,8 @@ type agent struct {
 	shutSince int64 // on the monotonic clock
 	shutTime  int64 // on the wall clock
 	fork      bool
+	still     bool // every thread of the server stood still when the gate was shut
+	shim      *shim
 	carried   string
 	asked     uint64 // the last gap told, and when
 	askedAt   int64
@@ -59,6 +63,9 @@ func agentMain(args []string) error {
 	a := &agent{token: token, carried: carriedNow()}
 	if a.seen, err = shared(lastFile); err != nil {
 		return err
+	}
+	if a.shim, err = makeShim(); err != nil {
+		return fmt.Errorf("the shim: %w", err)
 	}
 	if a.udp, err = udpSocket(agentPort); err != nil {
 		return err
@@ -88,6 +95,7 @@ func agentMain(args []string) error {
 		}
 		cmd := exec.Command(command[0], command[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		cmd.Env = append(os.Environ(), "LD_PRELOAD="+shimFile)
 		if err := cmd.Start(); err != nil {
 			started <- err
 			return
@@ -136,7 +144,11 @@ func (a *agent) serve() error {
 		if a.shut {
 			fds = fds[:2]
 		}
-		if _, err := unix.Poll(fds, 500); err != nil && err != unix.EINTR {
+		wait := 10 // the shim wakes nobody, so the agent looks
+		if a.fork && a.shim.top() {
+			wait = 1
+		}
+		if _, err := unix.Poll(fds, wait); err != nil && err != unix.EINTR {
 			return err
 		}
 		// The clock first: it is how the agent learns that it now runs in another machine.
@@ -146,6 +158,9 @@ func (a *agent) serve() error {
 		if a.shut && !a.fork && now(unix.CLOCK_MONOTONIC)-a.shutSince > int64(holdAtMost) {
 			fmt.Println("whodunit: no capture came; the gate opens again")
 			a.open()
+		}
+		if !a.fork && a.peer != nil {
+			a.shim.drain(a.say)
 		}
 		if fds[0].Revents != 0 {
 			for i := 0; i < 64; i++ {
@@ -192,22 +207,56 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		}
 	case 'Q':
 		a.peer = from
-		a.say(message{'R', a.in, a.out, a.isFork(), nil})
+		a.say(message{'R', a.in, a.out, a.isFork(), a.standing()})
 	case 'H':
 		if !a.shut {
-			a.shut, a.shutSince, a.shutTime = true, now(unix.CLOCK_MONOTONIC), now(unix.CLOCK_REALTIME)
+			a.shut = true
+			if !a.fork {
+				a.still = a.shim.hold()
+				a.shim.drain(a.say)
+			}
+			a.shutSince, a.shutTime = now(unix.CLOCK_MONOTONIC), now(unix.CLOCK_REALTIME)
 		}
-		unix.Sendto(a.udp, message{'S', a.in, a.out, 0, nil}.encode(a.token), 0, from)
+		var still uint64
+		if a.still {
+			still = 1
+		}
+		unix.Sendto(a.udp, message{'S', a.in, a.out, still, a.standing()}.encode(a.token), 0, from)
+		if !a.fork {
+			a.shim.forgive()
+		}
+	case 'Y':
+		if m.a < shimSlots && !a.fork {
+			atomic.StoreUint64(&a.shim.slot[m.a].limit, m.b)
+			if m.c == 1 {
+				a.shim.sent[m.a] = m.b
+			}
+		}
+	case 'T':
+		atomic.StoreUint32(&a.shim.mode, modeOff)
+		unix.Sendto(a.udp, message{kind: 'T'}.encode(a.token), 0, from)
 	case 'G':
 		if a.fork && m.c != 0 {
 			a.setClock(int64(m.c))
+			if err := a.shim.load(feedFile); err != nil && !errors.Is(err, os.ErrNotExist) {
+				fmt.Println("whodunit: the answers:", err)
+			}
 		}
 		a.open()
 	}
 }
 
+// standing says how many bytes of answers each thread of the server has had, and what it asks for in vain.
+func (a *agent) standing() []byte {
+	b, _ := json.Marshal(standing{a.shim.positions(), a.shim.astray()})
+	return b
+}
+
 func (a *agent) open() {
 	a.shut = false
+	if !a.fork {
+		atomic.StoreUint32(&a.shim.mode, modeRecord)
+	}
 	a.say(message{kind: 'O', a: a.in, b: a.out})
 	a.say(message{kind: 'L', a: a.in})
 }
@@ -219,6 +268,7 @@ func (a *agent) clockSet() {
 		// A machine started from the point. Nothing may be said until somebody who plays the world is there, and
 		// the time is the point's.
 		a.carried, a.fork, a.peer = c, true, nil
+		a.shim.forked()
 		if !a.shut {
 			a.shut, a.shutSince, a.shutTime = true, now(unix.CLOCK_MONOTONIC), 0
 			fmt.Println("whodunit: this point was not taken by whodunit; its place in the recording is not exact")

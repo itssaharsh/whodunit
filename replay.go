@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 )
 
@@ -94,6 +98,8 @@ type player struct {
 	out   outcome
 	given [][]byte // from the first packet of the window on, to give again
 	start uint64
+	exact bool     // the fork's server gets its answers from the recording
+	at    standing // of the fork's server
 }
 
 func (p *player) side(c conn) *side {
@@ -125,6 +131,9 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 	if hello.a != from.n || hello.b != from.e {
 		return outcome{}, fmt.Errorf("the fork is at %d in, %d out; the recording has its point at %d, %d", hello.a, hello.b, from.n, from.e)
 	}
+	if to.Astray != "" {
+		return outcome{}, errors.New("this window cannot be replayed: " + to.Astray)
+	}
 	p := &player{c: c, token: token, in: make(chan message, 1<<16), sides: map[conn]*side{}, start: from.n}
 	var ins, outs []entry
 	for _, x := range log {
@@ -140,6 +149,14 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 				outs = append(outs, x)
 				p.expect(x)
 			}
+		}
+	}
+	// With the server's own answers at hand the clock on the wall does not matter: it goes as fast as it can.
+	exact := len(to.At) > 0
+	p.exact = exact
+	if exact {
+		if err := f.feed(log, from, to); err != nil {
+			return p.out, err
 		}
 	}
 	c.SetReadDeadline(time.Time{})
@@ -166,9 +183,13 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 			p.pass(outs[0])
 			outs = outs[1:]
 		}
-		p.listen(began.Add(time.Duration(float64(x.time-from.resumed)/speed)), nil)
-		if p.settle(); p.out.Forced > lost {
-			return p.out, fmt.Errorf("the fork left the recording near packet %d, %d packets into the window", x.n, p.out.Packets)
+		if !exact {
+			p.listen(began.Add(time.Duration(float64(x.time-from.resumed)/speed)), nil)
+		}
+		if p.settle(); p.out.Forced > lost || p.at.Astray != "" {
+			c.Write(message{kind: 'Q'}.encode(token))
+			p.listen(time.Now().Add(100*time.Millisecond), nil)
+			return p.out, fmt.Errorf("the fork left the recording near packet %d, %d packets into the window; %s; at %v of %v", x.n, p.out.Packets, p.at.Astray, p.at.At, to.At)
 		}
 		body := x.body
 		if s, ok := parse(body, false); ok {
@@ -185,6 +206,19 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 		p.pass(x)
 	}
 	p.settle()
+	if exact {
+		// The fork stops by itself where the answers end, which is where the real server stood at the next point.
+		there := func() bool { return slices.Equal(p.at.At, to.At) }
+		for end := time.Now().Add(5 * time.Second); !there() && p.at.Astray == "" && time.Now().Before(end); {
+			c.Write(message{kind: 'Q'}.encode(token))
+			p.listen(time.Now().Add(5*time.Millisecond), there)
+		}
+		if !there() {
+			return p.out, fmt.Errorf("the fork's server left the recording: its threads stand at %v, the real ones at %v %s", p.at.At, to.At, p.at.Astray)
+		}
+	} else {
+		p.listen(began.Add(time.Duration(float64(to.at-from.resumed)/speed)), nil)
+	}
 	// Shut the gate again: the fork now stands where the next point stands.
 	for try := 0; try < 20 && p.out.Ended != to.n; try++ {
 		c.Write(message{kind: 'H'}.encode(token))
@@ -205,6 +239,27 @@ func play(f *fork, token []byte, log []entry, from, to place, speed float64) (ou
 		return p.out, fmt.Errorf("the fork took %d packets of %d", p.out.Ended, to.n)
 	}
 	return p.out, nil
+}
+
+// feed puts the answers the server had between two places into the fork, where the agent finds them.
+func (f *fork) feed(log []entry, from, to place) error {
+	var b bytes.Buffer
+	for _, x := range log {
+		if x.kind != 'X' || x.n >= uint64(len(to.At)) {
+			continue
+		}
+		var low uint64
+		if x.n < uint64(len(from.At)) {
+			low = from.At[x.n]
+		}
+		first, last := max(x.e, low), min(x.e+uint64(len(x.body)), to.At[x.n])
+		if first < last {
+			if err := (entry{'X', 0, x.n, first, x.body[first-x.e : last-x.e]}).write(&b); err != nil {
+				return err
+			}
+		}
+	}
+	return put(f.id, feedFile, "600", &b)
 }
 
 // before learns from what the server said up to the point where each connection stands.
@@ -280,7 +335,13 @@ func (p *player) settle() {
 	if p.allSettled() {
 		return
 	}
-	if !p.listen(time.Now().Add(patience), p.allSettled) {
+	ok := p.listen(time.Now().Add(patience), p.allSettled)
+	// A fork that has its answers may wait a while for its clock to end a wait that began in the real server.
+	for i := 0; p.exact && !ok && i < 10 && p.at.Astray == ""; i++ {
+		p.c.Write(message{kind: 'Q'}.encode(p.token))
+		ok = p.listen(time.Now().Add(patience), p.allSettled)
+	}
+	if !ok {
 		p.out.Forced++
 		for _, d := range p.sides {
 			d.waiting = false
@@ -322,6 +383,8 @@ func (p *player) hear(m message) {
 	switch m.kind {
 	case 'S':
 		p.out.Ended = m.a
+	case 'R':
+		json.Unmarshal(m.body, &p.at)
 	case 'L':
 		for n := m.a + 1; n > p.start && n-p.start <= uint64(len(p.given)); n++ {
 			p.c.Write(message{kind: 'D', a: n, body: p.given[n-p.start-1]}.encode(p.token))

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // vx runs virtax's own command, which knows the cluster and the caller's key.
@@ -123,4 +124,15 @@ func (f *fork) drop() {
 	if _, err := vx(nil, "machine", "remove", f.id, "--disks", "boot"); err != nil {
 		fmt.Fprintln(os.Stderr, "whodunit: a fork is left behind:", err)
 	}
+}
+
+// thaw lets the server in a fork run. It has been frozen since the fork began, so that time does not change it.
+func (f *fork) thaw(token []byte) error {
+	c, err := dial(f.address)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	_, err = ask(c, token, message{kind: 'T'}, 'T', 10*time.Second)
+	return err
 }

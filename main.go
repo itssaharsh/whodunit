@@ -14,6 +14,7 @@ func main() {
 		"forget": forgetMain,
 		"agent":  agentMain, // these two run inside the machine
 		"peek":   peekMain,
+		"memory": memoryMain,
 	}
 	if len(os.Args) > 1 {
 		if run := commands[os.Args[1]]; run != nil {

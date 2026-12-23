@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -40,6 +41,8 @@ type recorder struct {
 	err      error
 	packets  uint64
 	bytes    uint64
+	heardTo  map[uint64]uint64 // for each thread: up to where its answers are here
+	acked    map[uint64]uint64
 	shutAt   time.Time
 	shut     []time.Duration // how long each capture kept the world waiting
 }
@@ -129,6 +132,25 @@ func (r *recorder) heard(m message) {
 		}
 		r.mu.Unlock()
 		r.note(entry{'O', time.Now().UnixNano(), m.a, m.b, nil})
+	case 'X':
+		r.mu.Lock()
+		to := r.heardTo[m.a]
+		r.mu.Unlock()
+		if m.b != to {
+			if m.b > to {
+				r.say(message{'Y', m.a, to, 1, nil})
+			}
+			return
+		}
+		r.note(entry{'X', time.Now().UnixNano(), m.a, m.b, append([]byte(nil), m.body...)})
+		to += uint64(len(m.body))
+		r.mu.Lock()
+		r.heardTo[m.a] = to
+		r.mu.Unlock()
+		if to-r.acked[m.a] > shimRing/8 {
+			r.acked[m.a] = to
+			r.say(message{'Y', m.a, to, 0, nil})
+		}
 	case 'L':
 		if r.in-min(r.in, m.a) >= kept {
 			r.err = errors.New("the machine has missed more packets than are kept")
@@ -204,7 +226,7 @@ func recordMain(args []string) error {
 		return err
 	}
 	defer f.Close()
-	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, log: bufio.NewWriterSize(f, 1<<20)}
+	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, log: bufio.NewWriterSize(f, 1<<20), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
 	if r.udp, err = udpSocket(0); err != nil {
 		return err
 	}
@@ -265,7 +287,17 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
 			continue
 		}
-		r.note(entry{'P', at, s.a, s.b, []byte(p.ID)})
+		here := stop{ID: p.ID, Still: s.c == 1}
+		json.Unmarshal(s.body, &here.standing)
+		if !r.complete(here.At) {
+			fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this point cannot end a replay")
+			here.Still = false
+		}
+		if len(here.At) == 0 {
+			fmt.Fprintln(os.Stderr, "whodunit: the server did not load the shim (is it a static program?): no answer about it can be proven")
+		}
+		body, _ := json.Marshal(here)
+		r.note(entry{'P', at, s.a, s.b, body})
 		taken++
 		if _, err := vx(nil, "point", "wait", p.ID); err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: a point failed:", err)
@@ -278,6 +310,26 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 	}
 }
 
+// complete waits until all answers up to a standing are here.
+func (r *recorder) complete(at []uint64) bool {
+	for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		missing := false
+		for i, want := range at {
+			r.mu.Lock()
+			to := r.heardTo[uint64(i)]
+			r.mu.Unlock()
+			if to < want {
+				missing = true
+				r.say(message{'Y', uint64(i), to, 1, nil})
+			}
+		}
+		if !missing {
+			return true
+		}
+	}
+	return false
+}
+
 // startAgent copies this program into the machine and starts the server under it.
 func startAgent(rec recording) error {
 	self, err := os.Open("/proc/self/exe")
@@ -285,7 +337,7 @@ func startAgent(rec recording) error {
 		return err
 	}
 	defer self.Close()
-	if err := put(rec.Machine, "/usr/local/bin/whodunit", "755", self); err != nil {
+	if err := put(rec.Machine, program, "755", self); err != nil {
 		return err
 	}
 	// The token goes in by the standard input, so that it is on no command line.
@@ -312,7 +364,7 @@ func forgetMain(args []string) error {
 		return err
 	}
 	for _, p := range places(log) {
-		if _, err := vx(nil, "point", "remove", p.id); err != nil && !strings.Contains(err.Error(), "no such") {
+		if _, err := vx(nil, "point", "remove", p.ID); err != nil && !strings.Contains(err.Error(), "no such") {
 			fmt.Fprintln(os.Stderr, "whodunit:", err)
 		}
 	}
