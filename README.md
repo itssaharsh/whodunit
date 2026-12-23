@@ -5,15 +5,15 @@ Ask a server that is running who changed a value a minute ago, and get the line 
 ```
 $ whodunit record -machine mch_... -- /root/bugs/mosquitto-2.0.11/src/mosquitto -c /root/bugs/mosquitto.conf
 $ whodunit ask 'db.config->listeners[0].client_count < 0'
-db.config->listeners[0].client_count is -205 (4 bytes at 0x55f9b921e8d4) at the last point, 14:43:53.538
-db.config->listeners[0].client_count < 0 was true from some moment between 14:43:31.539 and 14:43:32.538 on (6 forks, 2.8 s)
-replay 1: net__socket_close at ../lib/net_mosq.c:252; 565 packets, 10 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+db.config->listeners[0].client_count is -205 (4 bytes at 0x5602762578d4) at the last point, 15:55:11.121
+db.config->listeners[0].client_count < 0 was true from some moment between 15:54:48.106 and 15:54:49.105 on (6 forks, 3.3 s)
+replay 1: net__socket_close at ../lib/net_mosq.c:252; 396 packets, 11 new connections, 0 forced, replies 44 of 44 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
 ...
 db.config->listeners[0].client_count was set to -1 by net__socket_close at ../lib/net_mosq.c:252
-    #0  net__socket_close (mosq=mosq@entry=0x55f9b92290a0) at ../lib/net_mosq.c:252
-    #1  0x000055f99b10a0e3 in context__disconnect (context=context@entry=0x55f9b92290a0) at context.c:215
+    #0  net__socket_close (mosq=mosq@entry=0x560276262080) at ../lib/net_mosq.c:252
+    #1  0x000056024ba610e3 in context__disconnect (context=context@entry=0x560276262080) at context.c:215
 ...
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 5.8 s in all
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 7.1 s in all
 ```
 
 This is a real bug in a released server. Mosquitto 2.0.11 counts off each client that leaves twice, so with 4 clients
@@ -53,12 +53,12 @@ own; Mosquitto without TLS). Other clients read and write all the time, and the 
 
 | | the bug | whodunit's answer | the public fix changed | result | whodunit | rr |
 |---|---|---|---|---|---|---|
-| 1 | Redis 7.0.8: `FLUSHALL` frees entries of the table of watched keys while it walks through it | `dictGenericDelete at dict.c:428`; the fixed function is the fourth line of the call chain, `multi.c:443` | `touchAllWatchedKeysInDb` ([11854](https://github.com/redis/redis/pull/11854)) | writer only | 4.8 s | 24.7 s |
-| 2 | Redis 7.0-rc2: a refused script leaves two values on Lua's stack each time | `lua_getfield at lapi.c:552`; the fixed function is the next line, `eval.c:482` | `evalGenericCommand` ([10519](https://github.com/redis/redis/pull/10519)) | writer only | 7.3 s | 24.9 s |
-| 3 | Mosquitto 2.0.11: each client that leaves is counted off twice | `net__socket_close at net_mosq.c:252` | `net__socket_close` ([79542158](https://github.com/eclipse-mosquitto/mosquitto/commit/79542158f4)) | **pass** | 5.8 s | 6.3 s |
-| 4 | Redis 6.0.9: `SPOP key 1000000` on a set of three counts as a million changes | `spopWithCountCommand at t_set.c:432` | `spopWithCountCommand` ([8140](https://github.com/redis/redis/pull/8140)) | **pass** | 8.0 s | 19.8 s |
-| 5 | Redis 4.0.10: `CONFIG SET timeout 4294967297` is answered OK, and the timeout is 1 second | `configSetCommand at config.c:1059` | `configSetCommand` ([5020](https://github.com/redis/redis/pull/5020)) | **pass** | 7.2 s | 26.5 s |
-| 6 | Mosquitto 1.5.3: publishes that -7 clients are disconnected | `sys_tree__update_clients at sys_tree.c:84` | `sys_tree__update_clients` ([9f7577aa](https://github.com/eclipse-mosquitto/mosquitto/commit/9f7577aab6)) | **pass** | 6.2 s | 10.2 s |
+| 1 | Redis 7.0.8: `FLUSHALL` frees entries of the table of watched keys while it walks through it | `dictGenericDelete at dict.c:428`; the fixed function is the fourth line of the call chain, `multi.c:443` | `touchAllWatchedKeysInDb` ([11854](https://github.com/redis/redis/pull/11854)) | writer only | 5.9 s | 24.7 s |
+| 2 | Redis 7.0-rc2: a refused script leaves two values on Lua's stack each time | `lua_getfield at lapi.c:552`; the fixed function is the next line, `eval.c:482` | `evalGenericCommand` ([10519](https://github.com/redis/redis/pull/10519)) | writer only | 8.9 s | 24.9 s |
+| 3 | Mosquitto 2.0.11: each client that leaves is counted off twice | `net__socket_close at net_mosq.c:252` | `net__socket_close` ([79542158](https://github.com/eclipse-mosquitto/mosquitto/commit/79542158f4)) | **pass** | 7.1 s | 6.3 s |
+| 4 | Redis 6.0.9: `SPOP key 1000000` on a set of three counts as a million changes | `spopWithCountCommand at t_set.c:432` | `spopWithCountCommand` ([8140](https://github.com/redis/redis/pull/8140)) | **pass** | 9.3 s | 19.8 s |
+| 5 | Redis 4.0.10: `CONFIG SET timeout 4294967297` is answered OK, and the timeout is 1 second | `configSetCommand at config.c:1059` | `configSetCommand` ([5020](https://github.com/redis/redis/pull/5020)) | **pass** | 8.5 s | 26.5 s |
+| 6 | Mosquitto 1.5.3: publishes that -7 clients are disconnected | `sys_tree__update_clients at sys_tree.c:84` | `sys_tree__update_clients` ([9f7577aa](https://github.com/eclipse-mosquitto/mosquitto/commit/9f7577aab6)) | **pass** | 8.0 s | 10.2 s |
 
 So four passes and two writers. In 1 and 2 the bug is not at the write, and whodunit cannot know that; what it gives there
 is the call chain. All answers are 3 of 3 replays with 0 words different.
@@ -87,15 +87,16 @@ crash failed before one did; the first of them showed that a server started thro
 $ whodunit ask 'de->key'
 the server died of SIGSEGV in touchAllWatchedKeysInDb at multi.c:415
 ...
-de->key was set to 94567598911889 by zfree at zmalloc.c:315
-    #0  0x00007f96e3863f49 in free () from target:/lib/x86_64-linux-gnu/libc.so.6
+de->key was set to 94285034578159 by zfree at zmalloc.c:315
+    #0  0x00007fce8df82f49 in free () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x000055c528bc7aff in zfree (ptr=<optimized out>) at zmalloc.c:315
 ...
-    #5  0x00005607504d866c in unwatchAllKeys (c=0x56075c5738a0) at multi.c:330
-    #6  0x00005607504d8d70 in touchAllWatchedKeysInDb (emptied=0x56075c4e5710, replaced_with=replaced_with@entry=0x0) at multi.c:443
+    #5  0x000055c528c1866c in unwatchAllKeys (c=0x55c52dae8530) at multi.c:330
+    #6  0x000055c528c18d70 in touchAllWatchedKeysInDb (emptied=0x55c52da5a6f0, replaced_with=replaced_with@entry=0x0) at multi.c:443
 ...
 ```
 
-It died in the function that the fix changed, of a pointer that the same function had freed. It took 6.7 s (rr: 7.6 s).
+It died in the function that the fix changed, of a pointer that the same function had freed. It took 8.1 s (rr: 7.6 s).
 
 `bugs/` has the scripts: `build.sh` builds the servers in the machine, `run.sh` records and asks, `rr.sh` does the
 same with rr.
@@ -122,17 +123,19 @@ requests a second together, with connections that come and go. A window is the t
 
 | | windows whose memory and replies end the same |
 |---|---|
-| unchanged, a point every second for 60 s | 58 of 58 |
+| unchanged, a point every second for 60 s | 59 of 59 |
 | keys that expire (3,918 did during the run) | 28 of 28 |
 | 150 s, so three chapters (see below) | 32 of 32, two of them about a minute long with 315,221 and 300,489 packets |
-| control: one byte of one request changed in each window | 2 of 58, both rightly (see below) |
+| control: one byte of one request changed in each window | 1 of 58, rightly (see below) |
 
-In all 56 control windows that were caught, only the memory showed the change: every reply byte was the same. We traced the
-two that still match: in both, the changed `SET` is followed, before the window ends, by another `SET` of the same key, so
-the changed value is gone and "the same" is the right answer. That was also so in 3 of the 56 that were caught.
+In all 57 control windows that were caught, only the memory showed the change: every reply byte was the same. We traced the
+one that still matches: the changed `SET` is followed, before the window ends, by another `SET` of the same key, so the
+changed value is gone and "the same" is the right answer. That was also so in one of the 57 that were caught. (The 59th
+window had no request to change.) The rows for expiring keys and chapters, and the speeds below, are from just before the
+last change, which only moved the first point to the start.
 
 **The planted bug** (`examples/victim.c`, about 1,000 requests a second): right line and right request in 3 of 3
-recordings, 7.0 to 7.7 s each, with 0 words different in all 9 replays.
+recordings, 7.6 to 8.1 s each, with 0 words different in all 9 replays.
 
 **What it costs**, redis-benchmark flat out with 50 connections, median of 3 runs of 200,000 requests:
 
@@ -146,11 +149,11 @@ recordings, 7.0 to 7.7 s each, with 0 words different in all 9 replays.
 | AddressSanitizer build | 69,469 | 82,679 | 11 ms |
 | rr 5.10.0 | 1,408 | 1,408 | 155 ms |
 
-At 4,800 requests a second the server heard nothing for 70 to 100 ms at a point (median of each run), 309 ms at worst.
+At 4,800 requests a second the server heard nothing for 69 to 100 ms at a point (median of each run), 309 ms at worst.
 
 **Where the others are better.** rr runs in the same guest and names the same line for all six old bugs and the planted one.
-On those recordings of about 24 s it needed 6 to 27 s, whodunit 5 to 8; for the planted bug, 40 s long, 46 s against about
-7. Where our question is a condition, rr was quick only when told to run forwards to it (6 s in bug 3; backwards it took
+On those recordings of about 24 s it needed 6 to 27 s, whodunit 6 to 9; for the planted bug, 40 s long, 46 s against about
+8. Where our question is a condition, rr was quick only when told to run forwards to it (6 s in bug 3; backwards it took
 282 s). At 500 to 1,000 requests a second rr keeps up without a pause (longest wait 5 ms, where each of whodunit's points
 costs 40 to 100 ms), its traces were 5 to 13 MB, and it replays every instruction, where whodunit replays what the server
 is told and checks how it ends. Its low top speed is partly this machine: on the box itself, one level of virtualization
