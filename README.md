@@ -165,6 +165,8 @@ the planted overflow, which stays inside one struct; `-D_FORTIFY_SOURCE=3` stops
   with no wait over 240 ms (measured before the last changes, which are not in that part).
 - **The log.** `-log` limits it (4 GB unless you say otherwise). The oldest part goes first, with its point, and `ask`
   says which time is still covered.
+- **The first point** copies all the memory in use, which can take seconds. It is taken, and thrown away, before `record`
+  says that the server is there; the later ones copy only what has changed.
 - **A server that dies** waits for its last point, at most 3 seconds, before its own handler gets the signal.
 - **Late points.** If virtax takes a point later than half a second after the gate was shut, the gate opens anyway and the
   point is thrown away.
@@ -205,8 +207,9 @@ vx machine exec $MACHINE -- sh -c 'apt-get update && apt-get install -y gdb gcc 
 # the planted bug
 vx machine fs write $MACHINE /root/victim.c --input examples/victim.c
 vx machine exec $MACHINE -- gcc -g -O1 -fno-stack-protector -D_FORTIFY_SOURCE=0 -o /root/victim /root/victim.c
-whodunit record -machine $MACHINE -for 30s -- /root/victim &
-sleep 3; python3 examples/victim_load.py 1 25 12; wait
+whodunit record -machine $MACHINE -for 30s -- /root/victim > said &
+until grep recording said; do sleep .2; done    # its first point can take some seconds
+python3 examples/victim_load.py 1 25 12; wait
 whodunit ask 'sessions[17].quota'
 
 # the old bugs; rr.sh also needs rr in the machine

@@ -18,8 +18,9 @@ for bug in $bugs; do
   whodunit forget 2>/dev/null; rm -rf recording
   echo "== bug $bug: $(server $bug)"
   set -- $(server $bug); [ "${!#}" = --save ] && set -- "$@" '' # no snapshots: that would start another process
-  whodunit record -machine $MACHINE -for 24s -- "$@" & recorder=$!
-  sleep 2.5; python3 $here/traffic.py $bug 20 | tee seen; wait $recorder
+  : > said; whodunit record -machine $MACHINE -for 24s -- "$@" > said & recorder=$!
+  until grep -q ^recording said || ! kill -0 $recorder; do sleep .2; done
+  python3 $here/traffic.py $bug 20 | tee seen; wait $recorder; cat said
   at=; case $bug in 1|6) grep -q 'server is gone' seen || at="-at $(grep -o 'seen at [0-9:.]*' seen | cut -c9-)" ;; esac
   echo "\$ whodunit ask $at '$(question $bug)'"; whodunit ask $at "$(question $bug)" 2>&1
 done

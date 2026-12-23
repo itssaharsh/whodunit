@@ -319,14 +319,17 @@ func recordMain(args []string) error {
 	r.in = hello.a
 	r.say(message{kind: 'Q'}) // from now on the agent speaks to the recorder's socket
 
+	quit, served := make(chan struct{}), make(chan error, 1)
+	go func() { served <- r.serve(quit) }()
+	if err := warm(*machine); err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if *length > 0 {
 		ctx, stop = context.WithTimeout(ctx, *length)
 		defer stop()
 	}
-	quit, served := make(chan struct{}), make(chan error, 1)
-	go func() { served <- r.serve(quit) }()
 	fmt.Printf("recording %s: the server is at %s, a point every %s\n", *machine, serverSide, *every)
 
 	taken := captures(ctx, r, c, *machine, *every, served)
@@ -337,6 +340,38 @@ func recordMain(args []string) error {
 		fmt.Printf("the server heard nothing for %d ms at a point (median), %d ms at worst\n", r.shut[len(r.shut)/2].Milliseconds(), r.shut[len(r.shut)-1].Milliseconds())
 	}
 	return err
+}
+
+// warm takes a point and lets it go, before the server has clients. The first point copies all the memory in use, which
+// can take seconds; those after it copy only what has changed.
+func warm(machine string) error {
+	memory, err := memoryOf(machine)
+	if err != nil {
+		return err
+	}
+	if why, err := tight(room(memory)); err != nil || why != "" {
+		return nil // captures says so, and the server is recorded without points
+	}
+	id, err := takePoint(machine)
+	if err == nil {
+		removePoints([]string{id})
+	}
+	return err
+}
+
+// room is what must be free in the pool before a point is taken: enough for two.
+func room(memory uint64) int64 { return int64(2*memory + 2<<30) }
+
+func takePoint(machine string) (id string, err error) {
+	var p named
+	if err := vxJSON(&p, "machine", "capture", machine, "--name", "whodunit"); err != nil {
+		return "", err
+	}
+	if _, err := vx(nil, "point", "wait", p.ID); err != nil {
+		removePoints([]string{p.ID})
+		return "", err
+	}
+	return p.ID, nil
 }
 
 // captures takes a point every so often, each at a place in the recording that is exact: the gate is shut first.
@@ -383,7 +418,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, machine string, 
 		}
 
 		// A full pool stops every disk, the recorded server's too. So whodunit stops first.
-		need := int64(2*memory + 2<<30)
+		need := room(memory)
 		if full != "" {
 			need *= 2 // go on only when it is worth it
 		}
@@ -427,22 +462,17 @@ func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error
 		return "", err
 	}
 	at := time.Now().UnixNano()
-	var p named
-	if err := vxJSON(&p, "machine", "capture", machine, "--name", "whodunit"); err != nil {
-		return "", err
-	}
-	if _, err := vx(nil, "point", "wait", p.ID); err != nil {
-		removePoints([]string{p.ID})
+	if id, err = takePoint(machine); err != nil {
 		return "", err
 	}
 	r.mu.Lock()
 	late := r.late
 	r.mu.Unlock()
 	if late {
-		removePoints([]string{p.ID})
+		removePoints([]string{id})
 		return "", errors.New("virtax took it too late, the server did not wait for it")
 	}
-	here := stop{ID: p.ID, Still: s.c == 1}
+	here := stop{ID: id, Still: s.c == 1}
 	json.Unmarshal(s.body, &here.standing)
 	if !r.complete(here.At) {
 		fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this point cannot end a replay")
@@ -454,10 +484,10 @@ func (r *recorder) capture(c *net.UDPConn, machine string) (id string, err error
 	body, _ := json.Marshal(here)
 	r.mu.Lock()
 	last := &r.parts[len(r.parts)-1]
-	last.points = append(last.points, p.ID)
+	last.points = append(last.points, id)
 	r.mu.Unlock()
 	r.note(entry{'P', at, s.a, s.b, body})
-	return p.ID, nil
+	return id, nil
 }
 
 func removePoints(all []string) {
