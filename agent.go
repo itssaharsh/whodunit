@@ -41,7 +41,7 @@ type agent struct {
 	shut      bool
 	held      uint64 // the number of the recorder's word that shut it
 	shutSince int64  // on the monotonic clock
-	shutTime  int64 // on the wall clock
+	shutTime  int64  // on the wall clock
 	fork      bool
 	still     bool     // every thread of the server stood still when the gate was shut
 	at        []uint64 // how many bytes of answers each had had then
