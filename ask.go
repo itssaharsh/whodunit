@@ -437,7 +437,7 @@ func askMain(args []string) error {
 		fmt.Printf("%s at the first point too: only the time since the point before is looked at\n", what)
 		low = high - 1
 	} else if err == nil && holds(first) {
-		return fmt.Errorf("%s at the first point too, %s: the change is older than %s", what, clockTime(all[0].at), covered)
+		return fmt.Errorf("%s at the first point too, %s: the change is older than %s, or it went away and came back; -at HH:MM:SS asks about a moment in between", what, clockTime(all[0].at), covered)
 	}
 	for high-low > 1 {
 		middle := (low + high) / 2
