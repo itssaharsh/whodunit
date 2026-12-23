@@ -10,7 +10,8 @@ server() { case $1 in
   3) echo "$R/mosquitto-2.0.11/src/mosquitto -c $R/mosquitto.conf" ;; 6) echo "$R/mosquitto-1.5.3/src/mosquitto -c $R/mosquitto.conf" ;; esac; }
 question() { case $1 in
   1) echo 'server.db[0].watched_keys->ht_used[0]' ;; 1d) echo 'de->key' ;; 2) echo 'lctx.lua->top' ;; 3) echo 'db.config->listeners[0].client_count < 0' ;;
-  4) echo 'server.dirty > 1000000' ;; 5) echo 'server.maxidletime' ;; 6) echo 'sys_tree__update_clients::disconnected_count == -7' ;; esac; }
+  4) echo 'server.dirty > 1000000' ;; 5) echo 'server.maxidletime' ;;
+  6) echo "sys_tree__update_clients::disconnected_count == $(grep -oP "clients/disconnected': '\K[-0-9]+" seen)" ;; esac; } # mostly -7
 here=$(dirname "$0")
 bugs=${*:-1 2 3 4 5 6}
 for bug in $bugs; do
