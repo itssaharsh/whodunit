@@ -4,6 +4,7 @@
 went wrong and shows you the line of code that wrote it, and the request that line was working on.**
 
 You start a C or C++ server under whodunit, on Linux, and let it work. When something looks wrong, you ask.
+[Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q)
 
 ## Ten minutes under load
 
