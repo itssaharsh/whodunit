@@ -134,10 +134,10 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 		return outcome{}, err
 	}
 	if hello.c != 1 {
-		return outcome{}, fmt.Errorf("%s is not a fork: nothing is replayed into a live machine", f.id)
+		return outcome{}, fmt.Errorf("%s is not a copy: nothing is replayed into a live machine", f.id)
 	}
 	if hello.a != from.n || hello.b != from.e {
-		return outcome{}, fmt.Errorf("the fork is at %d in, %d out; the recording has its point at %d, %d", hello.a, hello.b, from.n, from.e)
+		return outcome{}, fmt.Errorf("the copy is at %d in, %d out; the recording has its snapshot at %d, %d", hello.a, hello.b, from.n, from.e)
 	}
 	if to.Astray != "" {
 		return outcome{}, errors.New("this window cannot be replayed: " + to.Astray)
@@ -183,7 +183,7 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 	began := time.Now()
 	for !p.open {
 		if time.Since(began) > opening {
-			return p.out, errors.New("the fork's gate does not open")
+			return p.out, errors.New("the copy's gate does not open")
 		}
 		if _, err := c.Write(message{kind: 'G', c: uint64(from.resumed)}.encode(token)); err != nil {
 			return p.out, err
@@ -201,7 +201,7 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 		if p.settle(); p.out.Forced > lost || p.at.Astray != "" {
 			c.Write(message{kind: 'Q'}.encode(token))
 			p.listen(time.Now().Add(100*time.Millisecond), nil)
-			return p.out, fmt.Errorf("the fork left the recording near packet %d, %d packets into the window; %s; at %v of %v", x.n, p.out.Packets, p.at.Astray, p.at.At, to.At)
+			return p.out, fmt.Errorf("the copy left the recording near packet %d, %d packets into the window; %s; at %v of %v", x.n, p.out.Packets, p.at.Astray, p.at.At, to.At)
 		}
 		body := x.body
 		if s, ok := parse(body, false); ok {
@@ -226,7 +226,7 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 			p.listen(time.Now().Add(5*time.Millisecond), there)
 		}
 		if !there() {
-			return p.out, fmt.Errorf("the fork's server left the recording: its threads stand at %v, the real ones at %v %s (died of signal %d, the real one of %d)", p.at.At, to.At, p.at.Astray, p.at.Died, to.Died)
+			return p.out, fmt.Errorf("the copy's server left the recording: its threads stand at %v, the real ones at %v %s (died of signal %d, the real one of %d)", p.at.At, to.At, p.at.Astray, p.at.Died, to.Died)
 		}
 	} else {
 		p.listen(began.Add(time.Duration(float64(to.at-from.resumed)/speed)), nil)
@@ -248,7 +248,7 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 	}
 	p.out.Missing -= p.out.Same + p.out.Other
 	if p.out.Ended != to.n {
-		return p.out, fmt.Errorf("the fork took %d packets of %d", p.out.Ended, to.n)
+		return p.out, fmt.Errorf("the copy took %d packets of %d", p.out.Ended, to.n)
 	}
 	return p.out, nil
 }

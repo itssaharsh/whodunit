@@ -35,6 +35,7 @@ const (
 	shimSlots = 63
 	shimRing  = 1 << 20
 	shimHead  = 4096
+	shimNote  = 8192 // two for each thread, after the rings; only forks fill them
 	shimStack = 1 << 16
 
 	parkAtMost = 20 * time.Millisecond // before a point is taken anyway, and marked as one that cannot end a replay
@@ -82,7 +83,7 @@ func openShim(path string) (*shim, error) {
 		return nil, err
 	}
 	defer f.Close()
-	size := shimHead + shimSlots*shimRing
+	size := shimHead + shimSlots*(shimRing+2*shimNote)
 	if err := f.Truncate(int64(size)); err != nil {
 		return nil, err
 	}

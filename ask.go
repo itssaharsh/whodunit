@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
+	_ "embed"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -104,26 +106,47 @@ func (v variable) number(x uint64) int64 { return int64(x<<(64-8*v.size)) >> (64
 
 var condition = regexp.MustCompile(`^(.+?)\s*(==|!=|<=|>=|<|>)\s*(-?(?:0[xX][0-9a-fA-F]+|\d+))$`)
 
-// holds gives the test in a question such as "server.dirty > 1000000". The variable is the question's left side.
-func (v variable) holds(operator, number string) (func(uint64) bool, error) {
+// A test is the question about one value: does it hold? The debugger has it as an expression.
+type test struct {
+	holds      func(uint64) bool
+	expression string
+}
+
+// test gives the test in a question such as "server.dirty > 1000000". The variable is the question's left side.
+func (v variable) test(operator, number string) (test, error) {
 	n, err := strconv.ParseInt(number, 0, 64)
 	if err != nil {
-		return nil, err
+		return test{}, err
 	}
 	if equal := operator == "==" || operator == "!="; !v.signed && !equal && (n < 0 || n == 0 && operator == "<") {
-		return nil, errors.New("the program keeps this number without a sign, so it is never below 0: ask == -1, or > 1000000000")
+		return test{}, errors.New("the program keeps this number without a sign, so it is never below 0: ask == -1, or > 1000000000")
 	}
-	return func(x uint64) bool {
+	signed := v.signed || n < 0
+	return test{func(x uint64) bool {
 		c := cmp.Compare(x, uint64(n))
-		if v.signed || n < 0 {
+		if signed {
 			c = cmp.Compare(v.number(x), n)
 		}
 		return map[string]bool{"==": c == 0, "!=": c != 0, "<": c < 0, "<=": c <= 0, ">": c > 0, ">=": c >= 0}[operator]
-	}, nil
+	}, fmt.Sprintf("%s %s (%s)%#x", v.place(signed), operator, ctype(8, signed), uint64(n))}, nil
 }
 
-func (v variable) ctype() string {
-	return map[int]string{1: "unsigned char", 2: "unsigned short", 4: "unsigned int", 8: "unsigned long"}[v.size]
+// is gives the test for one value.
+func (v variable) is(x uint64) test {
+	return test{func(y uint64) bool { return x == y }, fmt.Sprintf("%s == %#x", v.place(false), x)}
+}
+
+func ctype(size int, signed bool) string {
+	name := map[int]string{1: "char", 2: "short", 4: "int", 8: "long"}[size]
+	if name == "" {
+		return ""
+	}
+	return map[bool]string{true: "signed ", false: "unsigned "}[signed] + name
+}
+
+// place is the variable for the debugger.
+func (v variable) place(signed bool) string {
+	return fmt.Sprintf("*(%s*)%#x", ctype(v.size, signed), v.at)
 }
 
 // find asks the debugger where an expression of the program lives, in a fork, so the live server is never stopped. If
@@ -182,7 +205,7 @@ end
 	v.at, _ = strconv.ParseUint(m[1], 10, 64)
 	v.size, _ = strconv.Atoi(m[2])
 	v.signed = m[3] == "1"
-	if v.ctype() == "" || v.at%uint64(v.size) != 0 {
+	if ctype(v.size, false) == "" || v.at%uint64(v.size) != 0 {
 		return v, where, fmt.Errorf("%s is %d bytes at %#x; a debug register watches 1, 2, 4 or 8 aligned bytes: ask about one field of it", expression, v.size, v.at)
 	}
 	return v, where, nil
@@ -198,6 +221,102 @@ type write struct {
 	value uint64
 	given uint64 // the last packet the server had been given
 	stack []string
+	input *input // what the thread that wrote was working on
+	why   string // why that is not known
+	both  bool   // another thread wrote at the same moment, so the value can be the other's
+}
+
+// An input is what a thread last read from a client, or a client it accepted.
+type input struct {
+	kind byte // r or a
+	size int64
+	who  [6]byte // the client's address and port
+	ip   bool    // it has one
+	data []byte  // the first bytes
+}
+
+// parseInput reads the fields of a FROM line: kind, size, address and bytes.
+func parseInput(f []string) (in *input, err error) {
+	if len(f) != 4 || len(f[0]) != 1 {
+		return nil, fmt.Errorf("%q is no input", f)
+	}
+	in = &input{kind: f[0][0]}
+	if in.size, err = strconv.ParseInt(f[1], 10, 64); err != nil {
+		return nil, err
+	}
+	who, err := hex.DecodeString(f[2])
+	if err != nil || len(who) < 28 {
+		return nil, fmt.Errorf("%q is no address", f[2])
+	}
+	if f[3] != "-" {
+		if in.data, err = hex.DecodeString(f[3]); err != nil {
+			return nil, err
+		}
+	}
+	address := who[4:8]
+	switch binary.LittleEndian.Uint16(who) {
+	case unix.AF_INET6:
+		address = who[20:24]
+		in.ip = net.IP(who[8:24]).To4() != nil
+	case unix.AF_INET:
+		in.ip = true
+	}
+	copy(in.who[:4], address)
+	copy(in.who[4:], who[2:4])
+	return in, nil
+}
+
+// words says what the input was, from whom, and when it was sent, as far as the packets of the window up to the nth show it.
+// shortcut: of two equal requests that a client sent without waiting, the time can be that of the later one. Count the
+// bytes of the connection when somebody needs it exact.
+func (in *input) words(log []entry, n uint64) string {
+	var said stream
+	var from []segment
+	var at []entry
+	var sent int64
+	port := binary.BigEndian.Uint16(in.who[4:])
+	for _, x := range log {
+		s, ok := parse(x.body, false)
+		if !in.ip || x.kind != 'I' || x.n > n || !ok || s.addr != [4]byte(in.who[:4]) || s.port != port {
+			continue
+		}
+		if s.flags&syn != 0 {
+			said, from, at = stream{}, nil, nil
+		}
+		if in.kind == 'a' && s.flags&syn != 0 || in.kind == 'r' && in.size == 0 && s.flags&fin != 0 {
+			sent = x.time
+		}
+		said.put(s.seq, payload(x.body, s))
+		from, at = append(from, s), append(at, x)
+	}
+	read := in.data
+	if i := bytes.LastIndex(said.data, read); i >= 0 && len(read) > 0 {
+		for k, s := range from { // the first packet with these bytes: later ones only say them again
+			if first := int(int32(s.seq - said.base)); first <= i && i < first+s.payload {
+				sent, read = at[k].time, append(bytes.Clone(said.data[first:i]), read...) // a server can read one request in pieces
+				break
+			}
+		}
+	}
+	what := fmt.Sprintf("%.120q", read)
+	if in.size > 120 {
+		what += fmt.Sprintf(" (the first of %d bytes)", in.size)
+	}
+	switch {
+	case in.kind == 'a':
+		what = "a new connection"
+	case in.size == 0:
+		what = "the end of the connection"
+	case in.size < 0:
+		what = "a connection that broke off, " + unix.ErrnoName(unix.Errno(-in.size))
+	}
+	if in.ip {
+		what += fmt.Sprintf(" from %s:%d", net.IP(in.who[:4]), port)
+	}
+	if sent != 0 {
+		what += ", sent at " + clockTime(sent)
+	}
+	return what
 }
 
 var source = regexp.MustCompile(`(?:^#\d+\s+(?:0x[0-9a-f]+ in )?)(\S+) \(.*\) at (\S+:\d+)`)
@@ -215,28 +334,26 @@ func (w write) line() string {
 	return "nowhere"
 }
 
-// watch puts a debug register on the variable. The fork's gate is still shut, so nothing can be missed.
-func (f *fork) watch(v variable) error {
-	place := fmt.Sprintf("*(%s*)%#x", v.ctype(), v.at)
-	script := fmt.Sprintf(`set pagination off
+// watchScript runs in a fork, beside whodunit's agent.
+//
+//go:embed watch.py
+var watchScript string
+
+// commands makes the debugger stop where the test begins or ceases to hold, and print the write that did it. A thread that
+// writes the variable all the time is only looked at by the debugger itself, which is quick.
+func (v variable) commands(t test, script, area, seen string) string {
+	return fmt.Sprintf(`set pagination off
 set confirm off
+set language c
 set debuginfod enabled off
 handle all nostop noprint pass
-python
-import struct
-def wrote():
-  print("GIVEN %%d" %% struct.unpack("<Q", open("%s", "rb").read())[0])
-  pc = gdb.newest_frame().pc() - 1 # a debug register stops the thread after the write
-  at, block = gdb.find_pc_line(pc), gdb.block_for_pc(pc)
-  while block and not block.function:
-    block = block.superblock
-  if at.symtab and block:
-    print("AT %%s %%s:%%d" %% (block.function.print_name, at.symtab.filename, at.line))
-end
-watch -l %s
+python AREA, SEEN = %[4]q, %[5]q
+source %[3]s
+set $was = (%[2]s)
+watch -l %[1]s if ($now = (%[2]s)) != $was && ($was = $now, 1)
 commands
 silent
-printf "WRITE %%lu\n", (unsigned long)%s
+printf "WRITE %%lu\n", (unsigned long)%[1]s
 python wrote()
 bt 8
 echo END\n
@@ -244,8 +361,16 @@ continue
 end
 echo READY\n
 continue
-`, lastFile, place, place)
-	if err := put(f.id, runDir+"/watch.gdb", "644", strings.NewReader(script)); err != nil {
+`, v.place(false), t.expression, script, area, seen)
+}
+
+// watch puts a debug register on the variable. The fork's gate is still shut, so nothing can be missed.
+func (f *fork) watch(v variable, t test) error {
+	script := runDir + "/watch.py"
+	if err := put(f.id, script, "644", strings.NewReader(watchScript)); err != nil {
+		return err
+	}
+	if err := put(f.id, runDir+"/watch.gdb", "644", strings.NewReader(v.commands(t, script, shimArea, lastFile))); err != nil {
 		return err
 	}
 	out, err := inside(f.id, "sh", "-c", fmt.Sprintf(`cd %s; setsid gdb -p %s -batch -x watch.gdb >watch.log 2>&1 </dev/null &
@@ -275,6 +400,14 @@ func parseWrites(out string) (all []write) {
 		case w == nil:
 		case strings.HasPrefix(line, "GIVEN "):
 			w.given, _ = strconv.ParseUint(line[6:], 10, 64)
+		case strings.HasPrefix(line, "FROM "):
+			if w.input, _ = parseInput(strings.Fields(line[5:])); w.input == nil {
+				w.why = "the debugger's word on it cannot be read"
+			}
+		case strings.HasPrefix(line, "NOT "):
+			w.why = line[4:]
+		case line == "BOTH":
+			w.both = true
 		case strings.HasPrefix(line, "AT "):
 			at = strings.Fields(line[3:])
 		case line == "END":
@@ -312,42 +445,32 @@ func until(all []place, moment string) ([]place, error) {
 	}
 	i := slices.IndexFunc(all, func(p place) bool { return p.at >= t.UnixNano() })
 	if i < 1 {
-		return nil, fmt.Errorf("%s is not between the first point, %s, and the last, %s", moment, clockTime(all[0].at), clockTime(all[len(all)-1].at))
+		return nil, fmt.Errorf("%s is not between the first snapshot, %s, and the last, %s", moment, clockTime(all[0].at), clockTime(all[len(all)-1].at))
 	}
 	return all[:i+1], nil
 }
 
 func clockTime(t int64) string { return time.Unix(0, t).Format("15:04:05.000") }
 
-// newest finds the last packet up to the nth that said anything: a bare acknowledgement does not.
-func newest(log []entry, n uint64) (last entry) {
-	for _, x := range log {
-		if s, ok := parse(x.body, false); x.kind == 'I' && x.n <= n && ok && (s.payload > 0 || s.flags&(syn|fin|rst) != 0) {
-			last = x
-		}
-	}
-	return last
+// payload is what a packet carries.
+func payload(p []byte, s segment) []byte {
+	return p[s.head+int(p[s.head+12]>>4)*4:][:s.payload]
 }
 
-// words shows the first bytes of what a packet carried.
-func words(p []byte) string {
-	s, ok := parse(p, false)
-	if !ok {
-		return ""
+// spread gives the points between the first and the last of n, each in the middle of a widest gap.
+func spread(n int) (order []int) {
+	for gaps := [][2]int{{0, n - 1}}; len(gaps) > 0; gaps = gaps[1:] {
+		low, high := gaps[0][0], gaps[0][1]
+		if middle := (low + high) / 2; middle > low {
+			order = append(order, middle)
+			gaps = append(gaps, [2]int{low, middle}, [2]int{middle, high})
+		}
 	}
-	at := s.head + int(p[s.head+12]>>4)*4
-	body := p[at : at+s.payload]
-	if len(body) > 120 {
-		body = body[:120]
-	}
-	what := fmt.Sprintf("%q", body)
-	if len(body) == 0 && s.flags&syn != 0 {
-		what = "a new connection"
-	} else if len(body) == 0 {
-		what = "the end of the connection"
-	}
-	return fmt.Sprintf("%s from %s:%d", what, net.IP(s.addr[:]), s.port)
+	return order
 }
+
+// looks is at how many points in between ask looks for a value that went away and came back. Each is a fork, about half a second.
+const looks = 32
 
 func askMain(args []string) error {
 	fs := flag.NewFlagSet("ask", flag.ExitOnError)
@@ -372,16 +495,16 @@ func askMain(args []string) error {
 	if all, err = usable(all); err != nil {
 		return err
 	}
-	when, covered, parts := "the last point", "the recording", rec.parts()
+	when, covered, parts := "the last snapshot", "the recording", rec.parts()
 	if len(all) < 2 {
-		return fmt.Errorf("two points are needed to look between, and %d are there (%d parts of the log are left)", len(all), len(parts))
+		return fmt.Errorf("two snapshots are needed to look between, and %d are there (%d parts of the log are left)", len(all), len(parts))
 	}
 	if parts[0] != rec.part(1) {
 		covered = "what is left of the recording (its log is at its limit, the oldest part is gone)"
 		fmt.Printf("covered: %s to %s; what came before is gone, because the log has a limit\n", clockTime(all[0].at), clockTime(all[len(all)-1].at))
 	}
 	if *moment != "" {
-		when = "the first point after " + *moment
+		when = "the first snapshot after " + *moment
 		if all, err = until(all, *moment); err != nil {
 			return err
 		}
@@ -409,14 +532,13 @@ func askMain(args []string) error {
 		return err
 	}
 	fmt.Printf("%s is %s (%d bytes at %#x) at %s, %s\n", name, v.show(bad), v.size, v.at, when, clockTime(last.at))
-	what := "it was " + v.show(bad)
-	holds := func(x uint64) bool { return x == bad }
+	what, t := "it was "+v.show(bad), v.is(bad)
 	if asked != nil {
 		what = fs.Arg(0) + " was true"
-		if holds, err = v.holds(asked[2], asked[3]); err != nil {
+		if t, err = v.test(asked[2], asked[3]); err != nil {
 			return err
 		}
-		if !holds(bad) {
+		if !t.holds(bad) {
 			return fmt.Errorf("%s is not true at %s: there is nothing to explain; -at asks about another moment", fs.Arg(0), when)
 		}
 	}
@@ -433,11 +555,26 @@ func askMain(args []string) error {
 		return err
 	}
 	low, high, forks := 0, len(all)-1, 2
-	if err == nil && holds(first) && (last.Died != 0 || *moment != "") {
-		fmt.Printf("%s at the first point too: only the time since the point before is looked at\n", what)
+	if err == nil && t.holds(first) && (last.Died != 0 || *moment != "") {
+		fmt.Printf("%s at the first snapshot too: only the time since the snapshot before is looked at\n", what)
 		low = high - 1
-	} else if err == nil && holds(first) {
-		return fmt.Errorf("%s at the first point too, %s: the change is older than %s, or it went away and came back; -at HH:MM:SS asks about a moment in between", what, clockTime(all[0].at), covered)
+	} else if err == nil && t.holds(first) {
+		between := spread(len(all))
+		between = between[:min(len(between), looks)]
+		for _, i := range between {
+			value, err := valueAt(all[i])
+			if err != nil && err != errNowhere {
+				return err
+			}
+			if forks++; err != nil || !t.holds(value) {
+				low = i
+				break
+			}
+		}
+		if low == 0 {
+			return fmt.Errorf("%s at the first snapshot too, %s, and at %d snapshots after it: the change is older than %s, or it went away and came back in a shorter time; -at HH:MM:SS asks about a moment in between", what, clockTime(all[0].at), len(between), covered)
+		}
+		fmt.Printf("%s at the first snapshot too, but not at %s: it went away and came back\n", what, clockTime(all[low].at))
 	}
 	for high-low > 1 {
 		middle := (low + high) / 2
@@ -446,14 +583,14 @@ func askMain(args []string) error {
 			return err
 		}
 		forks++
-		if err == nil && holds(value) {
+		if err == nil && t.holds(value) {
 			high, bad = middle, value
 		} else {
 			low = middle
 		}
 	}
 	from, to := all[low], all[high]
-	fmt.Printf("%s from some moment between %s and %s on (%d forks, %.1f s)\n", what, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
+	fmt.Printf("%s from some moment between %s and %s on (%d copies, %.1f s)\n", what, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
 
 	window, err := between(rec.each, from, to)
 	if err != nil {
@@ -466,7 +603,7 @@ func askMain(args []string) error {
 	var found []write
 	left := leftOut{}
 	for i := 1; i <= *times; i++ {
-		w, o, m, err := replayWatched(rec, window, network, v, holds, bad, truth)
+		w, o, m, err := replayWatched(rec, window, network, v, t, bad, truth)
 		if err != nil {
 			return fmt.Errorf("not proven: replay %d of %d: %w (%s)", i, *times, err, o)
 		}
@@ -475,18 +612,28 @@ func askMain(args []string) error {
 		left.also(m.Left)
 	}
 	w := found[0]
+	on := func(w write) string {
+		if w.input == nil {
+			return ""
+		}
+		return w.input.words(window.log, w.given+1) // the agent counts a packet just after the server can have read it
+	}
 	for _, x := range found[1:] {
 		if x.line() != w.line() || x.value != w.value {
 			return errors.New("not proven: the replays do not agree")
 		}
-		w.given = min(w.given, x.given) // a server that need not answer can be some packets behind, in each replay another number
+		if w.why == "" && x.why != "" || on(x) != on(w) {
+			w.input, w.why = nil, "the replays do not agree on it"
+		}
 	}
 	fmt.Printf("\n%s was set to %s by %s\n", name, v.show(w.value), w.line())
 	for _, s := range w.stack {
 		fmt.Println("   ", s)
 	}
-	if x := newest(window.log, w.given); x.n != 0 {
-		fmt.Printf("the newest packet the server had then: %d, sent at %s: %s\n", x.n, clockTime(x.time), words(x.body))
+	if w.input != nil {
+		fmt.Println("that thread was working on:", on(w))
+	} else {
+		fmt.Println("no request is named:", w.why)
 	}
 	against := "the same replies and the same writable memory, word for word"
 	if *check != "" {
@@ -545,13 +692,13 @@ func (f *fork) against(t truth, o outcome, token []byte) (*memoryVerdict, error)
 
 // replayWatched replays one window with the variable watched. It gives a line only when the fork ended where the
 // real machine did: same value, same replies, same memory, and the caller's check if there is one.
-func replayWatched(rec recording, window *window, network string, v variable, holds func(uint64) bool, end uint64, t truth) (w write, o outcome, m *memoryVerdict, err error) {
+func replayWatched(rec recording, window *window, network string, v variable, question test, end uint64, t truth) (w write, o outcome, m *memoryVerdict, err error) {
 	f, err := newFork(window.from.ID, network)
 	if err != nil {
 		return w, o, m, err
 	}
 	defer f.drop()
-	if err := f.watch(v); err != nil {
+	if err := f.watch(v, question); err != nil {
 		return w, o, m, err
 	}
 	if o, err = play(f, rec.Token, window, 1); err != nil {
@@ -571,9 +718,12 @@ func replayWatched(rec recording, window *window, network string, v variable, ho
 	if m, err = f.against(t, o, rec.Token); err != nil {
 		return w, o, m, err
 	}
-	i := since(all, holds)
+	i := since(all, question.holds)
 	if i == len(all) {
 		return w, o, m, errors.New("no write of it was caught here: the kernel or another process wrote it, or it was so already")
+	}
+	if all[i].both {
+		return w, o, m, errors.New("two threads wrote it at the same moment, and nobody can tell which value came from which")
 	}
 	return all[i], o, m, nil
 }
@@ -608,7 +758,7 @@ func usable(all []place) (there []place, err error) {
 		}
 	}
 	if moving > 0 {
-		fmt.Printf("%d points are not used: the server did not stand still there\n", moving)
+		fmt.Printf("%d snapshots are not used: the server did not stand still there\n", moving)
 	}
 	return there, nil
 }
@@ -704,9 +854,9 @@ func (w *window) spoil() (string, bool) {
 	if !ok || s.payload < 4 {
 		return "nothing: no packet carries anything", false
 	}
-	was := words(b)
+	was := string(payload(b, s))
 	b[len(b)-3] ^= 1
 	binary.BigEndian.PutUint16(b[s.head+16:], 0)
 	binary.BigEndian.PutUint16(b[s.head+16:], checksum(b, s.head))
-	return fmt.Sprintf("packet %d from %s to %s", w.log[longest].n, was, words(b)), true
+	return fmt.Sprintf("packet %d of %s:%d from %.120q to %.120q", w.log[longest].n, net.IP(s.addr[:]), s.port, was, payload(b, s)), true
 }

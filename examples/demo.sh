@@ -1,0 +1,20 @@
+#!/bin/bash
+# make demo: records the small server with the planted bug for half a minute, asks who wrote the wrong number, and removes what it
+# made. Needs virtax with vx, jq and python3. Takes about a minute, and longer the first time, when virtax gets Debian.
+set -e -o pipefail
+here=$(cd "$(dirname "$0")" && pwd); PATH=$here/..:$PATH
+getcap "$here/../whodunit" | grep -q cap_net_admin || sudo setcap cap_net_admin+ep "$here/../whodunit"
+cd "$(mktemp -d)"
+echo "making a machine; its messages are in $PWD/machine.log"
+machine=$(machine.sh gcc libc6-dev 2> machine.log)
+network=$(vx machine get $machine --json | grep -om1 'net_[a-z0-9]*')
+trap 'whodunit forget; vx machine stop $machine --force --wait > /dev/null; vx machine remove $machine --disks boot; vx network remove $network' EXIT
+vx machine fs write $machine /root/victim.c --input "$here/victim.c"
+vx machine exec $machine -- gcc -g -O1 -fno-stack-protector -D_FORTIFY_SOURCE=0 -o /root/victim /root/victim.c
+whodunit record -machine $machine -for 30s -- /root/victim > said 2>&1 &
+until grep -q ^recording said; do kill -0 $!; sleep .2; done
+echo "eight clients for 26 seconds; every session has a quota of 100, and one request will spoil that of session 17"
+python3 "$here/victim_load.py" 7 26 9
+wait $!; cat said
+echo "$ whodunit ask 'sessions[17].quota'"
+whodunit ask 'sessions[17].quota'

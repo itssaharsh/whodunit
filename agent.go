@@ -386,7 +386,7 @@ func (a *agent) wentOn(carried uint64) {
 		if !a.shut {
 			a.shut, a.shutSince, a.shutTime = true, now(unix.CLOCK_MONOTONIC), 0
 			a.ahead = now(unix.CLOCK_REALTIME) - now(unix.CLOCK_MONOTONIC)
-			fmt.Println("whodunit: this point was not taken by whodunit; its place in the recording is not exact")
+			fmt.Println("whodunit: this snapshot was not taken by whodunit; its place in the recording is not exact")
 		} else {
 			a.setClock(a.shutTime + now(unix.CLOCK_MONOTONIC) - a.shutSince)
 		}

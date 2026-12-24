@@ -7,7 +7,7 @@ load=$here/../examples; [ -f $load/redis_load.py ] || load=$here
 D=/root/bugs/redis-7.0.8/src # built by bugs/build.sh, with what gdb needs
 R="$D/redis-cli -s /tmp/r.sock"; Q=server.maxmemory_samples # who set it? CONFIG SET does, some seconds into each recording
 in_() { vx machine exec $MACHINE -- "$@"; }
-off() { in_ sh -c 'pkill whodunit; pkill redis-server; pkill victim; pkill races; sleep .3; true'; [ -d recording ] && whodunit forget; rm -rf recording; }
+off() { in_ sh -c 'pkill whodunit; pkill redis-server; pkill victim; pkill races; pkill memcached; sleep .3; true'; [ -d recording ] && whodunit forget; rm -rf recording; }
 record() { local for=$1; shift; : > said; whodunit record -machine $MACHINE -for $for "$@" >> said 2>&1 & recorder=$!; until grep -q ^recording said || ! kill -0 $recorder 2>/dev/null; do sleep .1; done; }
 say() { timeout 3 bash -c 'exec 3<>/dev/tcp/10.9.0.2/6379; printf "%s\r\n" "$0" >&3; head -1 <&3' "$1" 2>&1 | tr -d '\r'; }
 redis() { local for=$1; shift; (sleep 5; say 'CONFIG SET maxmemory-samples 7') > /dev/null & record $for "$@" -- $D/redis-server --bind 0.0.0.0 --protected-mode no --save "" --appendonly no --enable-debug-command yes --unixsocket /tmp/r.sock; }
@@ -29,7 +29,7 @@ agent() { # kill -9 of the agent in the machine, at any moment
 frozen() { # the same, in the moment in which the server's threads are frozen for a point
   printf '#include <fcntl.h>\n#include <signal.h>\n#include <stdlib.h>\n#include <sys/mman.h>\nint main(int n, char **a) { volatile unsigned *s = mmap(0, 4096, PROT_READ, MAP_SHARED, open("/run/whodunit/shim", O_RDONLY), 0); while (s[1] != 4); return kill(atoi(a[1]), SIGKILL); }\n' > k.c
   vx machine fs write $MACHINE /root/k.c --input k.c; in_ gcc -O1 -o /root/k /root/k.c
-  for i in 1 2 3; do off; redis 20s; clients 15; sleep $(random 5 6); timeout 9 vx machine exec $MACHINE -- sh -c '/root/k $(pgrep -nx whodunit)' && echo "$i: killed while frozen, $(grep -c 'no point' said) points missed before; the server $(alive)"; sleep 4; echo "   4 s later the server $(alive); the agent: $(in_ sh -c 'ps -o stat= -p $(pgrep -nx whodunit)')"; wait $recorder; tail -n +2 said | sort | uniq -c | cut -c1-120 | sed 's/^/   /'; wait; done; }
+  for i in 1 2 3; do off; redis 20s; clients 15; sleep $(random 5 6); timeout 9 vx machine exec $MACHINE -- sh -c '/root/k $(pgrep -nx whodunit)' && echo "$i: killed while frozen, $(grep -c 'no snapshot' said) snapshots missed before; the server $(alive)"; sleep 4; echo "   4 s later the server $(alive); the agent: $(in_ sh -c 'ps -o stat= -p $(pgrep -nx whodunit)')"; wait $recorder; tail -n +2 said | sort | uniq -c | cut -c1-120 | sed 's/^/   /'; wait; done; }
 
 ask() { # ask killed at some moment: is a fork left, and does the next question work?
   off; redis 20s; clients 17; wait
@@ -46,7 +46,7 @@ packets() { # packets between recorder and agent lost, doubled, out of order, wh
   shake() { for d in $(ls /sys/class/net | grep ^virtax-x); do tc qdisc show dev $d | grep -q netem || sudo tc qdisc add dev $d root netem $how limit 100000; done 2>/dev/null; }
   back() { sudo iptables -$1 INPUT -i virtax-net0 -p udp --sport 7000 -m statistic --mode random --probability 0.0${how:5:1} -j DROP; }
   for how in 'loss 1%' 'loss 5%' 'duplicate 10%' 'delay 2ms reorder 75%'; do off; redis 60s; shake; case $how in loss*) back A ;; esac; clients 26; sleep 50; failed=$(grep -l Error c1? | wc -l); wait
-    echo "== $how: $(grep points\; said); $failed of 4 clients had an error"
+    echo "== $how: $(grep snapshots\; said); $failed of 4 clients had an error"
     echo "   to the machine: $(tc -s qdisc show | grep -A1 netem | grep -o 'Sent.*pkt (dropped [0-9]*')); from it: $(sudo iptables -vnxL INPUT | grep 'spt:7000' | awk '{print $1}') lost"
     (while :; do shake; sleep .05; done) & shaker=$!
     whodunit prove -windows 12 > p; grep -h 'windows the same' p; grep DIFFERENT p | head -3 | cut -c1-250; whodunit ask "$Q" 2>&1 | short
@@ -74,8 +74,13 @@ outside() { # what leaves the host while forks run, and what a fork can reach
 worker() { # virtax's worker started again while recording
   off; redis 40s; clients 35; sleep 8; sudo systemctl restart virtax-worker; echo "restarted; the server says $(say PING)"; sleep 5; echo "5 s later $(say PING)"; wait; cat said; grep -c Error c1?; whodunit prove | grep 'windows the same'; whodunit ask "$Q" 2>&1 | short; }
 
+threads() { # servers whose threads share their work without locks: that order is not recorded
+  off; record 12s -- /root/bugs/redis-6.0.9/src/redis-server --bind 0.0.0.0 --protected-mode no --save "" --appendonly no --io-threads 2 --io-threads-do-reads yes; clients 10; sleep 5; say 'CONFIG SET maxmemory-samples 7'; wait; whodunit prove | grep 'windows the same'; whodunit ask "$Q" 2>&1 | short
+  off; record 24s -- /root/unseen/memcached-1.5.22/memcached -l 0.0.0.0 -p 11211 -U 0 -t 4 -u root; python3 $here/../unseen/traffic.py 12 20; wait; whodunit prove | grep 'windows the same'; whodunit ask stats.rejected_conns 2>&1 | short; }
+
 gone() { # the recorded machine removed before anybody asks
   victim 20s 9; vx machine stop $MACHINE --force --wait > /dev/null 2>&1; vx machine remove $MACHINE --disks boot; vx machine list | grep -c $MACHINE; whodunit ask 'sessions[17].quota' 2>&1 | short; whodunit forget; }
 
-for test in ${*:-recorder agent frozen ask fork packets log spoiled races outside worker gone}; do echo "=== $test $(date -u +%T)"; $test; done
+vx machine fs write $MACHINE /root/victim.c --input $load/victim.c; in_ sh -c "$(grep -o 'gcc .* victim.c' $load/victim.c | sed 's|victim|/root/victim|g')"
+for test in ${*:-recorder agent frozen ask fork packets log spoiled races threads outside worker gone}; do echo "=== $test $(date -u +%T)"; $test; done
 sweep; [ -d recording ] && whodunit forget; echo "=== end $(date -u +%T)"

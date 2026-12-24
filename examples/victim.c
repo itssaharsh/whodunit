@@ -48,8 +48,9 @@ static int handle(char *line, char *out) {
   return sprintf(out, "-ERR\n");
 }
 
-/* serve reads what has come and answers each whole line; 0 when the connection is over. */
-static int serve(struct conn *c) {
+/* serve reads what has come and answers each whole line; 0 when the connection is over. It stays a function of its own, because
+ * whodunit can tell a request's work from the loop's only if they are not one function. */
+__attribute__((noinline)) static int serve(struct conn *c) {
   char out[2048], *line = c->buf, *end;
   int r = read(c->fd, c->buf + c->n, sizeof c->buf - 1 - c->n);
   if (r <= 0) return 0;

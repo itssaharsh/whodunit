@@ -129,7 +129,7 @@ func TestPlay(t *testing.T) {
 		})
 	}
 	fakeFork(t, token, "", "")
-	if _, err := play(&fork{"test", "127.0.0.1"}, token, &window{from: place{n: 1}, to: place{n: 4, e: 2}}, 1); err == nil || !strings.Contains(err.Error(), "the fork is at") {
+	if _, err := play(&fork{"test", "127.0.0.1"}, token, &window{from: place{n: 1}, to: place{n: 4, e: 2}}, 1); err == nil || !strings.Contains(err.Error(), "the copy is at") {
 		t.Fatal("a fork of another point was taken:", err)
 	}
 	for _, bad := range []outcome{{Forced: 1}, {Other: 1}, {Missing: 1}} {
@@ -237,6 +237,7 @@ func TestParseWrites(t *testing.T) {
 	all := parseWrites(strings.ReplaceAll(`READY
 WRITE 16961
 GIVEN 25825
+FROM r 9 0200a49a0a0900010000000000000000000000000000000000000000000000 4e20313720784142
 #0  0x00007f36e4ee3799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
 #1  0x00005612e7450797 in rename_session (id=<optimized out>,
     name=0x7fff "AB") at victim.c:15
@@ -244,6 +245,9 @@ GIVEN 25825
 END
 WRITE 5
 `, "\t", ""))
+	if in := all[0].input; in == nil || in.kind != 'r' || in.size != 9 || !in.ip || in.who != [6]byte{10, 9, 0, 1, 0xa4, 0x9a} || string(in.data) != "N 17 xAB" {
+		t.Fatalf("%+v", in)
+	}
 	if len(all) != 1 || all[0].value != 16961 || all[0].given != 25825 || all[0].line() != "rename_session at victim.c:15" {
 		t.Fatalf("%+v", all)
 	}
@@ -281,11 +285,14 @@ func TestCondition(t *testing.T) {
 		op, n string
 		want  bool
 	}{{signed, 0xffffff33, "<", "0", true}, {plain, 0xffffff33, "==", "-205", true}, {plain, 0xffffff33, ">", "4", true}, {signed, 7, "==", "0x7", true}, {signed, 7, ">=", "8", false}} {
-		if holds, err := c.v.holds(c.op, c.n); err != nil || holds(c.x) != c.want {
+		if q, err := c.v.test(c.op, c.n); err != nil || q.holds(c.x) != c.want {
 			t.Fatal(c, err)
 		}
 	}
-	if _, err := plain.holds("<", "0"); err == nil {
+	if q, _ := signed.test("<", "-3"); q.expression != "*(signed int*)0x0 < (signed long)0xfffffffffffffffd" {
+		t.Fatal(q.expression)
+	}
+	if _, err := plain.test("<", "0"); err == nil {
 		t.Fatal("a number without a sign below zero")
 	}
 	if a, b := signed.show(0xffffff33), plain.show(0xffffff33); a != "-205" || b != "4294967091 (-205 with a sign)" {
@@ -322,12 +329,44 @@ func TestUntil(t *testing.T) {
 	}
 }
 
-func TestNewest(t *testing.T) {
-	log := []entry{{'I', 0, 1, 0, packet(ack, 1, 1, "PING")}, {'I', 0, 2, 0, packet(fin|ack, 5, 1, "")}, {'I', 0, 3, 0, packet(ack, 6, 1, "")}, {'I', 0, 4, 0, packet(ack, 6, 1, "PONG")}}
-	if x := newest(log, 3); x.n != 2 || !strings.HasPrefix(words(x.body), "the end of the connection from ") {
-		t.Fatal(x.n, words(x.body))
+func TestSpread(t *testing.T) {
+	if got := spread(9); !slices.Equal(got, []int{4, 2, 6, 1, 3, 5, 7}) {
+		t.Fatal(got)
 	}
-	if x := newest(log, 1); x.n != 1 || !strings.HasPrefix(words(x.body), "\"PING\" from ") {
-		t.Fatal(x.n, words(x.body))
+	if len(spread(2)) != 0 {
+		t.Fatal("there is nothing between two points")
+	}
+}
+
+// Several clients, their packets one right after the other. What a thread read is told from what the others had sent by then.
+func TestInputWords(t *testing.T) {
+	from := func(client byte, flags byte, seq uint32, body string) []byte {
+		p := packet(flags, seq, 1, body)
+		p[15] = client
+		return p
+	}
+	var log []entry
+	for i, p := range [][]byte{
+		from(1, syn, 99, ""), from(2, ack, 7, "INCR a"), from(1, ack, 100, "\xe0"), from(3, ack, 7, "INCR a"), from(1, ack, 101, "\x00INCR a"),
+		from(2, ack, 13, "SET b"), from(3, ack, 13, "DEL c"), from(2, ack, 13, "SET b"), from(3, fin|ack, 18, ""), from(2, ack, 18, "SET z"),
+	} {
+		log = append(log, entry{'I', int64(i+1) * 1e6, uint64(i + 1), 0, p})
+	}
+	who := func(client byte) [6]byte { return [6]byte{10, 9, 0, client, 5000 >> 8, 5000 & 255} }
+	at := func(ms int64) string { return ", sent at " + clockTime((ms+1)*1e6) }
+	for want, in := range map[string]*input{
+		"\"INCR a\" from 10.9.0.2:5000" + at(1):                          {'r', 6, who(2), true, []byte("INCR a")},
+		"\"INCR a\" from 10.9.0.3:5000" + at(3):                          {'r', 6, who(3), true, []byte("INCR a")},
+		"\"SET b\" from 10.9.0.2:5000" + at(5):                           {'r', 5, who(2), true, []byte("SET b")},  // sent twice
+		"\"\\x00INCR a\" from 10.9.0.1:5000" + at(4):                     {'r', 6, who(1), true, []byte("INCR a")}, // read in two pieces
+		"\"SET z\" from 10.9.0.2:5000":                                   {'r', 5, who(2), true, []byte("SET z")},  // after the nth packet
+		"a new connection from 10.9.0.1:5000" + at(0):                    {'a', 0, who(1), true, nil},
+		"the end of the connection from 10.9.0.3:5000" + at(8):           {'r', 0, who(3), true, nil},
+		"a connection that broke off, ECONNRESET":                        {'r', -104, [6]byte{}, false, nil},
+		"\"" + strings.Repeat("v", 120) + "\" (the first of 4096 bytes)": {'r', 4096, [6]byte{}, false, bytes.Repeat([]byte("v"), 128)},
+	} {
+		if got := in.words(log, 9); got != want {
+			t.Errorf("%s, not %s", got, want)
+		}
 	}
 }

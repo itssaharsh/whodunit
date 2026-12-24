@@ -34,7 +34,7 @@ const (
 	processor  = "where the kernel writes which processor a thread runs on (rseq)"
 	ownStack   = "on the stacks of whodunit's shim, which are not the server's"
 	ownMemory  = "in the file and the data of whodunit's shim: the answers it writes down, not the server's memory"
-	nextAnswer = "what the kernel had already put down for a call that had not come back: it belongs after the point"
+	nextAnswer = "what the kernel had already put down for a call that had not come back: it belongs after the snapshot"
 )
 
 // layout lists the server's writable regions, what to leave out of them, and how many bytes the shim itself has mapped.
@@ -276,7 +276,7 @@ func compare(real, fork *image) (*memoryVerdict, error) {
 	v.Left.add(ownMemory, real.Own, 0)
 	for i, r := range real.Regions {
 		if s := fork.Regions[i]; r != s {
-			return nil, fmt.Errorf("the region %x-%x %s is %x-%x %s in the fork", r.From, r.To, r.Name, s.From, s.To, s.Name)
+			return nil, fmt.Errorf("the region %x-%x %s is %x-%x %s in the copy", r.From, r.To, r.Name, s.From, s.To, s.Name)
 		}
 		for at := r.From; at < r.To; at += page {
 			p, q := real.pages[i][at], fork.pages[i][at]

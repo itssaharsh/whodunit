@@ -113,7 +113,7 @@ func newFork(point, network string) (*fork, error) {
 		return nil, err
 	}
 	if len(p.Disks) == 0 {
-		return nil, errors.New("the point has no disk: " + point)
+		return nil, errors.New("the snapshot has no disk: " + point)
 	}
 	var disk, made named
 	if err := vxJSON(&disk, "disk", "copy", p.Disks[0].Disk, "--name", "whodunit-fork", "--label", label+"="+point); err != nil {
@@ -142,11 +142,11 @@ func (f *fork) drop() {
 
 func (f *fork) remove() {
 	if _, err := vx(nil, "machine", "stop", f.id, "--force", "--wait"); err != nil {
-		fmt.Fprintln(os.Stderr, "whodunit: a fork is left behind:", err)
+		fmt.Fprintln(os.Stderr, "whodunit: a copy is left behind:", err)
 		return
 	}
 	if _, err := vx(nil, "machine", "remove", f.id, "--disks", "boot"); err != nil {
-		fmt.Fprintln(os.Stderr, "whodunit: a fork is left behind:", err)
+		fmt.Fprintln(os.Stderr, "whodunit: a copy is left behind:", err)
 	}
 }
 

@@ -25,6 +25,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/time.h>
 #include <sys/uio.h>
@@ -55,6 +56,19 @@ struct shared {
   struct slot slot[SLOTS];
 };
 #define MAGIC 0x57484f31
+/* A note says, of one thread in a fork, what it last read or accepted, or its last wait, and how the server's stack stood then.
+ * With them the debugger tells which request a write belongs to (watch.py). The live server writes none. Keep in step
+ * with shim.go and watch.py. */
+struct note {
+  uint64_t pos, sp; /* sp is where the return address of the server's call is, the first word of stack */
+  int64_t size;
+  uint32_t kind;
+  uint16_t got, polled; /* bytes of stack; polled: the socket does not wait, so something else says when to read */
+  char who[32], data[128], stack[8000];
+};
+enum { INPUT, WAIT };
+_Static_assert(sizeof(struct note) == 8192, "shim.go and watch.py count on it");
+#define AREA_SIZE (sizeof(struct shared) + (uint64_t)SLOTS * (RING + 2 * sizeof(struct note)))
 #ifndef AREA
 #define AREA "/run/whodunit/shim"
 #endif
@@ -147,7 +161,7 @@ __attribute__((constructor)) static void attach(void) {
   find_clock();
   long fd = S3(SYS_open, AREA, O_RDWR | O_CLOEXEC, 0);
   if (fd < 0) return;
-  struct shared *s = (void *)S6(SYS_mmap, 0, sizeof *s + (uint64_t)SLOTS * RING, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  struct shared *s = (void *)S6(SYS_mmap, 0, AREA_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   S1(SYS_close, fd);
   uint32_t *m = (void *)S6(SYS_mmap, 0, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if ((long)s < 0 && (long)s > -4096) return;
@@ -334,6 +348,25 @@ static void done(uint64_t at) {
   __atomic_store_n(&self->pos, at, __ATOMIC_RELEASE);
   __atomic_fetch_add(&all->turn, 1, __ATOMIC_SEQ_CST);
 }
+static void jot(int what, char kind, uint64_t at, int fd, const void *data, int64_t size) {
+  struct note *n = (struct note *)((char *)(all + 1) + (uint64_t)SLOTS * RING) + 2 * (self - all->slot) + what;
+  uint64_t sp = self->frame - 8, page = 4096 - sp % 4096;
+  struct iovec to = {n->stack, sizeof n->stack}, from[] = {{(void *)sp, page}, {(void *)(sp + page), 4096}, {(void *)(sp + page + 4096), sizeof n->stack}};
+  if (page + 4096 >= sizeof n->stack) from[1].iov_len = sizeof n->stack - page, from[2].iov_len = 0;
+  else from[2].iov_len -= page + 4096;
+  long got = S6(SYS_process_vm_readv, S0(SYS_getpid), &to, 1, from, 3, 0); /* the stack may end sooner */
+  uint32_t room = sizeof n->who;
+  n->pos = at, n->sp = sp, n->size = size, n->kind = (unsigned char)kind, n->got = got > 0 ? got : 0, n->who[0] = n->who[1] = 0;
+  if (what == WAIT) return;
+  n->polled = (S2(SYS_fcntl, fd, F_GETFL) & O_NONBLOCK) != 0;
+  if (kind == 'a') copy(n->who, data, sizeof n->who);
+  else S3(SYS_getpeername, fd, n->who, &room);
+  if (kind == 'r' && size > 0) copy(n->data, data, size < (int64_t)sizeof n->data ? size : (int64_t)sizeof n->data);
+}
+/* input notes what a thread was given to work on: bytes, or the end of a connection. */
+static void input(uint64_t at, int fd, const void *data, int64_t r) {
+  if (r >= 0 || (r != -EAGAIN && r != -EINTR)) jot(INPUT, 'r', at, fd, data, r);
+}
 
 /* The clock. */
 static long clock_answer(uint32_t m, char kind, clockid_t c, int64_t *ns) {
@@ -398,6 +431,7 @@ static int epoll(uint32_t m, int fd, struct epoll_event *ev, int most, int timeo
       }
     }
   }
+  jot(WAIT, 'e', at, fd, 0, 0);
   done(at);
   return (int)ret(n);
 }
@@ -425,6 +459,7 @@ static int poll_(uint32_t m, struct pollfd *p, nfds_t n, int timeout) {
         break;
       }
   }
+  jot(WAIT, 'p', at, 0, 0, 0);
   done(at);
   return (int)ret(r);
 }
@@ -450,6 +485,7 @@ static long read_(uint32_t m, int fd, char *to, size_t n, int flags) {
       int64_t was;
       if (!told('r', &at, &was, sizeof was)) return 0;
       if (was != r) stray('r');
+      input(at, fd, to, r);
       done(at);
       return ret(r);
     }
@@ -464,6 +500,8 @@ static long read_(uint32_t m, int fd, char *to, size_t n, int flags) {
   if (next == 'f') {
     S3(SYS_read, fd, to, r > 0 ? r : 0); /* the file's position moves as it did */
     if (r > 0 && !more(&at, to, r)) return 0;
+    struct stat what;
+    if (S2(SYS_fstat, fd, &what) == 0 && !S_ISREG(what.st_mode)) jot(WAIT, 'f', at, fd, 0, 0); /* word from another thread, perhaps */
     done(at);
     return ret(r);
   }
@@ -483,6 +521,7 @@ static long read_(uint32_t m, int fd, char *to, size_t n, int flags) {
       break;
     }
   }
+  input(at, fd, to, r);
   done(at);
   return ret(r);
 }
@@ -572,6 +611,7 @@ static int accept_(uint32_t m, int fd, struct sockaddr *who, socklen_t *size, in
         break;
       }
     }
+    if (x.result >= 0) jot(INPUT, 'a', at, fd, x.who, 0);
     done(at);
   }
   if (x.result >= 0 && who && size) {
@@ -618,6 +658,7 @@ static int sleep_(uint32_t m, clockid_t c, int flags, const struct timespec *t, 
     if (back('s', &r, sizeof r, 0, 0, 0, 0) != REPLAY) return r;
   }
   if (!told('s', &at, &r, sizeof r)) return 0;
+  jot(WAIT, 's', at, 0, 0, 0);
   done(at);
   return r;
 }
@@ -743,7 +784,10 @@ static int wait_(uint32_t m, pthread_cond_t *cond, pthread_mutex_t *mutex, clock
     if (S6(SYS_futex, c, how, seen, until, 0, FUTEX_BITSET_MATCH_ANY) == -ETIMEDOUT) r = ETIMEDOUT;
     if (m != OFF) m = back('t', &r, sizeof r, 0, 0, 0, 0);
   }
-  if (m == REPLAY && told('t', &at, &r, sizeof r)) done(at);
+  if (m == REPLAY && told('t', &at, &r, sizeof r)) {
+    jot(WAIT, 't', at, 0, 0, 0);
+    done(at);
+  }
   shim_pthread_mutex_lock(mutex);
   return r;
 }

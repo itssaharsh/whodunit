@@ -10,5 +10,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - run: sudo apt-get install -y gdb # for the test that asks a debugger which request a write belongs to
       - run: make test
       - run: python3 results/tables.py check

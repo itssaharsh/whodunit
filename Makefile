@@ -1,4 +1,4 @@
-whodunit: shim/shim.so $(wildcard *.go)
+whodunit: shim/shim.so watch.py $(wildcard *.go)
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $@ .
 
 shim/shim.so: shim/shim.c
@@ -8,4 +8,7 @@ shim/shim.so: shim/shim.c
 test: shim/shim.so
 	go vet ./... && go test ./...
 
-.PHONY: test
+demo: whodunit
+	bash examples/demo.sh
+
+.PHONY: test demo

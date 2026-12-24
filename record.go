@@ -117,7 +117,7 @@ func (r *recorder) note(x entry) {
 			r.dropPart()
 			continue
 		}
-		fmt.Fprintf(os.Stderr, "whodunit: the log since the last point is larger than its limit of %.3g GB: it is lost, up to the next point\n", float64(r.limit)/1e9)
+		fmt.Fprintf(os.Stderr, "whodunit: the log since the last snapshot is larger than its limit of %.3g GB: it is lost, up to the next snapshot\n", float64(r.limit)/1e9)
 		r.gone = append(r.gone, r.parts[0].points...)
 		r.used, r.parts[0].bytes, r.parts[0].points, r.skip = 0, 0, nil, true
 		r.log.Reset(r.file)
@@ -305,7 +305,7 @@ func dial(address string) (*net.UDPConn, error) {
 func recordMain(args []string) error {
 	fs := flag.NewFlagSet("record", flag.ExitOnError)
 	machine := fs.String("machine", "", "the machine the server runs in")
-	every := fs.Duration("every", time.Second, "take a point this often")
+	every := fs.Duration("every", time.Second, "take a snapshot this often")
 	length := fs.Duration("for", 0, "stop after this long (0: until interrupted)")
 	dir := fs.String("dir", "recording", "where the recording goes")
 	limit := fs.Float64("log", 4, "how many GB the log may take; when it is full, its oldest part goes")
@@ -365,9 +365,9 @@ func recordMain(args []string) error {
 	taken := captures(ctx, r, c, *every, served)
 	close(quit)
 	err = <-served
-	fmt.Printf("%d points; %d packets in, %d out, %.1f MB of log\n", taken, r.in, r.packets, float64(r.bytes)/1e6)
+	fmt.Printf("%d snapshots; %d packets in, %d out, %.1f MB of log\n", taken, r.in, r.packets, float64(r.bytes)/1e6)
 	if slices.Sort(r.shut); len(r.shut) > 0 {
-		fmt.Printf("the server heard nothing for %d ms at a point (median), %d ms at worst\n", r.shut[len(r.shut)/2].Milliseconds(), r.shut[len(r.shut)-1].Milliseconds())
+		fmt.Printf("the server heard nothing for %d ms at a snapshot (median), %d ms at worst\n", r.shut[len(r.shut)/2].Milliseconds(), r.shut[len(r.shut)-1].Milliseconds())
 	}
 	return err
 }
@@ -418,7 +418,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 	var past chapters
 	for n, died := 0, uint64(0); died == 0; n++ {
 		if n == 1 {
-			fmt.Printf("recording %s: the server is at %s, a point every %s\n", r.rec.Machine, serverSide, every)
+			fmt.Printf("recording %s: the server is at %s, a snapshot every %s\n", r.rec.Machine, serverSide, every)
 		}
 		select {
 		case <-ctx.Done():
@@ -431,7 +431,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 				fmt.Fprintln(os.Stderr, "whodunit: the server has ended, and with it the recording")
 				return taken
 			}
-			fmt.Fprintf(os.Stderr, "whodunit: the server dies of %s: one last point, where it failed\n", unix.SignalName(unix.Signal(died)))
+			fmt.Fprintf(os.Stderr, "whodunit: the server dies of %s: one last snapshot, where it failed\n", unix.SignalName(unix.Signal(died)))
 			defer ask(c, r.token, message{kind: 'Z'}, 'Z', time.Second)
 		case <-next.C:
 			next.Reset(every)
@@ -458,9 +458,9 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		}
 		if (why == "") != (full == "") {
 			if why != "" {
-				fmt.Fprintf(os.Stderr, "whodunit: NO MORE POINTS: %s. The server runs on and its packets are recorded; points go on when there is room\n", why)
+				fmt.Fprintf(os.Stderr, "whodunit: NO MORE SNAPSHOTS: %s. The server runs on and its packets are recorded; snapshots go on when there is room\n", why)
 			} else {
-				fmt.Fprintln(os.Stderr, "whodunit: there is room again: points go on")
+				fmt.Fprintln(os.Stderr, "whodunit: there is room again: snapshots go on")
 			}
 		}
 		if full = why; full != "" {
@@ -473,7 +473,7 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		}
 		p, err := r.capture(c)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "whodunit: no point this time:", err)
+			fmt.Fprintln(os.Stderr, "whodunit: no snapshot this time:", err)
 			if errors.Is(err, errLate) {
 				past.late = append(past.late, p)
 			}
@@ -512,7 +512,7 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	here := stop{ID: id, Still: s.c&1 == 1}
 	json.Unmarshal(s.body, &here.standing)
 	if !r.complete(here.At) {
-		fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this point cannot end a replay")
+		fmt.Fprintln(os.Stderr, "whodunit: some of the server's answers did not arrive; this snapshot cannot end a replay")
 		here.Still = false
 	}
 	if len(here.At) == 0 {
