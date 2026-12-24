@@ -10,7 +10,7 @@ The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each outpu
 | 1e4f0a7 | fb4cfc3 | the six older recordings of ten minutes, 4 to 6 |
 | 0e5f52d | 0a04e53 | the six unseen mistakes, the second run; recordings of ten minutes 1 to 5 |
 | 5898ebc | c98cd43 | the four fresh mistakes, both runs |
-| ae76895 | f79a79a | recordings of ten minutes 6 to 10, the six unseen mistakes for the third time, the six bugs, windows at higher rates, planted bug, failures; rr's runs do not use whodunit |
+| ae76895 | f79a79a | recordings of ten minutes 6 to 10, the six unseen mistakes for the third time, the six bugs, windows at higher rates, planted bug, failures, full storage; rr's runs do not use whodunit |
 | 47c109a | 07abb88, the current version | recordings of ten minutes 11 to 15, the ten old mistakes, one more planted bug, `make demo`, two recordings in one machine, windows, speed |
 
 In between came fixes and new parts: ask names the request, looks for a value that went away and came back, notices when two threads write at the
