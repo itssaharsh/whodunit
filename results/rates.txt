@@ -1,82 +1,82 @@
-=== rates; whodunit 1e4f0a7c4543; 2026-12-24 00:44:09 UTC
+=== rates; whodunit ae7689589ef6; 2026-12-24 09:57:49 UTC
 -- asked for 10000 a second
-108739 requests, 9885 a second; answers took 1.18ms (median), 15.43ms (99%), 118.73ms at worst
+108770 requests, 9888 a second; answers took 1.17ms (median), 16.55ms (99%), 124.93ms at worst
 whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-recording mch_b99d8d8d21e001c1aad9: the server is at 10.9.0.2, a point every 1s
-15 points; 109564 packets in, 109307 out, 52.5 MB of log
-the server heard nothing for 62 ms at a point (median), 70 ms at worst
- 0 ->  1: 8585 packets, 57 new connections, 0 forced, replies 69853 of 69853 bytes the same, 0.2 s; SAME, 3.1 MB of memory, 0 words differ
- 1 ->  2: 10105 packets, 11 new connections, 0 forced, replies 142801 of 142801 bytes the same, 0.3 s; SAME, 4.5 MB of memory, 0 words differ
- 2 ->  3: 10045 packets, 9 new connections, 0 forced, replies 198943 of 198943 bytes the same, 0.4 s; SAME, 5.7 MB of memory, 0 words differ
- 3 ->  4: 10055 packets, 11 new connections, 0 forced, replies 228969 of 228969 bytes the same, 0.4 s; SAME, 6.8 MB of memory, 0 words differ
- 4 ->  5: 10070 packets, 14 new connections, 0 forced, replies 287622 of 287622 bytes the same, 0.4 s; SAME, 7.7 MB of memory, 0 words differ
- 5 ->  6: 10050 packets, 10 new connections, 0 forced, replies 331022 of 331022 bytes the same, 0.4 s; SAME, 8.4 MB of memory, 0 words differ
- 6 ->  7: 10050 packets, 10 new connections, 0 forced, replies 336752 of 336752 bytes the same, 0.4 s; SAME, 9.1 MB of memory, 0 words differ
- 7 ->  8: 10050 packets, 10 new connections, 0 forced, replies 354404 of 354404 bytes the same, 0.5 s; SAME, 9.6 MB of memory, 0 words differ
+recording mch_a8923d0d279fd752a744: the server is at 10.9.0.2, a snapshot every 1s
+15 snapshots; 109595 packets in, 109374 out, 52.5 MB of log
+the server heard nothing for 63 ms at a snapshot (median), 74 ms at worst
+ 0 ->  1: 8685 packets, 57 new connections, 0 forced, replies 72295 of 72295 bytes the same, 0.3 s; SAME, 3.1 MB of memory, 0 words differ
+ 1 ->  2: 10055 packets, 11 new connections, 0 forced, replies 141736 of 141736 bytes the same, 0.3 s; SAME, 4.5 MB of memory, 0 words differ
+ 2 ->  3: 10045 packets, 9 new connections, 0 forced, replies 198134 of 198134 bytes the same, 0.4 s; SAME, 5.7 MB of memory, 0 words differ
+ 3 ->  4: 10055 packets, 11 new connections, 0 forced, replies 227883 of 227883 bytes the same, 0.4 s; SAME, 6.8 MB of memory, 0 words differ
+ 4 ->  5: 10070 packets, 14 new connections, 0 forced, replies 288930 of 288930 bytes the same, 0.4 s; SAME, 7.7 MB of memory, 0 words differ
+ 5 ->  6: 10100 packets, 10 new connections, 0 forced, replies 328655 of 328655 bytes the same, 0.4 s; SAME, 8.4 MB of memory, 0 words differ
+ 6 ->  7: 10050 packets, 10 new connections, 0 forced, replies 341330 of 341330 bytes the same, 0.4 s; SAME, 9.1 MB of memory, 0 words differ
+ 7 ->  8: 10050 packets, 10 new connections, 0 forced, replies 353412 of 353412 bytes the same, 0.5 s; SAME, 9.6 MB of memory, 0 words differ
 8 of 8 windows the same
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  21072 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 807 words differed there in all
-  128 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+  19840 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 768 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
 -- asked for 20000 a second
-217700 requests, 19790 a second; answers took 890µs (median), 9.73ms (99%), 137.92ms at worst
+217685 requests, 19789 a second; answers took 870µs (median), 9.92ms (99%), 153.91ms at worst
 whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-recording mch_b99d8d8d21e001c1aad9: the server is at 10.9.0.2, a point every 1s
-15 points; 219030 packets in, 218602 out, 107.7 MB of log
-the server heard nothing for 67 ms at a point (median), 77 ms at worst
- 0 ->  1: 17835 packets, 67 new connections, 0 forced, replies 194281 of 194281 bytes the same, 0.4 s; SAME, 4.5 MB of memory, 0 words differ
- 1 ->  2: 20045 packets, 19 new connections, 0 forced, replies 429002 of 429002 bytes the same, 0.6 s; SAME, 6.7 MB of memory, 0 words differ
- 2 ->  3: 20180 packets, 26 new connections, 0 forced, replies 602145 of 602145 bytes the same, 0.6 s; SAME, 8.4 MB of memory, 0 words differ
- 3 ->  4: 20059 packets, 20 new connections, 0 forced, replies 694228 of 694228 bytes the same, 0.6 s; SAME, 9.6 MB of memory, 0 words differ
- 4 ->  5: 20116 packets, 15 new connections, 0 forced, replies 823828 of 823828 bytes the same, 0.6 s; SAME, 10.6 MB of memory, 0 words differ
- 5 ->  6: 20125 packets, 25 new connections, 0 forced, replies 871441 of 871441 bytes the same, 0.7 s; SAME, 11.4 MB of memory, 0 words differ
- 6 ->  7: 20142 packets, 22 new connections, 0 forced, replies 913358 of 913358 bytes the same, 0.7 s; SAME, 11.9 MB of memory, 0 words differ
- 7 ->  8: 20093 packets, 15 new connections, 0 forced, replies 979906 of 979906 bytes the same, 0.8 s; SAME, 12.2 MB of memory, 0 words differ
+recording mch_a8923d0d279fd752a744: the server is at 10.9.0.2, a snapshot every 1s
+15 snapshots; 219015 packets in, 218620 out, 107.8 MB of log
+the server heard nothing for 70 ms at a snapshot (median), 79 ms at worst
+ 0 ->  1: 17685 packets, 67 new connections, 0 forced, replies 191507 of 191507 bytes the same, 0.4 s; SAME, 4.5 MB of memory, 0 words differ
+ 1 ->  2: 20090 packets, 18 new connections, 0 forced, replies 428950 of 428950 bytes the same, 0.6 s; SAME, 6.7 MB of memory, 0 words differ
+ 2 ->  3: 20185 packets, 27 new connections, 0 forced, replies 601260 of 601260 bytes the same, 0.6 s; SAME, 8.4 MB of memory, 0 words differ
+ 3 ->  4: 20104 packets, 20 new connections, 0 forced, replies 694079 of 694079 bytes the same, 0.6 s; SAME, 9.6 MB of memory, 0 words differ
+ 4 ->  5: 20066 packets, 14 new connections, 0 forced, replies 821715 of 821715 bytes the same, 0.7 s; SAME, 10.6 MB of memory, 0 words differ
+ 5 ->  6: 20130 packets, 26 new connections, 0 forced, replies 870143 of 870143 bytes the same, 0.7 s; SAME, 11.4 MB of memory, 0 words differ
+ 6 ->  7: 20110 packets, 22 new connections, 0 forced, replies 909720 of 909720 bytes the same, 0.7 s; SAME, 11.9 MB of memory, 0 words differ
+ 7 ->  8: 20083 packets, 15 new connections, 0 forced, replies 980983 of 980983 bytes the same, 0.7 s; SAME, 12.2 MB of memory, 0 words differ
 8 of 8 windows the same
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  20048 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 811 words differed there in all
+  20496 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 786 words differed there in all
   128 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
 -- asked for 30000 a second
-326457 requests, 29677 a second; answers took 830µs (median), 8.62ms (99%), 142.38ms at worst
+324085 requests, 29462 a second; answers took 830µs (median), 9.2ms (99%), 141.06ms at worst
 whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-recording mch_b99d8d8d21e001c1aad9: the server is at 10.9.0.2, a point every 1s
-15 points; 328262 packets in, 327690 out, 165.0 MB of log
-the server heard nothing for 70 ms at a point (median), 79 ms at worst
- 0 ->  1: 26535 packets, 77 new connections, 0 forced, replies 366440 of 366440 bytes the same, 0.6 s; SAME, 5.5 MB of memory, 0 words differ
- 1 ->  2: 30175 packets, 35 new connections, 0 forced, replies 815283 of 815283 bytes the same, 0.8 s; SAME, 8.3 MB of memory, 0 words differ
- 2 ->  3: 30120 packets, 24 new connections, 0 forced, replies 1073902 of 1073902 bytes the same, 0.9 s; SAME, 10.1 MB of memory, 0 words differ
- 3 ->  4: 30165 packets, 33 new connections, 0 forced, replies 1296377 of 1296377 bytes the same, 0.9 s; SAME, 11.4 MB of memory, 0 words differ
- 4 ->  5: 30210 packets, 32 new connections, 0 forced, replies 1390811 of 1390811 bytes the same, 1.0 s; SAME, 12.1 MB of memory, 0 words differ
- 5 ->  6: 30130 packets, 26 new connections, 0 forced, replies 1433408 of 1433408 bytes the same, 1.0 s; SAME, 12.5 MB of memory, 0 words differ
- 6 ->  7: 30190 packets, 29 new connections, 0 forced, replies 1532763 of 1532763 bytes the same, 1.0 s; SAME, 12.9 MB of memory, 0 words differ
- 7 ->  8: 30107 packets, 27 new connections, 0 forced, replies 1478419 of 1478419 bytes the same, 0.9 s; SAME, 13.1 MB of memory, 0 words differ
+recording mch_a8923d0d279fd752a744: the server is at 10.9.0.2, a snapshot every 1s
+15 snapshots; 325890 packets in, 325458 out, 163.8 MB of log
+the server heard nothing for 73 ms at a snapshot (median), 85 ms at worst
+ 0 ->  1: 23630 packets, 76 new connections, 0 forced, replies 303294 of 303294 bytes the same, 0.6 s; SAME, 5.2 MB of memory, 0 words differ
+ 1 ->  2: 30167 packets, 32 new connections, 0 forced, replies 778860 of 778860 bytes the same, 0.8 s; SAME, 8.1 MB of memory, 0 words differ
+ 2 ->  3: 30176 packets, 27 new connections, 0 forced, replies 1049931 of 1049931 bytes the same, 0.8 s; SAME, 9.9 MB of memory, 0 words differ
+ 3 ->  4: 30212 packets, 32 new connections, 0 forced, replies 1294445 of 1294445 bytes the same, 0.9 s; SAME, 11.3 MB of memory, 0 words differ
+ 4 ->  5: 30115 packets, 33 new connections, 0 forced, replies 1377150 of 1377150 bytes the same, 1.0 s; SAME, 12.1 MB of memory, 0 words differ
+ 5 ->  6: 30180 packets, 26 new connections, 0 forced, replies 1443389 of 1443389 bytes the same, 1.0 s; SAME, 12.5 MB of memory, 0 words differ
+ 6 ->  7: 30143 packets, 26 new connections, 0 forced, replies 1533961 of 1533961 bytes the same, 1.0 s; SAME, 12.9 MB of memory, 0 words differ
+ 7 ->  8: 30177 packets, 28 new connections, 0 forced, replies 1465457 of 1465457 bytes the same, 1.1 s; SAME, 13.1 MB of memory, 0 words differ
 8 of 8 windows the same
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  19600 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 801 words differed there in all
-  128 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
--- asked for 50000 a second
-409459 requests, 37223 a second; answers took 850µs (median), 7.35ms (99%), 141.52ms at worst
-whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-recording mch_b99d8d8d21e001c1aad9: the server is at 10.9.0.2, a point every 1s
-15 points; 411844 packets in, 411248 out, 209.5 MB of log
-the server heard nothing for 75 ms at a point (median), 86 ms at worst
- 0 ->  1: 42168 packets, 90 new connections, 0 forced, replies 734429 of 734429 bytes the same, 1.0 s; SAME, 7.2 MB of memory, 0 words differ
- 1 ->  2: 43253 packets, 45 new connections, 0 forced, replies 1464264 of 1464264 bytes the same, 1.1 s; SAME, 10.0 MB of memory, 0 words differ
- 2 ->  3: 39753 packets, 45 new connections, 0 forced, replies 1730200 of 1730200 bytes the same, 1.0 s; SAME, 11.6 MB of memory, 0 words differ
- 3 ->  4: 38540 packets, 36 new connections, 0 forced, replies 1806169 of 1806169 bytes the same, 1.1 s; SAME, 12.4 MB of memory, 0 words differ
- 4 ->  5: 35941 packets, 25 new connections, 0 forced, replies 1788616 of 1788616 bytes the same, 1.1 s; SAME, 12.8 MB of memory, 0 words differ
- 5 ->  6: 36916 packets, 40 new connections, 0 forced, replies 1817964 of 1817964 bytes the same, 1.2 s; SAME, 13.1 MB of memory, 0 words differ
- 6 ->  7: 35329 packets, 42 new connections, 0 forced, replies 1892951 of 1892951 bytes the same, 1.2 s; SAME, 13.2 MB of memory, 0 words differ
- 7 ->  8: 36292 packets, 26 new connections, 0 forced, replies 1949071 of 1949071 bytes the same, 1.1 s; SAME, 13.3 MB of memory, 0 words differ
-8 of 8 windows the same
-left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  20272 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 784 words differed there in all
+  18960 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 785 words differed there in all
   128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
-=== end 00:46:28
+-- asked for 50000 a second
+419401 requests, 38127 a second; answers took 830µs (median), 7.5ms (99%), 137.72ms at worst
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_a8923d0d279fd752a744: the server is at 10.9.0.2, a snapshot every 1s
+15 snapshots; 421841 packets in, 421067 out, 215.1 MB of log
+the server heard nothing for 74 ms at a snapshot (median), 84 ms at worst
+ 0 ->  1: 40119 packets, 88 new connections, 0 forced, replies 676849 of 676849 bytes the same, 0.9 s; SAME, 7.0 MB of memory, 0 words differ
+ 1 ->  2: 46291 packets, 48 new connections, 0 forced, replies 1562271 of 1562271 bytes the same, 1.2 s; SAME, 10.0 MB of memory, 0 words differ
+ 2 ->  3: 41277 packets, 48 new connections, 0 forced, replies 1785777 of 1785777 bytes the same, 1.1 s; SAME, 11.7 MB of memory, 0 words differ
+ 3 ->  4: 40030 packets, 34 new connections, 0 forced, replies 1896654 of 1896654 bytes the same, 1.2 s; SAME, 12.4 MB of memory, 0 words differ
+ 4 ->  5: 36047 packets, 31 new connections, 0 forced, replies 1821627 of 1821627 bytes the same, 1.3 s; SAME, 12.9 MB of memory, 0 words differ
+ 5 ->  6: 37235 packets, 44 new connections, 0 forced, replies 1809486 of 1809486 bytes the same, 1.2 s; SAME, 13.1 MB of memory, 0 words differ
+ 6 ->  7: 34024 packets, 31 new connections, 0 forced, replies 1858166 of 1858166 bytes the same, 1.2 s; SAME, 13.2 MB of memory, 0 words differ
+ 7 ->  8: 35603 packets, 29 new connections, 0 forced, replies 1903829 of 1903829 bytes the same, 1.2 s; SAME, 13.3 MB of memory, 0 words differ
+8 of 8 windows the same
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  21696 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 777 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+=== end 10:00:12

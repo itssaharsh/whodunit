@@ -21,24 +21,24 @@ commit that shows it, because the scripts came into the repository only with the
 | ten rounds, before the last fix | writer only 10 | writer only 10 | pass 10 | pass 10 | pass 10 | pass 9, not named 1 |
 | ten rounds, 23 December, evening | writer only 10 | writer only 10 | pass 10 | pass 10 | pass 10 | pass 10 |
 
-Why they failed: the server crashed and left no point after the bug (1, first); a fork had another host name, which Redis
-reads (4); a thread was held one call away from where a fork stops (2); replays had to agree on something that need not be
+Why they failed: the server crashed and left no snapshot after the bug (1, first); a copy had another host name, which Redis
+reads (4); a thread was held one call away from where a copy stops (2); replays had to agree on something that need not be
 the same (3); gdb does not know names in a function that the compiler put into another (6, first); the value was right
 again by the end (1 and 6, second); we asked for less than zero of a number without a sign (6, third); and the recording
-began too late, so the count was below zero at its first point (3, fifth and sixth: first because virtax copies all the
-memory in use for a machine's first point, then because the first kept point came a second after the start). In the first
+began too late, so the count was below zero at its first snapshot (3, fifth and sixth: first because virtax copies all the
+memory in use for a machine's first snapshot, then because the first kept snapshot came a second after the start). In the first
 try our own traffic script also failed to set off bug 4.
 
 **Ten rounds on the code as it is now**, 24 December:
 
-| bug | the line whodunit named | the public fix changed | ten runs | answer after, median | rr, one run |
-|---|---|---|---|---|---|
-| 1 | `dictGenericDelete`, dict.c:428 | `touchAllWatchedKeysInDb` | writer only 10 | 5.8 s | 24.9 s |
-| 2 | `lua_getfield`, lapi.c:552 | `evalGenericCommand` | writer only 10 | 8.8 s | 25.2 s |
-| 3 | `net__socket_close`, net_mosq.c:252 | `net__socket_close` | pass 10 | 7.2 s | 6.2 s |
-| 4 | `spopWithCountCommand`, t_set.c:432 | `spopWithCountCommand` | pass 10 | 9.4 s | 19.6 s |
-| 5 | `configSetCommand`, config.c:1059 | `configSetCommand` | pass 10 | 8.7 s | 26.5 s |
-| 6 | `sys_tree__update_clients`, sys_tree.c:84 | `sys_tree__update_clients` | pass 10 | 7.8 s | 10.0 s |
+| bug | the line whodunit named | the public fix changed | ten runs | the request | answer after, median | rr, one run |
+|---|---|---|---|---|---|---|
+| 1 | `dictGenericDelete`, dict.c:428 | `touchAllWatchedKeysInDb` | writer only 10 | `FLUSHALL`: right in 10 of 10 | 6.0 s | 24.9 s |
+| 2 | `lua_getfield`, lapi.c:552 | `evalGenericCommand` | writer only 10 | `EVAL`: right in 10 of 10 | 8.8 s | 25.2 s |
+| 3 | `net__socket_close`, net_mosq.c:252 | `net__socket_close` | pass 10 | `\xe0\x00`: right in 10 of 10 | 7.3 s | 6.2 s |
+| 4 | `spopWithCountCommand`, t_set.c:432 | `spopWithCountCommand` | pass 10 | `SPOP`: right in 10 of 10 | 9.0 s | 19.6 s |
+| 5 | `configSetCommand`, config.c:1059 | `configSetCommand` | pass 10 | `CONFIG`: right in 10 of 10 | 8.8 s | 26.5 s |
+| 6 | `sys_tree__update_clients`, sys_tree.c:84 | `sys_tree__update_clients` | pass 10 | none, it was a timer: right in 10 of 10 | 7.9 s | 10.0 s |
 
 In 1 and 2 the mistake is not where the value is written, and whodunit cannot know that; the changed function is in the call chain.
 The traffic of each bug has one fixed seed, so ten runs repeat one sequence of requests. In all of them other clients read and

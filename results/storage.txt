@@ -1,40 +1,44 @@
-whodunit 1e4f0a7c4543, seed 11, 300 s, set off after 20 s; 02:05:10
-set off at 02:05:34.708: CONFIG SET timeout 4294967297, CONFIG GET timeout
-+OK
-*2
-$7
-timeout
-$1
-1
-1500000 requests, 5000 a second; answers took 810µs (median), 180.49ms (99%), 440.39ms at worst
-the load ended at 02:10:14.850
+whodunit ae7689589ef6, seed 11, 300 s, set off after 20 s; 10:07:03
+SADD colours red green blue: :3
+set off at 10:07:27.439 from port 10.9.0.1:55236
+SPOP colours 1000000000: *3
+SPOP colours 1000000000: $4
+SPOP colours 1000000000: blue
+SPOP colours 1000000000: $3
+SPOP colours 1000000000: red
+SPOP colours 1000000000: $5
+SPOP colours 1000000000: green
+1500000 requests, 5000 a second; answers took 810µs (median), 180.8ms (99%), 487.5ms at worst
+the load ended at 10:12:07.563
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-recording mch_0c58d4ef69897e79a218: the server is at 10.9.0.2, a point every 200ms
-whodunit: NO MORE POINTS: the storage pool has 3.8 GiB left before virtax makes disks wait, and 4.0 are needed. The server runs on and its packets are recorded; points go on when there is room
-926 points; 1512020 packets in, 1579181 out, 756.7 MB of log
-the server heard nothing for 116 ms at a point (median), 383 ms at worst
-724 MB of recording; Pool: 92.2 GiB of 160 GiB in use
-$ whodunit ask server.maxidletime
-server.maxidletime is 1 (4 bytes at 0x55c8e0b0b004) at the last point, 02:09:25.761
-it was 1 from some moment between 02:05:14.480 and 02:08:02.245 on (7 forks, 8.3 s)
-replay 1: configSetCommand at config.c:1059; 323520 packets, 382 new connections, 0 forced, replies 13888738 of 13888738 bytes the same, 6.9 s; 13.9 MB of memory, 0 words differ
-replay 2: configSetCommand at config.c:1059; 323520 packets, 382 new connections, 0 forced, replies 13888738 of 13888738 bytes the same, 7.0 s; 13.9 MB of memory, 0 words differ
-replay 3: configSetCommand at config.c:1059; 323520 packets, 382 new connections, 0 forced, replies 13888738 of 13888738 bytes the same, 6.6 s; 13.9 MB of memory, 0 words differ
+recording mch_056e48a11bff9d7a93e7: the server is at 10.9.0.2, a snapshot every 200ms
+whodunit: NO MORE SNAPSHOTS: the storage pool has 3.8 GiB left before virtax makes disks wait, and 4.0 are needed. The server runs on and its packets are recorded; snapshots go on when there is room
+924 snapshots; 1512841 packets in, 1582018 out, 753.2 MB of log
+the server heard nothing for 115 ms at a snapshot (median), 421 ms at worst
+721 MB of recording; virtax's pool: 29.4 GiB used before, 92.2 GiB now
+$ whodunit ask -without 'server.dirty > 1000000000'
+server.dirty is 1000382944 (8 bytes at 0x55ea0cf81400) at the last snapshot, 10:11:17.028
+server.dirty > 1000000000 was true from some moment between 10:07:07.183 and 10:09:52.439 on (7 copies, 8.6 s)
+replay 1: spopWithCountCommand at t_set.c:432; 314916 packets, 375 new connections, 0 forced, replies 13427347 of 13427347 bytes the same, 47.7 s; 13.4 MB of memory, 0 words differ
+replay 2: spopWithCountCommand at t_set.c:432; 314916 packets, 375 new connections, 0 forced, replies 13427347 of 13427347 bytes the same, 47.8 s; 13.4 MB of memory, 0 words differ
+replay 3: spopWithCountCommand at t_set.c:432; 314916 packets, 375 new connections, 0 forced, replies 13427347 of 13427347 bytes the same, 48.6 s; 13.4 MB of memory, 0 words differ
 
-server.maxidletime was set to 1 by configSetCommand at config.c:1059
-    #0  configSetCommand (c=0x55c90746dc58) at config.c:1059
-    #1  0x000055c8e0a0e063 in call (c=c@entry=0x55c90746dc58, flags=flags@entry=15) at server.c:2229
-    #2  0x000055c8e0a0e8f3 in processCommand (c=0x55c90746dc58) at server.c:2510
-    #3  0x000055c8e0a1f7e5 in processInputBuffer (c=0x55c90746dc58) at networking.c:1354
-    #4  0x000055c8e0a07901 in aeProcessEvents (eventLoop=eventLoop@entry=0x55c906955968, flags=flags@entry=11) at ae.c:443
-    #5  0x000055c8e0a0846b in aeProcessEvents (eventLoop=0x55c906955968, flags=11) at ae.c:363
-    #6  aeMain (eventLoop=0x55c906955968) at ae.c:501
-    #7  0x000055c8e0a04ddc in main (argc=<optimized out>, argv=0x7ffc14cadee8) at server.c:3894
-the newest packet the server had then: 80242, sent at 02:05:34.782: "*2\r\n$4\r\nLPOP\r\n$3\r\nl22\r\n" from 10.9.0.1:59316
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 35.9 s in all
+server.dirty was set to 1000070688 by spopWithCountCommand at t_set.c:432
+    #0  spopWithCountCommand (c=0x55ea1b50c560) at t_set.c:432
+    #1  0x000055ea0ce4951f in call (c=c@entry=0x55ea1b50c560, flags=flags@entry=15) at server.c:3354
+    #2  0x000055ea0ce4a094 in processCommand (c=c@entry=0x55ea1b50c560) at server.c:3783
+    #3  0x000055ea0ce5db3c in processCommandAndResetClient (c=0x55ea1b50c560) at networking.c:1857
+    #4  processInputBuffer (c=0x55ea1b50c560) at networking.c:1940
+    #5  0x000055ea0cee1282 in callHandler (conn=0x55ea1bb9fbd0, handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
+    #6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x55ea1bb9fbd0, mask=<optimized out>) at connection.c:296
+    #7  0x000055ea0ce421b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x55ea1b2379c0, flags=flags@entry=27) at ae.c:479
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:55236, sent at 10:07:27.450
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 159.8 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  22240 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 277 words differed there in all
-  128 bytes where the kernel writes which processor a thread runs on (rseq); 0 words differed there in all
-02:10:54
+  20256 bytes below the end of a thread's stack, where no program may read; 9 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 297 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
+one more copy got the same packets without the 7 of 10.9.0.1:55236 and ran by itself: at its end server.dirty is 274417
+so without that client it is not so
+10:17:36

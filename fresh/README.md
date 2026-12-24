@@ -18,3 +18,12 @@ case 16 the first wording asked for the last client in Redis' list; Redis turns 
 | 16 | Redis 7.2.4 | a client that waits at most 5 seconds for news waits 8, because a message that is not for it starts its time anew | `blockForKeys`, `moduleBlockClient`, `call` ([public fix](https://github.com/redis/redis/pull/13004)) | `blockForKeys` | pass |
 | 17 | Redis 4.0.14 | after one EXEC with two commands in it, INFO says that EXEC was called three times | `call` ([public fix](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4)) | the same | pass |
 | 18 | Mosquitto 2.0.16 | the broker tells a client that it may have 20 unfinished messages, and keeps a limit of 1 | `context__init` ([public fix](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828)) | the same | pass |
+
+**What came out**, 24 December, 07:07 UTC, build of commit c98cd43: 15 writer only; 16, 17 and 18 not named; no wrong line. That is the run that
+counts ([output](../results/fresh/run.txt)). The reason was our own machine: about thirty trial recordings had filled virtax's storage pool, so
+whodunit said `NO MORE SNAPSHOTS` and stopped taking them. For 16 the last snapshot came after the client had begun to wait and before the other message, so
+the line it named is the first, right write of the time. By the rule that would be a pass; we do not count it as one. For 17 the snapshots ended before
+the mistake, for 18 there were none.
+
+**A second run** on a new machine with room, five minutes later, the same program and the same list: 15 writer only, 16, 17 and 18 pass, each with the request
+that set it off ([output](../results/fresh/second.txt), [table](../docs/measurements.md#the-mistakes-it-was-not-built-on-again)).

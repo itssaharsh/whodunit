@@ -37,55 +37,97 @@ def seconds(t):
 def number(n):
     return format(int(n), ",")
 
-def unseen():
-    cases = {c["id"]: c for c in json.load(open(os.path.join(top, "unseen/list.json")))}
-    rows, count = [], {}
-    for m, text in parts(read("unseen/run.txt"), r"^== case (\d+): .*$"):
-        c = cases[int(m[1])]
-        result, line, took = verdict(text, c["fixed"])
-        count[result] = count.get(result, 0) + 1
-        rows.append((c["id"], c["server"], c["mistake"], line, "[`%s`](%s)" % (c["fixed"][0], c["fix"]), result, seconds(took)))
-    table("Six mistakes that the tool was not built on, one run each", ("", "server", "the mistake", "the line whodunit named", "the public fix changed", "result", "answer after"), rows)
-    print("\n" + ", ".join("%s: %d" % x for x in count.items()))
+def request(text):
+    """The request that whodunit named, or nothing."""
+    said = re.search(r"^that thread was working on: (.*?)(?:, sent at \S+)?$", text, re.M)
+    return said and said[1].replace("|", "\\|")
 
+# In the first run of the fresh list the storage of our machine was full, and the snapshots of case 16 ended before the mistake. By the
+# rule the function that whodunit named is a pass, but it is an earlier, right write of the same number, so it does not count as one.
+EARLY = {("fresh/run.txt", 16): "not named (a write before the mistake)"}
+
+def plain(said):
+    """A request as one would type it: without the counts that Redis' protocol puts before each word."""
+    if not said or said[0] != '"':
+        return said and said.split(" from ")[0] or "none"
+    text = re.sub(r"(?:^|(?<=\\n))[*$]\d+\\r\\n", "", re.match(r'"(.*)" (?:\(the first of|from )', said)[1])
+    text = text.replace("\\r\\n", " ").strip()
+    return "`%s`" % (text if len(text) < 60 else text[:40] + "...")
+
+def cases(where, output):
+    """What came out for each case of a list: the case, the result, the line, the request and the seconds."""
+    if not os.path.exists(os.path.join(here, output)):
+        return []
+    known = {c["id"]: c for c in json.load(open(os.path.join(top, where, "list.json")))}
+    out = []
+    for m, text in parts(read(output), r"^== case (\d+): .*$"):
+        c = known[int(m[1])]
+        result, line, took = verdict(text, c["fixed"])
+        out.append((c, EARLY.get((output, c["id"]), result), line, plain(request(text)), took))
+    return out
+
+def count(rows):
+    kinds = [r[1].split(" (")[0].strip("*") for r in rows]
+    return ", ".join("%s: %d" % (k, kinds.count(k)) for k in ("pass", "writer only", "not named", "wrong"))
+
+def unseen():
+    first = cases("unseen", "unseen/run.txt")
+    fix = lambda c: "[`%s`](%s)" % (c["fixed"][0], c["fix"])
+    table("Six mistakes that the tool was not built on, one run each", ("server", "the mistake", "the line whodunit named", "the public fix changed", "result", "answer after"),
+          [(c["server"], c["mistake"], line, fix(c), result, seconds(took)) for c, result, line, _, took in first])
+    print("\n" + count(first))
+    second, third = cases("unseen", "unseen/second.txt"), cases("unseen", "unseen/third.txt")
+    if third:
+        table("The same six again", ("server", "first run, the one that counts", "second run", "third run, on the final code", "the request it named"),
+              [(a[0]["server"],) + tuple(x[1] + (", " + seconds(x[4]) if x[4] else "") for x in (a, b, c)) + (c[3],) for a, b, c in zip(first, second, third)])
+        print("\n" + "; ".join(map(count, (first, second, third))))
+    first, second = cases("fresh", "fresh/run.txt"), cases("fresh", "fresh/second.txt")
+    table("Four more mistakes that the tool was not built on", ("server", "the mistake", "the public fix changed", "first run, the one that counts", "second run", "the line it named then", "the request it named then"),
+          [(a[0]["server"], a[0]["mistake"], fix(a[0]), a[1], b[1] + ", " + seconds(b[4]), b[2], b[3]) for a, b in zip(first, second)])
+    print("\n" + "; ".join(map(count, (first, second))))
+
+# What the client that sets off each bug sends. Number 6 is a timer's work, so no request must be named.
+ASKED = {"1": "FLUSHALL", "2": "EVAL", "3": r'"\xe0\x00"', "4": "SPOP", "5": "CONFIG", "6": None}
 FIXED = {"1": "touchAllWatchedKeysInDb", "2": "evalGenericCommand", "3": "net__socket_close", "4": "spopWithCountCommand", "5": "configSetCommand", "6": "sys_tree__update_clients"}
 
 def six():
     got, rr = {}, {}
     for name in glob.glob(os.path.join(here, "six/round-*.txt")):
         for m, text in parts(read(name), r"^== bug (\d): (.*)$"):
-            got.setdefault(m[1], []).append(verdict(text, [FIXED[m[1]]]))
+            said, want = request(text), ASKED[m[1]]
+            got.setdefault(m[1], []).append(verdict(text, [FIXED[m[1]]]) + (said is None if want is None else said is not None and want in said,))
     for m, text in parts(read("six/rr.txt"), r"^== bug (\d) with rr$"):
         took = re.search(r"rr answered in (\d+) ms", text)
         rr[m[1]] = int(took[1]) / 1000 if took else None
     rows = []
     for bug, all in sorted(got.items()):
-        kinds = sorted({r for r, _, _ in all})
-        lines = sorted({line for _, line, _ in all})
-        rows.append((bug, "; ".join(lines), "`%s`" % FIXED[bug], ", ".join("%s %d" % (k, sum(r == k for r, _, _ in all)) for k in kinds), seconds(statistics.median(t for _, _, t in all if t)), seconds(rr.get(bug))))
-    table("The six bugs that the tool was built on, ten runs each", ("bug", "the line whodunit named", "the public fix changed", "ten runs", "answer after, median", "rr, one run"), rows)
-    named = sum(r != "not named" for all in got.values() for r, _, _ in all)
-    wrong = sum(r == "**wrong**" for all in got.values() for r, _, _ in all)
+        kinds = sorted({x[0] for x in all})
+        lines = sorted({x[1] for x in all})
+        what = "`%s`" % ASKED[bug].strip('"') if ASKED[bug] else "none, it was a timer"
+        rows.append((bug, "; ".join(lines), "`%s`" % FIXED[bug], ", ".join("%s %d" % (k, sum(x[0] == k for x in all)) for k in kinds), "%s: right in %d of %d" % (what, sum(x[3] for x in all), len(all)), seconds(statistics.median(x[2] for x in all if x[2])), seconds(rr.get(bug))))
+    table("The six bugs that the tool was built on, ten runs each", ("bug", "the line whodunit named", "the public fix changed", "ten runs", "the request", "answer after, median", "rr, one run"), rows)
+    named = sum(x[0] != "not named" for all in got.values() for x in all)
+    wrong = sum(x[0] == "**wrong**" for all in got.values() for x in all)
     print("\nnamed a line in %d of %d runs, a wrong one in %d" % (named, sum(map(len, got.values())), wrong))
 
 def long():
     rows = []
-    for name in sorted(glob.glob(os.path.join(here, "long/whodunit-*.txt"))):
+    for name in sorted(glob.glob(os.path.join(here, "long/spop-*.txt")), key=lambda n: int(re.search(r"(\d+)\.txt", n)[1])):
         text = read(name)
-        load = re.search(r"^(\d+) requests, (\d+) a second; answers took (\S+) \(median\), (\S+) \(99%\), (\S+) at worst", text, re.M)
-        points = re.search(r"^(\d+) points; ", text, re.M)
-        ended, last = re.search(r"the load ended at (\S+)", text), re.search(r"at the last point, (\S+)", text)
-        _, line, took = verdict(text, ["configSetCommand"])
+        load = re.search(r"^(\d+) requests, (\d+) a second", text, re.M)
+        _, line, took = verdict(text, ["spopWithCountCommand"])
+        said, port = request(text) or "", re.search(r"^set off at \S+ from port (\S+)$", text, re.M)[1]
+        right = said.startswith('"SPOP colours') and said.endswith(" from " + port)
+        less = re.search(r"^one more copy got .* is (-?\d+)$", text, re.M)
         differ = {int(n) for n in re.findall(r"of memory, (\d+) words differ", text)}
-        rows.append((os.path.basename(name)[9:-4], re.match(r"whodunit (\w{7})", text)[1], number(load[1]), number(load[2]), points[1], last and last[1], ended[1], line, max(differ) if differ else "-", seconds(took)))
-    table("Ten minutes at 20,000 requests a second", ("run", "build", "requests", "a second", "points", "the last one", "the load ended", "the line whodunit named", "words different", "answer after"), rows)
-    text = read("long/rr.txt")
-    load, size = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"(\d+) MB of trace", text)
-    def asked(text):
-        line = re.search(r"^(?:\(rr\) )*#0 .*?(\w+) \(.* at (\S+:\d+)", text, re.M)
-        return line and "`%s`, %s" % line.groups(), seconds(int(re.search(r"rr ended with 0 after (\d+) ms", text)[1]) / 1000)
-    table("The same with rr", ("requests it let through", "a second", "trace", "the line rr named", "backwards from the end", "forwards from the start"),
-          [(number(load[1]), number(load[2]), size[1] + " MB") + asked(text) + asked(read("long/rr-forwards.txt"))[1:]])
+        rows.append((re.search(r"(\d+)\.txt", name)[1], text[9:16], number(load[1]), number(load[2]), re.search(r"^(\d+) snapshots; ", text, re.M)[1], re.search(r"at the last snapshot, (\S+)", text)[1],
+                     re.search(r"the load ended at (\S+)", text)[1], line, plain(said) + (", right" if right else ", **wrong**"), number(less[1]) if less else "-", max(differ, default="-"), seconds(took)))
+    table("Ten minutes at 20,000 requests a second", ("run", "build", "requests", "a second", "snapshots", "the last one", "the load ended", "the line whodunit named", "the request it named",
+          "the number without that client", "words different", "answer after"), rows)
+    text = read("long/rr-spop.txt")
+    load, size, line = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"(\d+) MB of trace", text), re.search(r"^(?:\(rr\) )*#0 .*?(\w+) \(.* at (\S+:\d+)", text, re.M)
+    table("The same with rr", ("requests it let through", "a second", "trace", "the line rr named", "answer after, asked from the start"),
+          [(number(load[1]), number(load[2]), size[1] + " MB", "`%s`, %s" % line.groups(), seconds(int(re.search(r"rr ended with 0 after (\d+) ms", text)[1]) / 1000))])
 
 def windows():
     rows = []
@@ -93,16 +135,16 @@ def windows():
     for m, part in parts(text, r"^(?:=== (windows|expiring|chapters);|-- (one byte changed)).*$"):
         same = re.search(r"^(\d+) of (\d+) windows the same", part, re.M)
         none = re.search(r"^(\d+) of these had no request", part, re.M)
-        what = {"windows": "a minute, unchanged", "expiring": "half a minute with keys that expire", "chapters": "150 seconds, so with old points thinned out"}.get(m[1], "the minute again, one byte of one request changed in each")
+        what = {"windows": "a minute, unchanged", "expiring": "half a minute with keys that expire", "chapters": "150 seconds, so with old snapshots thinned out"}.get(m[1], "the minute again, one byte of one request changed in each")
         sizes = [int(n) for n in re.findall(r"^ *\d+ -> +\d+: (\d+) packets", part, re.M)]
         extra = re.search(r"keys that expired: (\d+)", part)
         rows.append((what, "%s of %d" % (same[1], int(same[2]) - (int(none[1]) if none else 0)), number(max(sizes)), extra[1] if extra else ""))
-    table("Windows between two points that end the same: memory and replies", ("4,800 requests a second", "the same", "packets in the longest", "keys expired"), rows)
+    table("Windows between two snapshots that end the same: memory and replies", ("4,800 requests a second", "the same", "packets in the longest", "keys expired"), rows)
     rows = []
     for m, part in parts(read("rates.txt"), r"^-- asked for (\d+) a second$"):
         same = re.search(r"^(\d+) of (\d+) windows the same", part, re.M)
-        rows.append((number(m[1]), number(re.search(r"requests, (\d+) a second", part)[1]), "%s of %s" % same.groups(), re.search(r"heard nothing for (\d+) ms at a point", part)[1] + " ms"))
-    table("The same at higher rates", ("requests a second, asked for", "reached", "the same", "pause at a point, median"), rows)
+        rows.append((number(m[1]), number(re.search(r"requests, (\d+) a second", part)[1]), "%s of %s" % same.groups(), re.search(r"heard nothing for (\d+) ms at a (?:point|snapshot)", part)[1] + " ms"))
+    table("The same at higher rates", ("requests a second, asked for", "reached", "the same", "pause at a snapshot, median"), rows)
 
 def speed():
     got = {}
@@ -110,8 +152,8 @@ def speed():
         got.setdefault(name, {}).setdefault(what, []).append((float(rate), float(wait)))
     middle = lambda all: number(statistics.median(r for r, _ in all))
     table("redis-benchmark flat out, 50 connections, median of three", ("", "SET/s", "GET/s", "longest wait"),
-          [(n, middle(g["SET"]), middle(g["GET"]), "%.0f ms" % max(w for all in g.values() for _, w in all)) for n, g in got.items()])
-    right = [float(t) for _, t in re.findall(r"was set to 16961 by (rename_session) at victim.c:15[\s\S]*?; ([\d.]+) s in all", read("planted.txt"))]
+          [(n.replace("on the worker", "on the host itself"), middle(g["SET"]), middle(g["GET"]), "%.0f ms" % max(w for all in g.values() for _, w in all)) for n, g in got.items()])
+    right = [float(t) for _, t in re.findall(r"was set to 16961 by (rename_session) at \S*victim.c:\d+\n[\s\S]*?; ([\d.]+) s in all", read("planted.txt"))]
     took = re.search(r"rr answered in (\d+) ms", read("planted.txt"))
     table("The planted bug", ("whodunit, right line", "answers after", "rr, one run"), [("%d of 3" % len(right), ", ".join(map(seconds, right)), seconds(int(took[1]) / 1000))])
 

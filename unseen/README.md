@@ -30,8 +30,15 @@ corrected then. From reading the source we expect what the table says.
 wrong line. The README has the table, `../results/unseen/run.txt` the output. For 7, 8, 12 and 14 that is what we had expected; for 10 and 11
 we had expected a pass. There the value was 0 at the first point, went up, and was wrongly 0 again at the end, and whodunit looks
 only for a change that lasted. `-at` with a moment in between is made for that; we did not try it, because each case has one
-run. After it we changed the text of one message, which had said that the change was older than the recording. Later changes
-of the code are about recording, not about how a second or a line is found.
+run. **This run is the result.**
+
+**Two more runs, after changes of the tool.** They are not unseen any more. [The table](../docs/measurements.md#the-mistakes-it-was-not-built-on-again) has all three.
+
+- 24 December, 06:12 UTC, build of commit 0a04e53, which names the request and looks for a value that went away and came back at the snapshots in
+  between: 8 pass, 7 and 14 writer only, 10, 11 and 12 not named ([output](../results/unseen/second.txt)). In 10 and 11 the value was gone for less than a second,
+  so no snapshot shows it. 12 had passed before: a thread that is woken by another could stop a copy, which depends on chance.
+- 24 December, 09:04 UTC, final code (commit f79a79a), which replays the time between the snapshots too and has the fault of 12 mended:
+  8, 10, 11 and 12 pass, 7 and 14 writer only ([output](../results/unseen/third.txt)).
 
 The questions are in `list.json`. Some are long, because gdb has to be told the way to a key's value through Redis' tables.
 11: the fix of 3 December 2026 is in the project's public repository and in no release yet. It is not our find.

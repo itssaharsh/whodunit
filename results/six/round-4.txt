@@ -1,174 +1,172 @@
-round 4, whodunit 1e4f0a7c4543, 2026-12-24 01:41:27 UTC
+round 4, whodunit ae7689589ef6, 2026-12-24 09:33:58 UTC
 == bug 1: /root/bugs/redis-7.0.8/src/redis-server --bind 0.0.0.0 --protected-mode no --port 6379 --save
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-whodunit: the server dies of SIGSEGV: one last point, where it failed
-set off at 01:41:39.540 | seen at 01:41:44.550 the server is gone
-recording mch_f7ed6532e4f829cf5b0a: the server is at 10.9.0.2, a point every 1s
-12 points; 5105 packets in, 5013 out, 2.5 MB of log
-the server heard nothing for 70 ms at a point (median), 78 ms at worst
-$ whodunit ask  'server.db[0].watched_keys->ht_used[0]'
-the server died of SIGSEGV in touchAllWatchedKeysInDb at multi.c:415
-server.db[0].watched_keys->ht_used[0] is 0 (8 bytes at 0x5620ca9d5d68) at the last point, 01:41:39.569
-it was 0 at the first point too: only the time since the point before is looked at
-it was 0 from some moment between 01:41:39.386 and 01:41:39.569 on (2 forks, 1.5 s)
-replay 1: dictGenericDelete at dict.c:428; 90 packets, 1 new connections, 0 forced, replies 3664 of 3664 bytes the same, 0.1 s; 1.9 MB of memory, 0 words differ
-replay 2: dictGenericDelete at dict.c:428; 90 packets, 1 new connections, 0 forced, replies 3664 of 3664 bytes the same, 0.1 s; 1.9 MB of memory, 0 words differ
-replay 3: dictGenericDelete at dict.c:428; 90 packets, 1 new connections, 0 forced, replies 3664 of 3664 bytes the same, 0.1 s; 1.9 MB of memory, 0 words differ
+set off at 09:34:10.645 | seen at 09:34:10.652 ['+OK\r\n', '+OK\r\n', '+OK\r\n', '+PONG\r\n']
+recording mch_e6d5b2b16d3843242476: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 10200 packets in, 10010 out, 5.0 MB of log
+the server heard nothing for 81 ms at a snapshot (median), 93 ms at worst
+$ whodunit ask -at 09:34:10.652 'server.db[0].watched_keys->ht_used[0]'
+server.db[0].watched_keys->ht_used[0] is 0 (8 bytes at 0x55c5e62acd88) at the first snapshot after 09:34:10.652, 09:34:11.431
+it was 0 at the first snapshot too: only the time since the snapshot before is looked at
+it was 0 from some moment between 09:34:10.430 and 09:34:11.431 on (2 copies, 1.6 s)
+replay 1: dictGenericDelete at dict.c:428; 512 packets, 1 new connections, 0 forced, replies 7639 of 7639 bytes the same, 0.2 s; 1.9 MB of memory, 0 words differ
+replay 2: dictGenericDelete at dict.c:428; 512 packets, 1 new connections, 0 forced, replies 7639 of 7639 bytes the same, 0.2 s; 1.9 MB of memory, 0 words differ
+replay 3: dictGenericDelete at dict.c:428; 512 packets, 1 new connections, 0 forced, replies 7639 of 7639 bytes the same, 0.2 s; 1.9 MB of memory, 0 words differ
 
 server.db[0].watched_keys->ht_used[0] was set to 0 by dictGenericDelete at dict.c:428
     #0  dictGenericDelete (d=<optimized out>, key=<optimized out>, nofree=nofree@entry=0) at dict.c:428
-    #1  0x00005620963c0dab in dictDelete (ht=<optimized out>, key=<optimized out>) at dict.c:442
-    #2  0x000056209642566c in unwatchAllKeys (c=0x5620caa63870) at multi.c:330
-    #3  0x0000562096425d70 in touchAllWatchedKeysInDb (emptied=0x5620ca9d56f0, replaced_with=replaced_with@entry=0x0) at multi.c:443
-    #4  0x00005620963ec243 in signalFlushedDb (dbid=dbid@entry=-1, async=async@entry=0) at db.c:572
-    #5  0x00005620963ec2e4 in emptyData (dbnum=dbnum@entry=-1, flags=<optimized out>, callback=callback@entry=0x0) at db.c:467
-    #6  0x00005620963ec452 in flushAllDataAndResetRDB (flags=<optimized out>) at db.c:612
-    #7  0x00005620963ec523 in flushallCommand (c=0x5620caa63870) at db.c:661
-the newest packet the server had then: 5101, sent at 01:41:39.544: "*1\r\n$8\r\nFLUSHALL\r\n" from 10.9.0.1:49072
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 5.6 s in all
+    #1  0x000055c5d0e7edab in dictDelete (ht=<optimized out>, key=<optimized out>) at dict.c:442
+    #2  0x000055c5d0ee366c in unwatchAllKeys (c=0x55c5e633a890) at multi.c:330
+    #3  0x000055c5d0ee3d70 in touchAllWatchedKeysInDb (emptied=0x55c5e62ac710, replaced_with=replaced_with@entry=0x0) at multi.c:443
+    #4  0x000055c5d0eaa243 in signalFlushedDb (dbid=dbid@entry=-1, async=async@entry=0) at db.c:572
+    #5  0x000055c5d0eaa2e4 in emptyData (dbnum=dbnum@entry=-1, flags=<optimized out>, callback=callback@entry=0x0) at db.c:467
+    #6  0x000055c5d0eaa452 in flushAllDataAndResetRDB (flags=<optimized out>) at db.c:612
+    #7  0x000055c5d0eaa523 in flushallCommand (c=0x55c5e633a890) at db.c:661
+that thread was working on: "*1\r\n$8\r\nFLUSHALL\r\n" from 10.9.0.1:36326, sent at 09:34:10.649
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 6.4 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  19872 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  20480 bytes on the stacks of whodunit's shim, which are not the server's; 184 words differed there in all
-  128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
+  19312 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 171 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 4 words differed there in all
 == bug 2: /root/bugs/redis-7.0-rc2/src/redis-server --bind 0.0.0.0 --protected-mode no --port 6379 --save
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-set off at 01:42:03.433 | seen at 01:42:03.440 10 scripts refused: -OOM allow-oom flag is not set on the script, can not run it when used memory > 'maxmemory'
-recording mch_f7ed6532e4f829cf5b0a: the server is at 10.9.0.2, a point every 1s
-24 points; 10207 packets in, 10029 out, 5.4 MB of log
-the server heard nothing for 74 ms at a point (median), 84 ms at worst
+set off at 09:34:42.865 | seen at 09:34:42.874 10 scripts refused: -OOM allow-oom flag is not set on the script, can not run it when used memory > 'maxmemory'
+recording mch_e6d5b2b16d3843242476: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 10203 packets in, 10023 out, 5.4 MB of log
+the server heard nothing for 80 ms at a snapshot (median), 90 ms at worst
 $ whodunit ask  'lctx.lua->top'
-lctx.lua->top is 94881480094240 (8 bytes at 0x564b50eaad20) at the last point, 01:42:16.147
-it was 94881480094240 from some moment between 01:42:03.137 and 01:42:04.138 on (7 forks, 4.0 s)
-replay 1: lua_getfield at lapi.c:552; 524 packets, 1 new connections, 0 forced, replies 24171 of 24171 bytes the same, 0.3 s; 1.8 MB of memory, 0 words differ
-replay 2: lua_getfield at lapi.c:552; 524 packets, 1 new connections, 0 forced, replies 24171 of 24171 bytes the same, 0.3 s; 1.8 MB of memory, 0 words differ
-replay 3: lua_getfield at lapi.c:552; 524 packets, 1 new connections, 0 forced, replies 24171 of 24171 bytes the same, 0.3 s; 1.8 MB of memory, 0 words differ
+lctx.lua->top is 93857229844976 (8 bytes at 0x555cd6d82cf0) at the last snapshot, 09:34:55.677
+it was 93857229844976 from some moment between 09:34:42.667 and 09:34:43.669 on (7 copies, 4.3 s)
+replay 1: lua_getfield at lapi.c:552; 522 packets, 1 new connections, 0 forced, replies 24151 of 24151 bytes the same, 0.2 s; 1.8 MB of memory, 0 words differ
+replay 2: lua_getfield at lapi.c:552; 522 packets, 1 new connections, 0 forced, replies 24151 of 24151 bytes the same, 0.2 s; 1.8 MB of memory, 0 words differ
+replay 3: lua_getfield at lapi.c:552; 522 packets, 1 new connections, 0 forced, replies 24151 of 24151 bytes the same, 0.2 s; 1.8 MB of memory, 0 words differ
 
-lctx.lua->top was set to 94881480094240 by lua_getfield at lapi.c:552
-    #0  lua_getfield (L=L@entry=0x564b50eaad10, idx=idx@entry=-10002, k=k@entry=0x7ffd338a8050 "f_cb70127618f0b0be70c53cf6bfcfa54a29d9b0c0") at lapi.c:552
-    #1  0x0000564b2280d39c in evalGenericCommand (c=0x564b50f3a240, evalsha=<optimized out>) at eval.c:482
-    #2  0x0000564b2279b71b in call (c=c@entry=0x564b50f3a240, flags=flags@entry=15) at server.c:3238
-    #3  0x0000564b2279e203 in processCommand (c=c@entry=0x564b50f3a240) at server.c:3833
-    #4  0x0000564b227b580c in processCommandAndResetClient (c=0x564b50f3a240) at networking.c:2409
-    #5  processInputBuffer (c=c@entry=0x564b50f3a240) at networking.c:2504
-    #6  0x0000564b227b8a18 in readQueryFromClient (conn=<optimized out>) at networking.c:2616
-    #7  0x0000564b2285b852 in callHandler (conn=0x564b50f3a1f0, handler=<optimized out>) at /root/bugs/redis-7.0-rc2/src/connhelpers.h:79
-the newest packet the server had then: 5110, sent at 01:42:03.440: "*3\r\n$4\r\nEVAL\r\n$14\r\n#!lua\nreturn 1\r\n$1\r\n0\r\n" from 10.9.0.1:37846
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.9 s in all
+lctx.lua->top was set to 93857229844976 by lua_getfield at lapi.c:552
+    #0  lua_getfield (L=L@entry=0x555cd6d82ce0, idx=idx@entry=-10002, k=k@entry=0x7ffdf8da09b0 "f_cb70127618f0b0be70c53cf6bfcfa54a29d9b0c0") at lapi.c:552
+    #1  0x0000555caa61139c in evalGenericCommand (c=0x555cd6e12220, evalsha=<optimized out>) at eval.c:482
+    #2  0x0000555caa59f71b in call (c=c@entry=0x555cd6e12220, flags=flags@entry=15) at server.c:3238
+    #3  0x0000555caa5a2203 in processCommand (c=c@entry=0x555cd6e12220) at server.c:3833
+    #4  0x0000555caa5b980c in processCommandAndResetClient (c=0x555cd6e12220) at networking.c:2409
+    #5  processInputBuffer (c=c@entry=0x555cd6e12220) at networking.c:2504
+    #6  0x0000555caa5bca18 in readQueryFromClient (conn=<optimized out>) at networking.c:2616
+    #7  0x0000555caa65f852 in callHandler (conn=0x555cd6e121d0, handler=<optimized out>) at /root/bugs/redis-7.0-rc2/src/connhelpers.h:79
+that thread was working on: "*3\r\n$4\r\nEVAL\r\n$14\r\n#!lua\nreturn 1\r\n$1\r\n0\r\n" from 10.9.0.1:44696, sent at 09:34:42.873
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.2 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  19520 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 144 words differed there in all
-  128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
+  21952 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 171 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
 == bug 3: /root/bugs/mosquitto-2.0.11/src/mosquitto -c /root/bugs/mosquitto.conf
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-set off at 01:42:38.100 | seen at 01:42:48.602 {'$SYS/broker/clients/total': '4', '$SYS/broker/clients/inactive': '0', '$SYS/broker/clients/disconnected': '0', '$SYS/broker/clients/active': '4', '$SYS/broker/clients/connected': '4', '$SYS/broker/clients/expired': '0', '$SYS/broker/clients/maximum': '4'}
-recording mch_f7ed6532e4f829cf5b0a: the server is at 10.9.0.2, a point every 1s
-24 points; 11507 packets in, 10521 out, 3.5 MB of log
-the server heard nothing for 80 ms at a point (median), 97 ms at worst
+set off at 09:35:17.908 | seen at 09:35:28.410 {'$SYS/broker/clients/total': '4', '$SYS/broker/clients/inactive': '0', '$SYS/broker/clients/disconnected': '0', '$SYS/broker/clients/active': '4', '$SYS/broker/clients/connected': '4', '$SYS/broker/clients/expired': '0', '$SYS/broker/clients/maximum': '4'}
+recording mch_e6d5b2b16d3843242476: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 11513 packets in, 10539 out, 3.5 MB of log
+the server heard nothing for 80 ms at a snapshot (median), 96 ms at worst
 $ whodunit ask  'db.config->listeners[0].client_count < 0'
-db.config->listeners[0].client_count is -205 (4 bytes at 0x560ff8a1c8d4) at the last point, 01:42:50.833
-db.config->listeners[0].client_count < 0 was true from some moment between 01:42:27.824 and 01:42:28.817 on (6 forks, 3.8 s)
-replay 1: net__socket_close at ../lib/net_mosq.c:252; 430 packets, 12 new connections, 0 forced, replies 48 of 48 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
-replay 2: net__socket_close at ../lib/net_mosq.c:252; 430 packets, 12 new connections, 0 forced, replies 48 of 48 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
-replay 3: net__socket_close at ../lib/net_mosq.c:252; 430 packets, 12 new connections, 0 forced, replies 48 of 48 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+db.config->listeners[0].client_count is -205 (4 bytes at 0x55c8b042f8d4) at the last snapshot, 09:35:30.759
+db.config->listeners[0].client_count < 0 was true from some moment between 09:35:07.748 and 09:35:08.742 on (6 copies, 4.0 s)
+replay 1: net__socket_close at ../lib/net_mosq.c:252; 495 packets, 13 new connections, 0 forced, replies 52 of 52 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 2: net__socket_close at ../lib/net_mosq.c:252; 495 packets, 13 new connections, 0 forced, replies 52 of 52 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 3: net__socket_close at ../lib/net_mosq.c:252; 495 packets, 13 new connections, 0 forced, replies 52 of 52 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
 
 db.config->listeners[0].client_count was set to -1 by net__socket_close at ../lib/net_mosq.c:252
-    #0  net__socket_close (mosq=mosq@entry=0x560ff8a27080) at ../lib/net_mosq.c:252
-    #1  0x0000560fdf8370e3 in context__disconnect (context=context@entry=0x560ff8a27080) at context.c:215
-    #2  0x0000560fdf83f02f in do_disconnect (context=context@entry=0x560ff8a27080, reason=reason@entry=0) at loop.c:372
-    #3  0x0000560fdf83c68c in handle__disconnect (context=0x560ff8a27080) at handle_disconnect.c:76
-    #4  0x0000560fdf841ada in packet__read (mosq=mosq@entry=0x560ff8a27080) at ../lib/packet_mosq.c:522
-    #5  0x0000560fdf83fbe8 in loop_handle_reads_writes (context=0x560ff8a27080, events=<optimized out>) at mux_epoll.c:295
+    #0  net__socket_close (mosq=mosq@entry=0x55c8b043a080) at ../lib/net_mosq.c:252
+    #1  0x000055c89e28d0e3 in context__disconnect (context=context@entry=0x55c8b043a080) at context.c:215
+    #2  0x000055c89e29502f in do_disconnect (context=context@entry=0x55c8b043a080, reason=reason@entry=0) at loop.c:372
+    #3  0x000055c89e29268c in handle__disconnect (context=0x55c8b043a080) at handle_disconnect.c:76
+    #4  0x000055c89e297ada in packet__read (mosq=mosq@entry=0x55c8b043a080) at ../lib/packet_mosq.c:522
+    #5  0x000055c89e295be8 in loop_handle_reads_writes (context=0x55c8b043a080, events=<optimized out>) at mux_epoll.c:295
     #6  mux_epoll__handle () at mux_epoll.c:207
-    #7  0x0000560fdf83f625 in mux__handle (listensock=listensock@entry=0x560ff8a1c830, listensock_count=listensock_count@entry=1) at mux.c:76
-the newest packet the server had then: 308, sent at 01:42:28.602: the end of the connection from 10.9.0.1:38124
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 7.7 s in all
+    #7  0x000055c89e295625 in mux__handle (listensock=listensock@entry=0x55c8b042f830, listensock_count=listensock_count@entry=1) at mux.c:76
+that thread was working on: "\xe0\x00" from 10.9.0.1:41430, sent at 09:35:08.409
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.1 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  7776 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  4096 bytes on the stacks of whodunit's shim, which are not the server's; 207 words differed there in all
-  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+  6448 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 243 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 1 words differed there in all
 == bug 4: /root/bugs/redis-6.0.9/src/redis-server --bind 0.0.0.0 --protected-mode no --port 6379 --save
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-set off at 01:43:11.518 | seen at 01:43:11.523 rdb_changes_since_last_save:2477, then rdb_changes_since_last_save:1002481
-recording mch_f7ed6532e4f829cf5b0a: the server is at 10.9.0.2, a point every 1s
-24 points; 10229 packets in, 10023 out, 5.4 MB of log
-the server heard nothing for 83 ms at a point (median), 102 ms at worst
+set off at 09:35:51.967 | seen at 09:35:51.972 rdb_changes_since_last_save:2477, then rdb_changes_since_last_save:1002481
+recording mch_e6d5b2b16d3843242476: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 10216 packets in, 10021 out, 5.4 MB of log
+the server heard nothing for 81 ms at a snapshot (median), 105 ms at worst
 $ whodunit ask  'server.dirty > 1000000'
-server.dirty is 1004996 (8 bytes at 0x561976549400) at the last point, 01:43:24.252
-server.dirty > 1000000 was true from some moment between 01:43:11.245 and 01:43:12.245 on (7 forks, 4.5 s)
-replay 1: spopWithCountCommand at t_set.c:432; 524 packets, 1 new connections, 0 forced, replies 29473 of 29473 bytes the same, 0.5 s; 1.4 MB of memory, 0 words differ
-replay 2: spopWithCountCommand at t_set.c:432; 524 packets, 1 new connections, 0 forced, replies 29473 of 29473 bytes the same, 0.5 s; 1.4 MB of memory, 0 words differ
-replay 3: spopWithCountCommand at t_set.c:432; 524 packets, 1 new connections, 0 forced, replies 29473 of 29473 bytes the same, 0.5 s; 1.4 MB of memory, 0 words differ
+server.dirty is 1004996 (8 bytes at 0x560df88b4400) at the last snapshot, 09:36:04.779
+server.dirty > 1000000 was true from some moment between 09:35:51.770 and 09:35:52.772 on (7 copies, 4.7 s)
+replay 1: spopWithCountCommand at t_set.c:432; 522 packets, 1 new connections, 0 forced, replies 29830 of 29830 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+replay 2: spopWithCountCommand at t_set.c:432; 522 packets, 1 new connections, 0 forced, replies 29830 of 29830 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+replay 3: spopWithCountCommand at t_set.c:432; 522 packets, 1 new connections, 0 forced, replies 29830 of 29830 bytes the same, 0.3 s; 1.4 MB of memory, 0 words differ
 
 server.dirty was set to 1002480 by spopWithCountCommand at t_set.c:432
-    #0  spopWithCountCommand (c=0x5619b6442670) at t_set.c:432
-    #1  0x000056197641151f in call (c=c@entry=0x5619b6442670, flags=flags@entry=15) at server.c:3354
-    #2  0x0000561976412094 in processCommand (c=c@entry=0x5619b6442670) at server.c:3783
-    #3  0x0000561976425b3c in processCommandAndResetClient (c=0x5619b6442670) at networking.c:1857
-    #4  processInputBuffer (c=0x5619b6442670) at networking.c:1940
-    #5  0x00005619764a9282 in callHandler (conn=0x5619b63d6fe0, handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
-    #6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x5619b63d6fe0, mask=<optimized out>) at connection.c:296
-    #7  0x000056197640a1b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x5619b63229c0, flags=flags@entry=27) at ae.c:479
-the newest packet the server had then: 5132, sent at 01:43:11.523: "*3\r\n$4\r\nSPOP\r\n$7\r\ncolours\r\n$7\r\n1000000\r\n" from 10.9.0.1:50488
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.0 s in all
+    #0  spopWithCountCommand (c=0x560e00fbf240) at t_set.c:432
+    #1  0x0000560df877c51f in call (c=c@entry=0x560e00fbf240, flags=flags@entry=15) at server.c:3354
+    #2  0x0000560df877d094 in processCommand (c=c@entry=0x560e00fbf240) at server.c:3783
+    #3  0x0000560df8790b3c in processCommandAndResetClient (c=0x560e00fbf240) at networking.c:1857
+    #4  processInputBuffer (c=0x560e00fbf240) at networking.c:1940
+    #5  0x0000560df8814282 in callHandler (conn=0x560e00f794f0, handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
+    #6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x560e00f794f0, mask=<optimized out>) at connection.c:296
+    #7  0x0000560df87751b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x560e00ec49c0, flags=flags@entry=27) at ae.c:479
+that thread was working on: "*3\r\n$4\r\nSPOP\r\n$7\r\ncolours\r\n$7\r\n1000000\r\n" from 10.9.0.1:38030, sent at 09:35:51.972
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.7 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  20720 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 144 words differed there in all
-  128 bytes where the kernel writes which processor a thread runs on (rseq); 16 words differed there in all
+  20672 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 168 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
 == bug 5: /root/bugs/redis-4.0.10/src/redis-server --bind 0.0.0.0 --protected-mode no --port 6379 --save
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-set off at 01:43:47.340 | seen at 01:43:47.343 ['+OK\r\n', '*2\r\n$7\r\ntimeout\r\n$1\r\n1\r\n']
-recording mch_f7ed6532e4f829cf5b0a: the server is at 10.9.0.2, a point every 1s
-24 points; 10209 packets in, 10020 out, 5.7 MB of log
-the server heard nothing for 80 ms at a point (median), 96 ms at worst
+set off at 09:36:27.744 | seen at 09:36:27.747 ['+OK\r\n', '*2\r\n$7\r\ntimeout\r\n$1\r\n1\r\n']
+recording mch_e6d5b2b16d3843242476: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 10204 packets in, 10020 out, 5.7 MB of log
+the server heard nothing for 86 ms at a snapshot (median), 96 ms at worst
 $ whodunit ask  'server.maxidletime'
-server.maxidletime is 1 (4 bytes at 0x56410e09a004) at the last point, 01:44:00.090
-it was 1 from some moment between 01:43:47.079 and 01:43:48.080 on (7 forks, 4.5 s)
-replay 1: configSetCommand at config.c:1059; 514 packets, 1 new connections, 0 forced, replies 19140 of 19140 bytes the same, 0.2 s; 1.3 MB of memory, 0 words differ
-replay 2: configSetCommand at config.c:1059; 514 packets, 1 new connections, 0 forced, replies 19140 of 19140 bytes the same, 0.2 s; 1.3 MB of memory, 0 words differ
-replay 3: configSetCommand at config.c:1059; 514 packets, 1 new connections, 0 forced, replies 19140 of 19140 bytes the same, 0.2 s; 1.3 MB of memory, 0 words differ
+server.maxidletime is 1 (4 bytes at 0x5636410d7004) at the last snapshot, 09:36:40.412
+it was 1 from some moment between 09:36:27.399 and 09:36:28.401 on (7 copies, 4.3 s)
+replay 1: configSetCommand at config.c:1059; 513 packets, 1 new connections, 0 forced, replies 20024 of 20024 bytes the same, 0.2 s; 1.3 MB of memory, 0 words differ
+replay 2: configSetCommand at config.c:1059; 513 packets, 1 new connections, 0 forced, replies 20024 of 20024 bytes the same, 0.2 s; 1.3 MB of memory, 0 words differ
+replay 3: configSetCommand at config.c:1059; 513 packets, 1 new connections, 0 forced, replies 20024 of 20024 bytes the same, 0.2 s; 1.3 MB of memory, 0 words differ
 
 server.maxidletime was set to 1 by configSetCommand at config.c:1059
-    #0  configSetCommand (c=0x56411b1c7748) at config.c:1059
-    #1  0x000056410df9d063 in call (c=c@entry=0x56411b1c7748, flags=flags@entry=15) at server.c:2229
-    #2  0x000056410df9d8f3 in processCommand (c=0x56411b1c7748) at server.c:2510
-    #3  0x000056410dfae7e5 in processInputBuffer (c=0x56411b1c7748) at networking.c:1354
-    #4  0x000056410df96901 in aeProcessEvents (eventLoop=eventLoop@entry=0x56411b1198c8, flags=flags@entry=11) at ae.c:443
-    #5  0x000056410df9746b in aeProcessEvents (eventLoop=0x56411b1198c8, flags=11) at ae.c:363
-    #6  aeMain (eventLoop=0x56411b1198c8) at ae.c:501
-    #7  0x000056410df93ddc in main (argc=<optimized out>, argv=0x7ffe18489cf8) at server.c:3894
-the newest packet the server had then: 5104, sent at 01:43:47.340: "*4\r\n$6\r\nCONFIG\r\n$3\r\nSET\r\n$7\r\ntimeout\r\n$10\r\n4294967297\r\n" from 10.9.0.1:37700
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.1 s in all
+    #0  configSetCommand (c=0x5636523c9898) at config.c:1059
+    #1  0x0000563640fda063 in call (c=c@entry=0x5636523c9898, flags=flags@entry=15) at server.c:2229
+    #2  0x0000563640fda8f3 in processCommand (c=0x5636523c9898) at server.c:2510
+    #3  0x0000563640feb7e5 in processInputBuffer (c=0x5636523c9898) at networking.c:1354
+    #4  0x0000563640fd3901 in aeProcessEvents (eventLoop=eventLoop@entry=0x5636522f68c8, flags=flags@entry=11) at ae.c:443
+    #5  0x0000563640fd446b in aeProcessEvents (eventLoop=0x5636522f68c8, flags=11) at ae.c:363
+    #6  aeMain (eventLoop=0x5636522f68c8) at ae.c:501
+    #7  0x0000563640fd0ddc in main (argc=<optimized out>, argv=0x7ffe4f524208) at server.c:3894
+that thread was working on: "*4\r\n$6\r\nCONFIG\r\n$3\r\nSET\r\n$7\r\ntimeout\r\n$10\r\n4294967297\r\n" from 10.9.0.1:46512, sent at 09:36:27.744
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.2 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  21840 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  16384 bytes on the stacks of whodunit's shim, which are not the server's; 141 words differed there in all
+  19040 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 177 words differed there in all
   128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
 == bug 6: /root/bugs/mosquitto-1.5.3/src/mosquitto -c /root/bugs/mosquitto.conf
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-set off at 01:44:22.293 | seen at 01:44:32.795 {'$SYS/broker/clients/total': '4', '$SYS/broker/clients/inactive': '-7', '$SYS/broker/clients/disconnected': '-7', '$SYS/broker/clients/active': '11', '$SYS/broker/clients/connected': '11', '$SYS/broker/clients/expired': '0', '$SYS/broker/clients/maximum': '4'}
-recording mch_f7ed6532e4f829cf5b0a: the server is at 10.9.0.2, a point every 1s
-24 points; 11537 packets in, 10545 out, 4.6 MB of log
-the server heard nothing for 86 ms at a point (median), 97 ms at worst
-$ whodunit ask -at 01:44:32.795 'sys_tree__update_clients::disconnected_count == -7'
-sys_tree__update_clients::disconnected_count is 4294967289 (-7 with a sign) (4 bytes at 0x5595006b4368) at the first point after 01:44:32.795, 01:44:33.031
-sys_tree__update_clients::disconnected_count == -7 was true from some moment between 01:44:22.021 and 01:44:23.022 on (6 forks, 4.0 s)
-replay 1: sys_tree__update_clients at sys_tree.c:84; 587 packets, 17 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
-replay 2: sys_tree__update_clients at sys_tree.c:84; 587 packets, 17 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
-replay 3: sys_tree__update_clients at sys_tree.c:84; 587 packets, 17 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+set off at 09:37:02.646 | seen at 09:37:13.148 {'$SYS/broker/clients/total': '4', '$SYS/broker/clients/inactive': '-7', '$SYS/broker/clients/disconnected': '-7', '$SYS/broker/clients/active': '11', '$SYS/broker/clients/connected': '11', '$SYS/broker/clients/expired': '0', '$SYS/broker/clients/maximum': '4'}
+recording mch_e6d5b2b16d3843242476: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 11535 packets in, 10601 out, 4.6 MB of log
+the server heard nothing for 84 ms at a snapshot (median), 125 ms at worst
+$ whodunit ask -at 09:37:13.148 'sys_tree__update_clients::disconnected_count == -7'
+sys_tree__update_clients::disconnected_count is 4294967289 (-7 with a sign) (4 bytes at 0x55740737c368) at the first snapshot after 09:37:13.148, 09:37:13.473
+sys_tree__update_clients::disconnected_count == -7 was true from some moment between 09:37:03.466 and 09:37:04.467 on (6 copies, 3.8 s)
+replay 1: sys_tree__update_clients at sys_tree.c:84; 575 packets, 10 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 2: sys_tree__update_clients at sys_tree.c:84; 575 packets, 10 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 3: sys_tree__update_clients at sys_tree.c:84; 575 packets, 10 new connections, 0 forced, replies 40 of 40 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
 
 sys_tree__update_clients::disconnected_count was set to 4294967289 (-7 with a sign) by sys_tree__update_clients at sys_tree.c:84
-    #0  sys_tree__update_clients (db=0x5595006b45c0 <int_db>, buf=0x7ffdf9de3df0 "12 seconds") at sys_tree.c:84
-    #1  sys_tree__update (db=db@entry=0x5595006b45c0 <int_db>, interval=<optimized out>, start_time=start_time@entry=366) at sys_tree.c:216
-    #2  0x000055950069c101 in mosquitto_main_loop (db=db@entry=0x5595006b45c0 <int_db>, listensock=listensock@entry=0x55952e4aeed0, listensock_count=listensock_count@entry=1, listener_max=listener_max@entry=4) at loop.c:201
-    #3  0x00005595006903af in main (argc=<optimized out>, argv=<optimized out>) at mosquitto.c:373
-the newest packet the server had then: 6169, sent at 01:44:22.996: "\x10\x14\x00\x04MQTT\x04\x02\x00<\x00\bguest350" from 10.9.0.1:56426
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.3 s in all
+    #0  sys_tree__update_clients (db=0x55740737c5c0 <int_db>, buf=0x7ffc1b4bb560 "12 seconds") at sys_tree.c:84
+    #1  sys_tree__update (db=db@entry=0x55740737c5c0 <int_db>, interval=<optimized out>, start_time=start_time@entry=378) at sys_tree.c:216
+    #2  0x0000557407364101 in mosquitto_main_loop (db=db@entry=0x55740737c5c0 <int_db>, listensock=listensock@entry=0x5574461beed0, listensock_count=listensock_count@entry=1, listener_max=listener_max@entry=4) at loop.c:201
+    #3  0x00005574073583af in main (argc=<optimized out>, argv=<optimized out>) at mosquitto.c:373
+no request is named: the write does not belong to what that thread read last: a timer, or another thread's request
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.0 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  7840 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
-  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
-  4096 bytes on the stacks of whodunit's shim, which are not the server's; 156 words differed there in all
-  32 bytes where the kernel writes which processor a thread runs on (rseq); 1 words differed there in all
+  5648 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 207 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
