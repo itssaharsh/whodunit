@@ -28,7 +28,7 @@ corrected then. From reading the source we expect what the table says.
 
 **What came out**, 23 December, 20:48 UTC, build of commit 983dbb3: 7 writer only, 8 pass, 10 not named, 11 not named, 12 pass, 14 writer only; no
 wrong line. The README has the table, `../results/unseen/run.txt` the output. For 7, 8, 12 and 14 that is what we had expected; for 10 and 11
-we had expected a pass. There the value was 0 at the first point, went up, and was wrongly 0 again at the end, and whodunit looks
+we had expected a pass. There the value was 0 at the first snapshot, went up, and was wrongly 0 again at the end, and whodunit looks
 only for a change that lasted. `-at` with a moment in between is made for that; we did not try it, because each case has one
 run. **This run is the result.**
 

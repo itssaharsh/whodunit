@@ -13,8 +13,8 @@
 - **Not recorded:** `select`, `ppoll`, `recvfrom`, `recvmsg`, `readv`, `io_uring`, read-write locks, semaphores, spin locks, atomics, and system
   calls made without the C library. `record` says which of these calls your server can make. Where one matters, a copy ends
   differently and no line is named. An event of an edge-triggered `epoll` that comes too early in a copy is lost, with the same end.
-- **Threads that share memory without locks** make a copy end differently. We tried memcached with four threads and Redis with
-  `--io-threads 2`: [no line, "not proven"](failures.md).
+- **Threads that share memory without locks** make a copy end differently. We tried Redis with `--io-threads 2`, and
+  memcached with four threads flat out: [no line, "not proven"](failures.md). At 500 requests a second memcached could be replayed.
 - **The request** is named only if the thread that wrote had read it itself. A server that first reads from several clients and then works for all
   of them, in one call of one function, could be told the wrong one of these; we know of none that we tried.
 - **Two threads that write the value at the same moment** are noticed, and then no line is named.

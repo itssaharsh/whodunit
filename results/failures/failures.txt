@@ -1,288 +1,301 @@
-=== recorder 02:10:57
-1: killed; at once the server answers; points and log parts: 7 8
-SET: 248756.22 requests per second, p50=0.111 msec
-   after that the server answers; from outside: 
-   6 of 6 windows the same
-   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.7 s in all
-2: killed; at once the server answers; points and log parts: 7 8
-SET: 233372.23 requests per second, p50=0.119 msec
-   after that the server answers; from outside: 
-   6 of 6 windows the same
-   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.7 s in all
-3: killed; at once the server answers; points and log parts: 6 7
-SET: 240963.86 requests per second, p50=0.111 msec
+Wrote 3 KiB to /root/victim.c.
+=== recorder 10:17:41
+1: killed; at once the server answers; points and log parts: 6 7
+SET: 249376.56 requests per second, p50=0.111 msec
    after that the server answers; from outside: 
    5 of 5 windows the same
-   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.0 s in all
-4: killed; at once the server answers; points and log parts: 8 9
-SET: 237529.69 requests per second, p50=0.111 msec
-   after that the server answers; from outside: 
-   7 of 7 windows the same
-   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.7 s in all
-5: killed; at once the server answers; points and log parts: 10 11
+   whodunit: it was 7 all the time from 10:17:47.940 on: the change is older than the recording
+2: killed; at once the server answers; points and log parts: 10 11
 SET: 232828.86 requests per second, p50=0.111 msec
    after that the server answers; from outside: 
    8 of 8 windows the same
    server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
+   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.2 s in all
+3: killed; at once the server answers; points and log parts: 6 7
+SET: 239808.16 requests per second, p50=0.111 msec
+   after that the server answers; from outside: 
+   5 of 5 windows the same
+   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
    checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.1 s in all
-=== end 02:13:48
-=== agent 02:13:50
+4: killed; at once the server answers; points and log parts: 9 10
+SET: 237247.92 requests per second, p50=0.111 msec
+   after that the server answers; from outside: 
+   8 of 8 windows the same
+   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
+   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.3 s in all
+5: killed; at once the server answers; points and log parts: 9 10
+SET: 230414.75 requests per second, p50=0.111 msec
+   after that the server answers; from outside: 
+   8 of 8 windows the same
+   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
+   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.4 s in all
+=== end 10:20:50
+Wrote 3 KiB to /root/victim.c.
+=== agent 10:20:53
 1: killed; the server answers
    3 s later the server answers
    record ended with 0
-      1    9 points; 54656 packets in, 53251 out, 32.2 MB of log
-      1    recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-      1    the server heard nothing for 61 ms at a point (median), 64 ms at worst
-     11    whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
+      1    8 snapshots; 49774 packets in, 48361 out, 30.9 MB of log
+      1    recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+      1    the server heard nothing for 65 ms at a snapshot (median), 69 ms at worst
+     13    whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
       1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.0 s in all
+   whodunit: it was 7 all the time from 10:20:59.922 on: the change is older than the recording
 2: killed; the server answers
    3 s later the server answers
    record ended with 0
-      1    8 points; 53206 packets in, 51746 out, 32.9 MB of log
-      1    recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-      1    the server heard nothing for 65 ms at a point (median), 68 ms at worst
-     13    whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
+      1    8 snapshots; 53240 packets in, 51775 out, 32.9 MB of log
+      1    recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+      1    the server heard nothing for 65 ms at a snapshot (median), 70 ms at worst
+     13    whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
       1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
    server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.7 s in all
+   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.1 s in all
 3: killed; the server answers
    3 s later the server answers
    record ended with 0
-      1    6 points; 42698 packets in, 41577 out, 26.5 MB of log
-      1    recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-      1    the server heard nothing for 63 ms at a point (median), 66 ms at worst
-     18    whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
-      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.4 s in all
-4: killed; the server answers
-   3 s later the server answers
-   record ended with 0
-      1    6 points; 41723 packets in, 40695 out, 26.6 MB of log
-      1    recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-      1    the server heard nothing for 68 ms at a point (median), 76 ms at worst
-     17    whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
+      1    7 snapshots; 44232 packets in, 43052 out, 27.9 MB of log
+      1    recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+      1    the server heard nothing for 72 ms at a snapshot (median), 74 ms at worst
+     16    whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
       1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
    server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
    checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.7 s in all
+4: killed; the server answers
+   3 s later the server answers
+   record ended with 0
+      1    8 snapshots; 49893 packets in, 48579 out, 31.0 MB of log
+      1    recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+      1    the server heard nothing for 73 ms at a snapshot (median), 84 ms at worst
+     12    whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
+      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+   server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
+   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.1 s in all
 5: killed; the server answers
    3 s later the server answers
    record ended with 0
-      1    10 points; 59108 packets in, 57546 out, 35.2 MB of log
-      1    recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-      1    the server heard nothing for 72 ms at a point (median), 77 ms at worst
-     10    whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
+      1    6 snapshots; 41591 packets in, 40529 out, 26.4 MB of log
+      1    recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+      1    the server heard nothing for 70 ms at a snapshot (median), 73 ms at worst
+     17    whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
       1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
    server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.5 s in all
-=== frozen 02:16:30
+   checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.0 s in all
+=== frozen 10:23:47
 Wrote 266 B to /root/k.c.
-1: killed while frozen, 0 points missed before; the server answers
+1: killed while frozen, 0 snapshots missed before; the server answers
    4 s later the server answers; the agent: Zs
-         1 6 points; 43823 packets in, 42727 out, 27.4 MB of log
-         1 recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-         1 the server heard nothing for 68 ms at a point (median), 72 ms at worst
-        16 whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
-2: killed while frozen, 0 points missed before; the server answers
+         1 6 snapshots; 44104 packets in, 43036 out, 27.5 MB of log
+         1 recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+         1 the server heard nothing for 66 ms at a snapshot (median), 76 ms at worst
+        14 whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
+2: killed while frozen, 0 snapshots missed before; the server answers
    4 s later the server answers; the agent: Zs
-         1 7 points; 48970 packets in, 47711 out, 30.3 MB of log
-         1 recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-         1 the server heard nothing for 70 ms at a point (median), 74 ms at worst
-        13 whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
-3: killed while frozen, 0 points missed before; the server answers
+         1 7 snapshots; 43789 packets in, 42707 out, 27.5 MB of log
+         1 recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+         1 the server heard nothing for 72 ms at a snapshot (median), 75 ms at worst
+        13 whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
+3: killed while frozen, 0 snapshots missed before; the server answers
    4 s later the server answers; the agent: Zs
-         1 7 points; 49067 packets in, 47793 out, 29.4 MB of log
-         1 recording mch_a7f9dfd6b717fbef3268: the server is at 10.9.0.2, a point every 1s
-         1 the server heard nothing for 69 ms at a point (median), 79 ms at worst
-        14 whodunit: no point this time: the agent does not answer at 10.64.0.2:7000
-=== ask 02:17:39
+         1 6 snapshots; 44345 packets in, 43272 out, 27.8 MB of log
+         1 recording mch_b7556959823279bd51d2: the server is at 10.9.0.2, a snapshot every 1s
+         1 the server heard nothing for 68 ms at a snapshot (median), 74 ms at worst
+        14 whodunit: no snapshot this time: the agent does not answer at 10.64.0.2:7000
+=== ask 10:24:53
 INT after 0.7 s: 0 forks left; 
-INT after 2 s: 0 forks left; server.maxmemory_samples is 7 (4 bytes at 0x5627960b8fc4) at the last point, 02:18:00.288
-INT after 3.5 s: 0 forks left;   machine: mch_e8174ed7c5b29bce3e92
-INT after 5 s: 0 forks left; it was 7 from some moment between 02:17:44.277 and 02:17:45.277 on (6 forks, 3.6 s)
-INT after 6 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5075 packets, 51 new connections, 0 forced, rep
-INT after 7 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5075 packets, 51 new connections, 0 forced, rep
+INT after 2 s: 0 forks left; server.maxmemory_samples is 7 (4 bytes at 0x555cfc0b9fc4) at the last snapshot, 10:25:14.3
+INT after 3.5 s: 0 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.6 s)
+INT after 5 s: 0 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.7 s)
+INT after 6 s: 0 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.7 s)
+INT after 7 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5113 packets, 51 new connections, 0 forced, rep
 TERM after 0.7 s: 0 forks left; 
-TERM after 2 s: 0 forks left; server.maxmemory_samples is 7 (4 bytes at 0x5627960b8fc4) at the last point, 02:18:00.288
-TERM after 3.5 s: 0 forks left;   machine: mch_451d6554008ff04885bc
-TERM after 5 s: 0 forks left; it was 7 from some moment between 02:17:44.277 and 02:17:45.277 on (6 forks, 3.5 s)
-TERM after 6 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5075 packets, 51 new connections, 0 forced, rep
-TERM after 7 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5075 packets, 51 new connections, 0 forced, rep
+TERM after 2 s: 0 forks left; server.maxmemory_samples is 7 (4 bytes at 0x555cfc0b9fc4) at the last snapshot, 10:25:14.3
+TERM after 3.5 s: 0 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.7 s)
+TERM after 5 s: 0 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.5 s)
+TERM after 6 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5113 packets, 51 new connections, 0 forced, rep
+TERM after 7 s: 0 forks left; replay 1: setNumericType at config.c:2022; 5113 packets, 51 new connections, 0 forced, rep
 KILL after 0.7 s: 1 forks left; 
-KILL after 2 s: 1 forks left; server.maxmemory_samples is 7 (4 bytes at 0x5627960b8fc4) at the last point, 02:18:00.288
-KILL after 3.5 s: 0 forks left; it was 7 from some moment between 02:17:44.277 and 02:17:45.277 on (6 forks, 3.4 s)
-KILL after 5 s: 1 forks left; it was 7 from some moment between 02:17:44.277 and 02:17:45.277 on (6 forks, 3.6 s)
-KILL after 6 s: 1 forks left; it was 7 from some moment between 02:17:44.277 and 02:17:45.277 on (6 forks, 3.4 s)
-KILL after 7 s: 1 forks left; replay 1: setNumericType at config.c:2022; 5075 packets, 51 new connections, 0 forced, rep
+KILL after 2 s: 1 forks left; server.maxmemory_samples is 7 (4 bytes at 0x555cfc0b9fc4) at the last snapshot, 10:25:14.3
+KILL after 3.5 s: 1 forks left; server.maxmemory_samples is 7 (4 bytes at 0x555cfc0b9fc4) at the last snapshot, 10:25:14.3
+KILL after 5 s: 1 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.6 s)
+KILL after 6 s: 1 forks left; it was 7 from some moment between 10:24:58.369 and 10:24:59.368 on (6 copies, 3.6 s)
+KILL after 7 s: 1 forks left; replay 1: setNumericType at config.c:2022; 5113 packets, 51 new connections, 0 forced, rep
 with a fork left behind:
 server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.3 s in all
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.5 s in all
 after forget: 0 forks, 0 of their disks
-=== end 02:19:47
-=== fork 02:19:49
-"wrong_quota": {"17": "=16961"}, "sent_at": 1798078802.2418792}
-recording mch_fdebf0469b1b7d546ae0: the server is at 10.9.0.2, a point every 1s
-20 points; 17629 packets in, 16639 out, 4.8 MB of log
-the server heard nothing for 60 ms at a point (median), 72 ms at worst
-unharmed: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 1: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 2: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 3: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 4: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 5: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 6: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-whodunit in fork 7: whodunit: the server's memory cannot be read: EOF
+=== end 10:27:02
+Wrote 3 KiB to /root/victim.c.
+=== fork 10:27:06
+"wrong_quota": {"17": "=16961"}, "sent_at": 1798108041.1427133}
+recording mch_616d423a46ab73c24bf0: the server is at 10.9.0.2, a snapshot every 1s
+20 snapshots; 17730 packets in, 16740 out, 4.8 MB of log
+the server heard nothing for 65 ms at a snapshot (median), 74 ms at worst
+unharmed: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+whodunit in fork 1: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+whodunit in fork 2: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+whodunit in fork 3: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+whodunit in fork 4: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+whodunit in fork 5: whodunit: vx machine exec --no-terminal: exit status 137: 
+whodunit in fork 6: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+whodunit in fork 7: whodunit: unexpected EOF
 whodunit in fork 8: whodunit: not proven: replay 1 of 3: the agent does not answer at 10.64.0.3:7000 (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
 whodunit in fork 9: whodunit: not proven: replay 2 of 3: the agent does not answer at 10.64.0.3:7000 (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
 whodunit in fork 10: whodunit: not proven: replay 3 of 3: the agent does not answer at 10.64.0.3:7000 (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-whodunit in fork 11: sessions[17].quota was set to 16961 by rename_session at victim.c:15
+whodunit in fork 11: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
 victim in fork 1: whodunit: the debugger does not know "sessions[17].quota": vx machine exec --no-terminal: exit status 1: ptrace: No such process.
-victim in fork 2: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-victim in fork 3: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-victim in fork 4: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-victim in fork 5: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-victim in fork 6: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-victim in fork 7: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-victim in fork 8: whodunit: not proven: replay 1 of 3: the agent does not answer at 10.64.0.3:7000 (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-victim in fork 9: whodunit: not proven: replay 2 of 3: the agent does not answer at 10.64.0.3:7000 (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-victim in fork 10: whodunit: not proven: replay 3 of 3: the agent does not answer at 10.64.0.3:7000 (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-victim in fork 11: sessions[17].quota was set to 16961 by rename_session at victim.c:15
+victim in fork 2: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+victim in fork 3: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+victim in fork 4: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+victim in fork 5: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+victim in fork 6: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+victim in fork 7: whodunit: open /proc/28/mem: no such process
+victim in fork 8: whodunit: not proven: replay 1 of 3: the debugger did not get ready: vx machine exec --no-terminal: exit status 1: 
+victim in fork 9: whodunit: not proven: replay 2 of 3: the debugger did not get ready: vx machine exec --no-terminal: exit status 1: 
+victim in fork 10: whodunit: not proven: replay 3 of 3: the debugger did not get ready: vx machine exec --no-terminal: exit status 1: 
+victim in fork 11: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
 gdb in fork 1: whodunit: the debugger does not know "sessions[17].quota": vx machine exec --no-terminal: exit status 137: 
-gdb in fork 2: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-gdb in fork 3: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-gdb in fork 4: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-gdb in fork 5: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-gdb in fork 6: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-gdb in fork 7: sessions[17].quota was set to 16961 by rename_session at victim.c:15
+gdb in fork 2: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+gdb in fork 3: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+gdb in fork 4: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+gdb in fork 5: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+gdb in fork 6: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+gdb in fork 7: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
 gdb in fork 8: whodunit: not proven: replay 1 of 3: the debugger did not get ready: vx machine exec --no-terminal: exit status 1: 
 gdb in fork 9: whodunit: not proven: replay 2 of 3: the debugger did not get ready: vx machine exec --no-terminal: exit status 1: 
 gdb in fork 10: whodunit: not proven: replay 3 of 3: the debugger did not get ready: vx machine exec --no-terminal: exit status 1: 
-gdb in fork 11: sessions[17].quota was set to 16961 by rename_session at victim.c:15
-=== packets 02:26:20
-== loss 1%: 60 points; 64692 packets in, 59126 out, 37.9 MB of log; 0 of 4 clients had an error
-   to the machine: Sent 23781917 bytes 66616 pkt (dropped 676); from it: 1164 lost
+gdb in fork 11: sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+=== packets 10:33:54
+== loss 1%: 60 snapshots; 67708 packets in, 62250 out, 39.8 MB of log; 0 of 4 clients had an error
+   to the machine: Sent 24708692 bytes 69810 pkt (dropped 689); from it: 1140 lost
 12 of 12 windows the same
 server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 503.9 s in all
-== loss 5%: 60 points; 15644 packets in, 15810 out, 12.5 MB of log; 0 of 4 clients had an error
-   to the machine: Sent 9472535 bytes 17869 pkt (dropped 942); from it: 1598 lost
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 538.2 s in all
+== loss 5%: 60 snapshots; 15913 packets in, 16118 out, 12.7 MB of log; 0 of 4 clients had an error
+   to the machine: Sent 9626920 bytes 18314 pkt (dropped 1022); from it: 1568 lost
 12 of 12 windows the same
 server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 569.5 s in all
-== duplicate 10%: 60 points; 151661 packets in, 146993 out, 86.5 MB of log; 0 of 4 clients had an error
-   to the machine: Sent 54260651 bytes 167900 pkt (dropped 0
-Sent 0 bytes 0 pkt (dropped 0); from it:  lost
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 620.6 s in all
+== duplicate 10%: 60 snapshots; 150990 packets in, 146399 out, 84.2 MB of log; 0 of 4 clients had an error
+   to the machine: Sent 54074964 bytes 167031 pkt (dropped 0); from it:  lost
 12 of 12 windows the same
 server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 54.1 s in all
-== delay 2ms reorder 75%: 60 points; 94712 packets in, 88954 out, 52.9 MB of log; 0 of 4 clients had an error
-   to the machine: Sent 64982815 bytes 194835 pkt (dropped 0
-Sent 0 bytes 0 pkt (dropped 0); from it:  lost
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 47.4 s in all
+== delay 2ms reorder 75%: 60 snapshots; 97224 packets in, 91666 out, 54.4 MB of log; 0 of 4 clients had an error
+   to the machine: Sent 65954276 bytes 197760 pkt (dropped 0); from it:  lost
 12 of 12 windows the same
 server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 2362.9 s in all
-=== end 03:51:09
-=== log 03:51:11
-"wrong_quota": {"17": "=16961"}, "sent_at": 1798084278.8408308}
-recording mch_b1c8b2ab56ecea6121f8: the server is at 10.9.0.2, a point every 1s
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 2337.5 s in all
+=== end 12:00:03
+Wrote 3 KiB to /root/victim.c.
+=== log 12:00:06
+"wrong_quota": {"17": "=16961"}, "sent_at": 1798113616.1306977}
+recording mch_30073b834a7de65e1783: the server is at 10.9.0.2, a snapshot every 1s
 whodunit: the log is at its limit of 0.005 GB: from now on its oldest part goes, and with it that part of the past
-30 points; 28696 packets in, 27111 out, 7.8 MB of log
-the server heard nothing for 63 ms at a point (median), 74 ms at worst
-4820	recording
-covered: 03:51:24.642 to 03:51:43.657; what came before is gone, because the log has a limit
-whodunit: it was 16961 at the first point too, 03:51:24.642: the change is older than what is left of the recording (its log is at its limit, the oldest part is gone), or it went away and came back; -at HH:MM:SS asks about a moment in between
-"wrong_quota": {"17": "=16961"}, "sent_at": 1798084328.6179876}
-recording mch_b1c8b2ab56ecea6121f8: the server is at 10.9.0.2, a point every 1s
+30 snapshots; 28693 packets in, 27108 out, 7.8 MB of log
+the server heard nothing for 65 ms at a snapshot (median), 77 ms at worst
+4784	recording
+covered: 12:00:21.946 to 12:00:40.960; what came before is gone, because the log has a limit
+whodunit: it was 16961 all the time from 12:00:21.946 on: the change is older than what is left of the recording (its log is at its limit, the oldest part is gone)
+"wrong_quota": {"17": "=16961"}, "sent_at": 1798113696.9882069}
+recording mch_30073b834a7de65e1783: the server is at 10.9.0.2, a snapshot every 1s
 whodunit: the log is at its limit of 0.005 GB: from now on its oldest part goes, and with it that part of the past
-30 points; 28686 packets in, 27108 out, 7.7 MB of log
-the server heard nothing for 68 ms at a point (median), 82 ms at worst
-4788	recording
-covered: 03:51:57.397 to 03:52:16.412; what came before is gone, because the log has a limit
-sessions[17].quota was set to 16961 by rename_session at victim.c:15
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 7.6 s in all
-=== spoiled 03:52:25
-"wrong_quota": {"17": "=16961"}, "sent_at": 1798084355.661096}
-recording mch_b1c8b2ab56ecea6121f8: the server is at 10.9.0.2, a point every 1s
-20 points; 17729 packets in, 16740 out, 4.7 MB of log
-the server heard nothing for 69 ms at a point (median), 79 ms at worst
-sessions[17].quota was set to 16961 by rename_session at victim.c:15
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 7.5 s in all
-byte: packet 9863, b'S k46406 vvvvvvvvvvvvvvvvvv\n' is now b'S k46406 vvvvvvvvvwvvvvvvvv\n'
-   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 1 words differ, 0x56212aad5fe8: 0x7676767676767776 not 0x7676767676767676 (1100 packets, 20 new connections, 0 forced, replies 5884 of 5884 bytes the same, 0.
-byte: packet 10803, b'S k7716 vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n' is now b'S k7716!vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n'
-   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 9 words differ, 0x56212aa4a420: 0x0 not 0x7676767676767676, 0x56212aa4a428: 0x0 not 0x7676767676767676, 0x56212aa4a430: 0x0 not 0x7676767676767676, 0x56212aa4
-byte: packet 9979, b'G k22260\n' is now b'G j22260\n'
-   sessions[17].quota was set to 16961 by rename_session at victim.c:15
-byte: packet 9977, b'G k48174\n' is now b'G k49174\n'
-   sessions[17].quota was set to 16961 by rename_session at victim.c:15
-byte: packet 10425, b'S k46367 vvvvvvvvvvvvvvv\n' is now b'S k46367!vvvvvvvvvvvvvvv\n'
-   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 2 words differ, 0x56212aac8160: 0x0 not 0x7676767676767676, 0x56212aac8168: 0x0 not 0x76767676767676 (1100 packets, 20 new connections, 0 forced, replies 5884
-byte: packet 10626, b'S k14927 vvvvvvvvvvvvvvv\n' is now b'S k14927 vvvvvvvvvwvvvvv\n'
-   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 1 words differ, 0x56212a9a30a8: 0x76767676767776 not 0x76767676767676 (1100 packets, 20 new connections, 0 forced, replies 5884 of 5884 bytes the same, 0.2 s)
-answer: thread 0, byte 564838
-   whodunit: not proven: replay 1 of 3: the fork left the recording near packet 10406, 699 packets into the window; thread 0 asked for what is ready (epoll); at [564842] of [586869] (699 packets, 12 new connections, 1 forced, replies 3950 of 3950 bytes the same, 
-answer: thread 0, byte 553396
-   whodunit: not proven: replay 1 of 3: the fork left the recording near packet 10192, 485 packets into the window; thread 0 asked for what is ready (epoll); at [553373] of [586869] (485 packets, 6 new connections, 1 forced, replies 2815 of 2815 bytes the same, 0
-answer: thread 0, byte 581362
-   whodunit: not proven: replay 1 of 3: the fork left the recording near packet 10714, 1007 packets into the window; thread 0 asked for bytes of a socket; at [581348] of [586869] (1007 packets, 20 new connections, 1 forced, replies 5507 of 5507 bytes the same, 0.
-answer: thread 0, byte 530362
-   whodunit: not proven: replay 1 of 3: the fork left the recording near packet 9786, 79 packets into the window; ; at [530360] of [586869] (79 packets, 1 new connections, 4 forced, replies 252 of 252 bytes the same, 0.0 s)
-swap: packets 10226 and 10227
-   whodunit: not proven: replay 1 of 3: the fork left the recording near packet 10227, 520 packets into the window; thread 0 asked for what is ready (epoll); at [555048] of [586869] (520 packets, 8 new connections, 1 forced, replies 2936 of 2936 bytes the same, 0
-swap: packets 10258 and 10259
-   whodunit: not proven: replay 1 of 3: the fork left the recording near packet 10259, 552 packets into the window; thread 0 asked for what is ready (epoll); at [556546] of [586869] (552 packets, 10 new connections, 1 forced, replies 3090 of 3090 bytes the same, 
-cut: packet 10001
-   whodunit: the log has only 1099 of the 1100 packets between 03:52:35.465 and 03:52:36.467
-=== races 03:54:40
+30 snapshots; 28692 packets in, 27109 out, 7.7 MB of log
+the server heard nothing for 69 ms at a snapshot (median), 83 ms at worst
+4776	recording
+covered: 12:01:25.786 to 12:01:44.803; what came before is gone, because the log has a limit
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 7.8 s in all
+=== spoiled 12:01:53
+"wrong_quota": {"17": "=16961"}, "sent_at": 1798113724.364639}
+recording mch_30073b834a7de65e1783: the server is at 10.9.0.2, a snapshot every 1s
+20 snapshots; 17632 packets in, 16643 out, 4.8 MB of log
+the server heard nothing for 70 ms at a snapshot (median), 81 ms at worst
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 7.7 s in all
+byte: packet 9927, b'G k30077\n' is now b'G!k30077\n'
+   sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+byte: packet 10872, b'S k16336 vvvvvvvvvvvvvvvvvvvvvvvvv\n' is now b'S k06336 vvvvvvvvvvvvvvvvvvvvvvvvv\n'
+   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 8 words differ, 0x559976dae760: 0x7676767676767676 not 0x0, 0x559976dae768: 0x7676767676767676 not 0x0, 0x559976dae770: 0x7676767676767676 not 0x0, 0x559976da
+byte: packet 10033, b'S k26352 vvvvvvvvvvvvvvvvvvvvvvvvvv\n' is now b'S k26352 vvvvvvvvvvvvvvvvvvvvvvvvvw\n'
+   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 1 words differ, 0x559976e73778: 0x7776 not 0x7676 (1108 packets, 22 new connections, 0 forced, replies 5975 of 5975 bytes the same, 0.2 s)
+byte: packet 10031, b'G k35272\n' is now b'G k34272\n'
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 10032, 267 packets into the window; thread 0 asked for what is ready (epoll); at [544485] of [589968] (267 packets, 2 new connections, 1 forced, replies 1519 of 1520 bytes the same, 0
+byte: packet 10489, b'S k9750 vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n' is now b'S k9750 vvvvvvvvwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n'
+   whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.5 MB of memory, 1 words differ, 0x559976f1f428: 0x7676767676767677 not 0x7676767676767676 (1108 packets, 22 new connections, 0 forced, replies 5975 of 5975 bytes the same, 0.
+byte: packet 10686, b'G k42384\n' is now b'G!k42384\n'
+   sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+answer: thread 0, byte 567937
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 10472, 707 packets into the window; thread 0 asked for what is ready (epoll); at [567941] of [589968] (707 packets, 14 new connections, 1 forced, replies 4090 of 4090 bytes the same, 
+answer: thread 0, byte 556477
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 10261, 496 packets into the window; thread 0 asked for what is ready (epoll); at [556454] of [589968] (496 packets, 9 new connections, 1 forced, replies 2855 of 2855 bytes the same, 0
+answer: thread 0, byte 584220
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 10766, 1001 packets into the window; thread 0 asked for bytes of a socket; at [584206] of [589968] (1001 packets, 19 new connections, 1 forced, replies 5502 of 5502 bytes the same, 0.
+answer: thread 0, byte 533764
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 9847, 82 packets into the window; ; at [533762] of [589968] (82 packets, 0 new connections, 4 forced, replies 370 of 370 bytes the same, 0.0 s)
+swap: packets 10290 and 10291
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 10291, 526 packets into the window; thread 0 asked for what is ready (epoll); at [558224] of [589968] (526 packets, 9 new connections, 1 forced, replies 3056 of 3056 bytes the same, 0
+swap: packets 10317 and 10318
+   whodunit: not proven: replay 1 of 3: the copy left the recording near packet 10318, 553 packets into the window; thread 0 asked for what is ready (epoll); at [559622] of [589968] (553 packets, 10 new connections, 1 forced, replies 3120 of 3120 bytes the same, 
+cut: packet 10059
+   whodunit: the log has only 1107 of the 1108 packets between 12:02:04.220 and 12:02:05.222
+=== races 12:04:15
 Wrote 469 B to /root/races.c.
+5 of 5 windows the same
+whodunit: not proven: the time from 12:04:21.563 to 12:04:22.563: the copy's server left the recording: its threads stand at [38324 38974], the real ones at [46124 47060]  (died of signal 0, the real one of 0)
 3 of 5 windows the same
-whodunit: not proven: replay 1 of 3: the fork's server left the recording: its threads stand at [9100 8970], the real ones at [17173 16861]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-3 of 5 windows the same
-whodunit: not proven: replay 1 of 3: the fork's server left the recording: its threads stand at [13845 13702], the real ones at [21996 21671]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-3 of 5 windows the same
-whodunit: not proven: replay 1 of 3: the fork's server left the recording: its threads stand at [13871 14092], the real ones at [21788 22269]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
+whodunit: not proven: replay 1 of 3: the copy's server left the recording: its threads stand at [30953 30329], the real ones at [38974 38155]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
+1 of 5 windows the same
+whodunit: not proven: replay 1 of 3: the copy's server left the recording: its threads stand at [6682 6591], the real ones at [14716 14313]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
+4 of 5 windows the same
+whodunit: not proven: replay 1 of 3: the copy's server left the recording: its threads stand at [30953 30303], the real ones at [39052 38103]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
 2 of 5 windows the same
-whodunit: not proven: replay 1 of 3: the fork's server left the recording: its threads stand at [14430 14508], the real ones at [22464 22633]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
-0 of 5 windows the same
-whodunit: it was 2 at the first point too, 03:56:17.942: the change is older than the recording, or it went away and came back; -at HH:MM:SS asks about a moment in between
-=== end 03:56:33
-=== outside 03:56:35
+whodunit: not proven: replay 1 of 3: the copy's server left the recording: its threads stand at [22490 22854], the real ones at [30407 31005]  (died of signal 0, the real one of 0) (0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s)
+=== end 12:06:20
+Wrote 3 KiB to /root/victim.c.
+=== threads 12:06:23
++OK
+0 of 11 windows the same
+whodunit: not proven: replay 1 of 3: the copy left the recording near packet 39120, 43 packets into the window; thread 4 asked for a mutex; at [6871690 13 13 13 45993] of [7666576 13 13 13 53830] (43 packets, 0 new connections, 1 forced, replies 445 of 445 byt
+set off at 12:07:22
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+20 of 23 windows the same
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.0 s in all
+=== outside 12:08:32
 from a fork to 10.64.0.2/7000: ended with 124, 
 from a fork to 1.1.1.1/443: ended with 124, 
 19 of 19 windows the same
-5 packets left or came by enp39s0 while the forks ran:
-      2 this-host > 169.254.169.123
-      2 169.254.169.123 > this-host
-      1   
-=== worker 03:57:35
+7 packets left or came by enp39s0 while the forks ran:
+      1 Request who-has 172.31.30
+      1 Request who-has 172.31.16
+      1 Reply 172.31.30 is-at
+      1 Reply 172.31.16 is-at
+      1 this-host > 169.254.169.123
+=== worker 12:09:31
 restarted; the server says +PONG
 5 s later +PONG
 whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
-recording mch_3e35dbccf4abfde5246c: the server is at 10.9.0.2, a point every 1s
-whodunit: no point this time: virtax took it too late, the server did not wait for it
-38 points; 197898 packets in, 191724 out, 110.5 MB of log
-the server heard nothing for 67 ms at a point (median), 503 ms at worst
+recording mch_548288146376ca59dc65: the server is at 10.9.0.2, a snapshot every 1s
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+38 snapshots; 197872 packets in, 191714 out, 111.6 MB of log
+the server heard nothing for 71 ms at a snapshot (median), 502 ms at worst
 c11:0
 c12:0
 c13:0
 c14:0
 9 of 9 windows the same
 server.maxmemory_samples was set to 7 by setNumericType at config.c:2022
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 49.3 s in all
-=== gone 03:59:35
-"wrong_quota": {"17": "=16961"}, "sent_at": 1798084786.4486463}
-recording mch_3e35dbccf4abfde5246c: the server is at 10.9.0.2, a point every 1s
-20 points; 17656 packets in, 16653 out, 4.8 MB of log
-the server heard nothing for 64 ms at a point (median), 70 ms at worst
-Removed the machine mch_3e35dbccf4abfde5246c.
-Removed its disks dsk_b06c758598c905ac880b.
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 54.0 s in all
+=== gone 12:11:38
+"wrong_quota": {"17": "=16961"}, "sent_at": 1798114309.9641685}
+recording mch_548288146376ca59dc65: the server is at 10.9.0.2, a snapshot every 1s
+20 snapshots; 17723 packets in, 16734 out, 4.8 MB of log
+the server heard nothing for 66 ms at a snapshot (median), 73 ms at worst
+Removed the machine mch_548288146376ca59dc65.
+Removed its disks dsk_78cf71bd650219fc4912.
 0
-sessions[17].quota was set to 16961 by rename_session at victim.c:15
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 15.7 s in all
-=== end 04:00:13
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 17.1 s in all
+=== end 12:12:18

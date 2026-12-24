@@ -117,8 +117,8 @@ vx machine fs write $MACHINE /root/server --mode 755 --input ./server   # yours,
   that wrote had read it itself; for a timer, or when one thread reads and another works, it says that it cannot tell. `ask -without` runs one
   more copy without that client's packets and prints the number it ends with.
 - **It cannot replay every server.** Your program must load shared libraries, as most Go programs do not. Threads that share memory without locks,
-  and calls that it does not record, make a copy end differently: then no line is named. memcached with four threads and Redis
-  with `--io-threads` are such cases.
+  and calls that it does not record, make a copy end differently: then no line is named. Redis with `--io-threads` is such a case, and
+  memcached with four threads under full load.
 - Tried so far: Redis 4.0 to 8.0, Valkey 8.0, Mosquitto 1.5 to 2.1, memcached 1.4 and 1.5, beanstalkd 1.4 and the small example server.
   [All limits](docs/limits.md)
 

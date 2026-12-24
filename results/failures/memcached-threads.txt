@@ -1,0 +1,19 @@
+whodunit ae7689589ef6, 2026-12-24 12:15:30 UTC: memcached 1.5.22 with four threads, 20 clients that ask as fast as they can
+== 1
+client 13 ('10.9.0.1', 43072) says verbosity at 12:15:39
+13 snapshots; 332844 packets in, 332818 out, 161.3 MB of log
+1 of 12 windows the same
+$ whodunit ask settings.verbose
+whodunit: not proven: replay 1 of 3: the copy left the recording near packet 165244, 1896 packets into the window; thread 3 asked for what is ready (epoll); at [4556 5954 7524774 7397406 7482864 7412508 13 6704 9543504 13] of [4657 6058 8870066 8749443 8827487 8770857 13 6704 11362243 13] (1896 pack
+== 2
+client 13 ('10.9.0.1', 37970) says verbosity at 12:17:09
+13 snapshots; 328313 packets in, 328274 out, 159.6 MB of log
+1 of 12 windows the same
+$ whodunit ask settings.verbose
+whodunit: not proven: replay 1 of 3: the copy left the recording near packet 163922, 2787 packets into the window; thread 4 asked for what is ready (epoll); at [4580 5733 7313747 7431738 7452847 7361575 13 6704 9928551 13] of [4580 5837 8690353 8785861 8780966 8705926 13 6704 11683577 13] (2787 pack
+== 3
+client 13 ('10.9.0.1', 38078) says verbosity at 12:18:40
+13 snapshots; 324970 packets in, 324956 out, 158.0 MB of log
+1 of 12 windows the same
+$ whodunit ask settings.verbose
+whodunit: not proven: replay 1 of 3: the copy left the recording near packet 165003, 5087 packets into the window; thread 3 asked for what is ready (epoll); at [4532 5551 7454233 7468916 7435433 7337441 13 6704 10330121 13] of [4658 5655 8662708 8750564 8630890 8540934 13 6704 11945358 13] (5087 pac

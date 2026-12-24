@@ -1,7 +1,7 @@
 #!/bin/bash
 # Kills, cuts and spoils whodunit in every way we could think of, and shows what is left. Runs on the virtax worker, next
 # to whodunit and vx: MACHINE=mch_... bash run.sh [TEST...]. The machine needs gdb, gcc and what bugs/build.sh builds. It stops
-# servers in the machine, removes whodunit's forks, and with "gone" the machine itself. "packets" and "outside" need sudo.
+# servers in the machine, removes whodunit's copies of it, and with "gone" the machine itself. "packets" and "outside" need sudo.
 cd "$(mktemp -d)" || exit; here=$OLDPWD/$(dirname "$0"); [ "${0:0:1}" = / ] && here=$(dirname "$0")
 load=$here/../examples; [ -f $load/redis_load.py ] || load=$here
 D=/root/bugs/redis-7.0.8/src # built by bugs/build.sh, with what gdb needs
@@ -26,17 +26,17 @@ recorder() { # kill -9 of "whodunit record" while it records
 agent() { # kill -9 of the agent in the machine, at any moment
   for i in 1 2 3 4 5; do off; redis 20s; clients 15; sleep $(random 5 9); in_ pkill -9 -x whodunit; echo "$i: killed; the server $(alive)"; sleep 3; echo "   3 s later the server $(alive)"; wait $recorder; echo "   record ended with $?"; sed 's/^/   /' said | sort | uniq -c | cut -c1-200; whodunit ask "$Q" 2>&1 | short | sed 's/^/   /'; wait; done; }
 
-frozen() { # the same, in the moment in which the server's threads are frozen for a point
+frozen() { # the same, in the moment in which the server's threads are frozen for a snapshot
   printf '#include <fcntl.h>\n#include <signal.h>\n#include <stdlib.h>\n#include <sys/mman.h>\nint main(int n, char **a) { volatile unsigned *s = mmap(0, 4096, PROT_READ, MAP_SHARED, open("/run/whodunit/shim", O_RDONLY), 0); while (s[1] != 4); return kill(atoi(a[1]), SIGKILL); }\n' > k.c
   vx machine fs write $MACHINE /root/k.c --input k.c; in_ gcc -O1 -o /root/k /root/k.c
   for i in 1 2 3; do off; redis 20s; clients 15; sleep $(random 5 6); timeout 9 vx machine exec $MACHINE -- sh -c '/root/k $(pgrep -nx whodunit)' && echo "$i: killed while frozen, $(grep -c 'no snapshot' said) snapshots missed before; the server $(alive)"; sleep 4; echo "   4 s later the server $(alive); the agent: $(in_ sh -c 'ps -o stat= -p $(pgrep -nx whodunit)')"; wait $recorder; tail -n +2 said | sort | uniq -c | cut -c1-120 | sed 's/^/   /'; wait; done; }
 
-ask() { # ask killed at some moment: is a fork left, and does the next question work?
+ask() { # ask killed at some moment: is a copy left, and does the next question work?
   off; redis 20s; clients 17; wait
   for how in INT TERM KILL; do for after in 0.7 2 3.5 5 6 7; do sweep; timeout -s $how $after whodunit ask "$Q" > a 2>&1; sleep 1; echo "$how after $after s: $(forks | wc -l) forks left; $(tail -1 a | cut -c1-90)"; done; done
   echo "with a fork left behind:"; whodunit ask "$Q" 2>&1 | short; whodunit forget; echo "after forget: $(forks | wc -l) forks, $(vx disk list --json | jq '[.disks[]|select(.name=="whodunit-fork")]|length') of their disks"; sweep; }
 
-fork() { # the agent, the server or the debugger killed in the nth fork that ask makes
+fork() { # the agent, the server or the debugger killed in the nth copy that ask makes
   victim 20s 9; echo "unharmed: $(whodunit ask 'sessions[17].quota' 2>&1 | short | tail -2 | head -1)"
   for victim in whodunit victim gdb; do for n in $(seq 1 11); do : > a; whodunit ask 'sessions[17].quota' > a 2>&1 & p=$!
     seen=; count=0; while kill -0 $p 2>/dev/null; do for f in $(forks); do case $seen in *$f*) ;; *) seen="$seen $f"; count=$((count+1)); [ $count = $n ] && { for j in 1 2 3 4 5 6; do vx machine exec $f -- pkill -9 -x "$victim" && hit=yes; sleep .1; done; } > /dev/null 2>&1; esac; done; done
@@ -57,7 +57,7 @@ victim() { off; record $1 "${@:3}" -- /root/victim; python3 $load/victim_load.py
 log() { # the log full: its oldest part goes
   for when in 4 21; do victim 30s $when -log 0.005; du -sk recording; whodunit ask 'sessions[17].quota' 2>&1 | grep -E 'covered|was set|older|checked'; done; }
 
-spoiled() { # the log changed by hand in the window in which the bug happened: a line may be named only if the fork ends as the server did
+spoiled() { # the log changed by hand in the window in which the bug happened: a line may be named only if the copy ends as the server did
   victim 20s 9; whodunit ask 'sessions[17].quota' > a 2>&1; short < a; window=$(grep -oE 'between [0-9:.]+ and [0-9:.]+' a | cut -c9- | sed 's/ and / /'); cp -r recording clean
   for what in byte byte byte byte byte byte answer answer answer answer swap swap cut; do seed=$((seed+1)); rm -rf recording; cp -r clean recording; echo "$(python3 $here/spoil.py recording $what $seed $window)"; echo "   $(whodunit ask 'sessions[17].quota' 2>&1 | short | tail -2 | head -1)"; done; rm -rf clean; }
 
@@ -65,7 +65,7 @@ races() { # a program that no record of its calls can describe: threads that rac
   vx machine fs write $MACHINE /root/races.c --input $here/races.c; in_ gcc -g -O1 -pthread -o /root/races /root/races.c
   for i in 1 2 3 4 5; do off; record 6s -- /root/races; wait $recorder; whodunit prove | grep 'windows the same'; whodunit ask winner 2>&1 | short; done; }
 
-outside() { # what leaves the host while forks run, and what a fork can reach
+outside() { # what leaves the host while copies run, and what a copy can reach
   off; redis 20s; clients 17; wait; dev=$(ip route show default | grep -oE 'dev [^ ]+' | cut -c5-)
   sudo timeout 25 tcpdump -nqi $dev 'not port 22' > t 2>/dev/null & (whodunit prove | grep 'windows the same') & sleep 6
   for to in $(vx machine get $MACHINE --json | grep -oE '10\.64\.[0-9.]+' | head -1)/7000 1.1.1.1/443; do for try in $(seq 60); do vx machine exec $(forks | tail -1) -- timeout .3 bash -c "echo > /dev/tcp/$to" > e 2>&1; code=$?; case $code in 0|1|124) break ;; esac; done; echo "from a fork to $to: ended with $code, $(tr '\n' ' ' < e | cut -c1-150)"; done; wait
