@@ -1,4 +1,4 @@
-# The six bugs that the tool was built on, and every try
+# The six bugs that the tool was built on: every try
 
 These six were used while whodunit was built: what failed on them was mended, for any server and never for one bug, and then all
 six were run again. So the last rounds say how the tool repeats itself on known cases. It does not say how it does on others;
@@ -29,18 +29,4 @@ began too late, so the count was below zero at its first snapshot (3, fifth and 
 memory in use for a machine's first snapshot, then because the first kept snapshot came a second after the start). In the first
 try our own traffic script also failed to set off bug 4.
 
-**Ten rounds on the code as it is now**, 24 December:
-
-| bug | the line whodunit named | the public fix changed | ten runs | the request | answer after, median | rr, one run |
-|---|---|---|---|---|---|---|
-| 1 | `dictGenericDelete`, dict.c:428 | `touchAllWatchedKeysInDb` | writer only 10 | `FLUSHALL`: right in 10 of 10 | 6.0 s | 24.9 s |
-| 2 | `lua_getfield`, lapi.c:552 | `evalGenericCommand` | writer only 10 | `EVAL`: right in 10 of 10 | 8.8 s | 25.2 s |
-| 3 | `net__socket_close`, net_mosq.c:252 | `net__socket_close` | pass 10 | `\xe0\x00`: right in 10 of 10 | 7.3 s | 6.2 s |
-| 4 | `spopWithCountCommand`, t_set.c:432 | `spopWithCountCommand` | pass 10 | `SPOP`: right in 10 of 10 | 9.0 s | 19.6 s |
-| 5 | `configSetCommand`, config.c:1059 | `configSetCommand` | pass 10 | `CONFIG`: right in 10 of 10 | 8.8 s | 26.5 s |
-| 6 | `sys_tree__update_clients`, sys_tree.c:84 | `sys_tree__update_clients` | pass 10 | none, it was a timer: right in 10 of 10 | 7.9 s | 10.0 s |
-
-In 1 and 2 the mistake is not where the value is written, and whodunit cannot know that; the changed function is in the call chain.
-The traffic of each bug has one fixed seed, so ten runs repeat one sequence of requests. In all of them other clients read and
-write about 500 times a second, a rate at which rr keeps up as well. `bugs/` has the scripts, `results/six/` the output. rr's
-time is for one run; in 3, 4 and 6 it is told to run forwards to the condition, because backwards it took minutes.
+[measurements.md](measurements.md#the-six-bugs-it-was-built-on) has the ten rounds on the code as it is now.

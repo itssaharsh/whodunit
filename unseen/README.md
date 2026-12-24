@@ -27,12 +27,12 @@ corrected then. From reading the source we expect what the table says.
 | 14 | beanstalkd 1.4.6 | a job that is put with 0 seconds to run should get 1 second; stats-job says 0 | `dispatch_cmd` ([public fix](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c)) | `make_job_with_id` | writer only | 14066 |
 
 **What came out**, 23 December, 20:48 UTC, build of commit 983dbb3: 7 writer only, 8 pass, 10 not named, 11 not named, 12 pass, 14 writer only; no
-wrong line. The README has the table, `../results/unseen/run.txt` the output. For 7, 8, 12 and 14 that is what we had expected; for 10 and 11
+wrong line. [docs/measurements.md](../docs/measurements.md#every-run-of-these-ten-first-tries-too) has the table, `../results/unseen/run.txt` the output. For 7, 8, 12 and 14 that is what we had expected; for 10 and 11
 we had expected a pass. There the value was 0 at the first snapshot, went up, and was wrongly 0 again at the end, and whodunit looks
 only for a change that lasted. `-at` with a moment in between is made for that; we did not try it, because each case has one
 run. **This run is the result.**
 
-**Two more runs, after changes of the tool.** They are not unseen any more. [The table](../docs/measurements.md#the-mistakes-it-was-not-built-on-again) has all three.
+**Two more runs, after changes of the tool.** They are not unseen any more. [The table](../docs/measurements.md#every-run-of-these-ten-first-tries-too) has all three.
 
 - 24 December, 06:12 UTC, build of commit 0a04e53, which names the request and looks for a value that went away and came back at the snapshots in
   between: 8 pass, 7 and 14 writer only, 10, 11 and 12 not named ([output](../results/unseen/second.txt)). In 10 and 11 the value was gone for less than a second,

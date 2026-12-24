@@ -1,29 +1,43 @@
-# All limits
+# What is recorded and supported
 
-- **How long an answer takes depends on how far back the second is.** The newest snapshots, at most 30, are a second apart. Older ones are
-  half a minute apart, because a virtax machine's memory has at most 64 layers. After about 11 minutes at a snapshot per second
-  everything older becomes one step. We tried it with five snapshots a second until virtax's storage was full: the oldest 165 seconds were one step then, and a
-  question into it took 160 seconds and got the right line and request ([output](../results/storage.txt)).
-- **How long it can record.** In the recordings of ten minutes each snapshot kept about 75 MiB of virtax's storage (44 GiB for 604). It is free again only
-  when the machine is removed, not after `whodunit forget`, so a few dozen short recordings in one machine fill the pool too (this spoiled
-  [a run of ours](../fresh/README.md)). Of a pool of 160 GiB
-  virtax keeps 64 GiB in reserve; 96 GiB / 75 MiB is about 1,300 snapshots, so 21 minutes at one a second. Then they stop, and the server
-  runs on. `-every 10s` makes that about three and a half hours; we have not tried it that long. The packets are kept up to 4 GB, and then
-  the oldest go; the recordings of ten minutes needed 6 GB, so there we gave `-log 14`.
-- **Not recorded:** `select`, `ppoll`, `recvfrom`, `recvmsg`, `readv`, `io_uring`, read-write locks, semaphores, spin locks, atomics, and system
-  calls made without the C library. `record` says which of these calls your server can make. Where one matters, a copy ends
-  differently and no line is named. An event of an edge-triggered `epoll` that comes too early in a copy is lost, with the same end.
-- **Threads that share memory without locks** make a copy end differently. We tried Redis with `--io-threads 2`, and
-  memcached with four threads flat out: [no line, "not proven"](failures.md). At 500 requests a second memcached could be replayed.
-- **The request** is named only if the thread that wrote had read it itself. A server that first reads from several clients and then works for all
-  of them, in one call of one function, could be told the wrong one of these; we know of none that we tried.
-- **Two threads that write the value at the same moment** are noticed, and then no line is named.
-- **A value that went away and came back** is looked for in 32 snapshots, and then by replaying the steps between them, the newest first, 32 of them or five
-  minutes at most. If it is not in there, `ask` says how far it looked; `-at` helps.
-- **`-without`** is not proven by anything, because no real server ran without that client. The other clients still send what they had sent, even if
-  they would have got other replies.
-- You can ask while the recording runs, but it thins out its older snapshots, and a question can meet one that is just gone. Then ask again.
-- A thread that waits on a condition variable cannot be ended with `pthread_cancel` while whodunit records.
-- Only the first process of a server is recorded. Servers that open connections themselves are not tested.
-- The variable must be 1, 2, 4 or 8 aligned bytes.
-- The machine is Debian 13. A server built on a newer system may ask for a newer C library than it has; then build it in the machine.
+## What it records
+
+- **Every packet** that goes to the server and every one that it sends.
+- **What the kernel and the C library tell the server:** the time, which connections are ready, how much was read or written, random numbers, the
+  ends of sleeps, and which thread got a mutex first. [how.md](how.md) has the list of calls. When `record` starts it names the calls beyond that list that
+  it finds in your server (`select`, `recvmsg`, `io_uring` and more), and `whodunit prove` shows whether they matter.
+- **A snapshot of the whole machine**, memory and disk, each second or as often as `-every` says.
+
+## What it was run on
+
+- Redis 4.0 to 8.0, Valkey 8.0, Mosquitto 1.5 to 2.1, memcached 1.4 and 1.5, beanstalkd 1.4, and the example server; in a virtax machine with Debian 13 on
+  x86-64, 2 processors and 1 GiB.
+- Your server needs debug symbols and must load shared libraries. Build it in the machine if it asks for a newer C library than Debian 13 has.
+- The server's first process is recorded, with all its threads. The order in which they get their locks is written down, not that of memory they share without one.
+  memcached with four threads, at 500 requests a second: 20 of 23 windows the same, and [the right line](failures.md).
+- `whodunit prove` replays every stretch of a recording between two snapshots and compares. So you see at once whether yours replays exactly.
+
+## What you can ask
+
+- Any variable of 1, 2, 4 or 8 aligned bytes, written as in gdb, with a condition or without, about the end or, with `-at`, about a moment.
+- A value that went away and came back: whodunit looks at 32 snapshots, and then replays the steps between them, the newest first, 32 of them or for
+  five minutes. It says how far it looked.
+- The request is named when the thread that wrote the value had read it itself. For a timer, or a thread that works for others, `ask` says so.
+- With `-without`, one more copy runs without the packets of that client. The other clients send what they had sent. You get the number it ends with.
+- If two threads write the value at the same moment, or a copy ends differently, no line is named.
+
+## How long an answer takes
+
+- The newest 30 snapshots are a second apart. In that half minute an answer took 5 to 10 seconds with about 500 requests a second, 17 with 1,000.
+- Older snapshots are half a minute apart. At 20,000 requests a second such an answer took 365 to 382 seconds, about 600,000 packets replayed three times.
+- After about 11 minutes at a snapshot a second everything older is one step. We filled virtax's storage with five snapshots a second: a question into the oldest
+  165 seconds got the right line and request after 160 ([output](../results/storage.txt)).
+
+## How long it can record
+
+- Measured: ten minutes of Redis at 20,000 requests a second, ten times. A recording had 603 or 604 snapshots, about 75 MiB of virtax's storage each (44 GiB in
+  all), and 6 GB of packets (`-log 14`; without it the newest 4 GB are kept).
+- Calculated from that, for a pool of 160 GiB of which virtax keeps 64 GiB in reserve: about 1,300 snapshots, so 21 minutes at one a second, or three and
+  a half hours with `-every 10s`. Then the snapshots stop and the server runs on.
+- The storage is free again when the machine is removed. For a new series of recordings, take a new machine.
+- You can ask while the recording runs.

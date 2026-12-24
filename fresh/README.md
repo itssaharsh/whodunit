@@ -26,4 +26,4 @@ the line it named is the first, right write of the time. By the rule that would 
 the mistake, for 18 there were none.
 
 **A second run** on a new machine with room, five minutes later, the same program and the same list: 15 writer only, 16, 17 and 18 pass, each with the request
-that set it off ([output](../results/fresh/second.txt), [table](../docs/measurements.md#the-mistakes-it-was-not-built-on-again)).
+that set it off ([output](../results/fresh/second.txt), [table](../docs/measurements.md#every-run-of-these-ten-first-tries-too)).

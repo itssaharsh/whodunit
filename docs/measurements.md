@@ -1,6 +1,7 @@
 # Measurements
 
-All of 23 and 24 December 2026. The raw output is in [results/](../results/), and every row below comes from `python3 results/tables.py`.
+All of 23 and 24 December 2026. The raw output is in [results/](../results/), and every row below comes from `python3 results/tables.py`
+(the table of the current version puts two of its tables together).
 The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each output begins with the build that made it:
 
 | build, sha256 | commit | what it was measured for |
@@ -12,8 +13,9 @@ The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each outpu
 | 5898ebc | c98cd43 | the four fresh mistakes, both runs |
 | ae76895 | f79a79a | everything else; rr's runs do not use whodunit |
 
-In between are the faults that measuring found ([failures.md](failures.md)), and new parts: ask names the request, looks for a value that went away
-and came back, notices when two threads write at the same moment, and can leave a client out.
+In between came fixes and new parts: ask names the request, looks for a value that went away and came back, notices when two threads write at the
+same moment, and can leave a client out. The last one, `ask -without`, is all that the program of f79a79a has more than that of c98cd43. Outputs of earlier
+builds that led to a fix are in `results/failures/`, with the build in their names.
 
 **Where.** One m8i.xlarge on AWS (4 processors, 16 GiB) with virtax 0.1.19 on one server, so everything here runs one level of
 virtualization deeper than on a server of your own. The recorded machine has 2 processors, 1 GiB and Debian 13. The clients run
@@ -34,7 +36,7 @@ on the host.
 | 9 | ae76895 | 11,995,154 | 19,991 | 604 | 08:40:37.611 | 08:40:35.442 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 2,145,440 | 0 | 381.6 s |
 | 10 | ae76895 | 11,995,834 | 19,993 | 604 | 08:57:50.453 | 08:57:48.325 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 2,139,144 | 0 | 381.9 s |
 
-The question is `server.dirty > 1000000000`, fixed [before the first of these runs](https://github.com/itssaharsh/whodunit/commit/92faff6). The number grows
+The mistake is number 4 of [the six it was built on](#the-six-bugs-it-was-built-on). The question is `server.dirty > 1000000000`, fixed [before the first of these runs](https://github.com/itssaharsh/whodunit/commit/92faff6). The number grows
 by about 18,000 a second under this load, and is written in 85 lines in 19 files
 (`grep -E "server\.dirty *(\+\+|--|\+=|-=|=[^=])"`). The load asks for 20,000 requests a second over 50 connections and waits for each answer. The snapshots stopped
 after the load did, so the question really is asked from the end. The answer lies in one window of half a minute with about 600,000 packets, which
@@ -53,10 +55,43 @@ hundreds of thousands of later writes; we did not try that:
 name is wrong in all six:** it is the newest packet that the server had been given, and not the CONFIG SET. The outputs stay as they are. There rr
 let 1,391 requests a second through, and named the same line after 1,557 seconds backwards from the end or 129 forwards from the start.
 
-## The mistakes it was not built on, again
+## Ten old mistakes in released servers
 
-[unseen/](../unseen/README.md) and [fresh/](../fresh/README.md) say what the lists are and what the words mean. The first run of each counts. The second run of
-the six came after whodunit had learned to name requests, the third after two more changes that the second had shown to be needed.
+**The current version**, one run each: the six of [unseen/](../unseen/README.md) with the final code (`results/unseen/third.txt`), the four of
+[fresh/](../fresh/README.md) with the version just before it, which lacks only `ask -without` (`results/fresh/second.txt`). All are public mistakes with a public fix.
+
+| server | the mistake | the line whodunit named | the public fix changed | the same function | answer after |
+|---|---|---|---|---|---|
+| Redis 6.2.6 | DECRBY x -9223372036854775808 on a key that holds 100000 is answered with a number far below zero | `incrDecrCommand`, t_string.c:600 | [`decrbyCommand`](https://github.com/redis/redis/pull/9577) | no, in the call chain | 7.9 s |
+| Redis 7.2.6 | after an entry was deleted from a stream, XINFO GROUPS says that 3 entries are left to read; 2 are | `streamReplyWithRange`, t_stream.c:1708 | [`streamReplyWithRange`](https://github.com/redis/redis/pull/13338) | yes | 8.9 s |
+| Valkey 8.0.1 | after FUNCTION RESTORE ... REPLACE with the same library, INFO says that functions use less memory than before | `functionsLibCtxClear`, functions.c:174 | [`functionsLibCtxClear`](https://github.com/valkey-io/valkey/pull/1255) | yes | 34.2 s |
+| Mosquitto 2.1.4 | a client that got 20 queued messages of QoS 0 never gets a message of QoS 1 again: its send quota is used up | `db__message_dequeue_first`, database.c:411 | [`db__message_dequeue_first`](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706) | yes | 31.9 s |
+| memcached 1.5.22 | stats counts every connection that was accepted as rejected | `drive_machine`, memcached.c:6732 | [`drive_machine`](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb) | yes | 8.6 s |
+| beanstalkd 1.4.6 | a job that is put with 0 seconds to run should get 1 second; stats-job says 0 | `make_job_with_id`, job.c:144 | [`dispatch_cmd`](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c) | no, in the call chain | 8.2 s |
+| memcached 1.4.33 | cache_memlimit 5000 is answered OK, and the limit is 904 MB | `do_slabs_adjust_mem_limit`, slabs.c:605 | [`process_memlimit_command`](https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e) | no, in the call chain | 8.0 s |
+| Redis 7.2.4 | a client that waits at most 5 seconds for news waits 8, because a message that is not for it starts its time anew | `blockForKeys`, blocked.c:373 | [`blockForKeys`](https://github.com/redis/redis/pull/13004) | yes | 8.8 s |
+| Redis 4.0.14 | after one EXEC with two commands in it, INFO says that EXEC was called three times | `call`, server.c:2263 | [`call`](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | yes | 7.5 s |
+| Mosquitto 2.0.16 | the broker tells a client that it may have 20 unfinished messages, and keeps a limit of 1 | `context__init`, context.c:86 | [`context__init`](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | yes | 7.4 s |
+
+It named the line that wrote the wrong value in 10 of 10. In 7 of 10 that line is in a function that the public fix changed; in the others the fix is further up, in the
+call chain that is printed with the line.
+
+### Every run of these ten, first tries too
+
+The two READMEs say how the lists were made and what the words mean. Each list was committed before whodunit had run on any of it, and by its rule the first
+run is the test on mistakes that whodunit did not know. The first run of the six, 23 December:
+
+| server | the mistake | the line whodunit named | the public fix changed | result | answer after |
+|---|---|---|---|---|---|
+| Redis 6.2.6 | DECRBY x -9223372036854775808 on a key that holds 100000 is answered with a number far below zero | `incrDecrCommand`, t_string.c:600 | [`decrbyCommand`](https://github.com/redis/redis/pull/9577) | writer only | 7.4 s |
+| Redis 7.2.6 | after an entry was deleted from a stream, XINFO GROUPS says that 3 entries are left to read; 2 are | `streamReplyWithRange`, t_stream.c:1708 | [`streamReplyWithRange`](https://github.com/redis/redis/pull/13338) | pass | 8.4 s |
+| Valkey 8.0.1 | after FUNCTION RESTORE ... REPLACE with the same library, INFO says that functions use less memory than before | none | [`functionsLibCtxClear`](https://github.com/valkey-io/valkey/pull/1255) | not named | - |
+| Mosquitto 2.1.4 | a client that got 20 queued messages of QoS 0 never gets a message of QoS 1 again: its send quota is used up | none | [`db__message_dequeue_first`](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706) | not named | - |
+| memcached 1.5.22 | stats counts every connection that was accepted as rejected | `drive_machine`, memcached.c:6732 | [`drive_machine`](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb) | pass | 8.3 s |
+| beanstalkd 1.4.6 | a job that is put with 0 seconds to run should get 1 second; stats-job says 0 | `make_job_with_id`, job.c:144 | [`dispatch_cmd`](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c) | writer only | 7.5 s |
+
+In the two not named the value had gone away and come back within a second; whodunit then learned to look for that. The second run came after it had also learned to
+name requests, the third after two more changes that the second had shown to be needed:
 
 | server | first run, the one that counts | second run | third run, on the final code | the request it named |
 |---|---|---|---|---|
@@ -67,6 +102,8 @@ the six came after whodunit had learned to name requests, the third after two mo
 | memcached 1.5.22 | pass, 8.3 s | not named | pass, 8.6 s | a new connection |
 | beanstalkd 1.4.6 | writer only, 7.5 s | writer only, 7.8 s | writer only, 8.2 s | `put 0 0 0 1 a` |
 
+The four, listed after those changes:
+
 | server | the mistake | the public fix changed | first run, the one that counts | second run | the line it named then | the request it named then |
 |---|---|---|---|---|---|---|
 | memcached 1.4.33 | cache_memlimit 5000 is answered OK, and the limit is 904 MB | [`process_memlimit_command`](https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e) | writer only | writer only, 8.0 s | `do_slabs_adjust_mem_limit`, slabs.c:605 | `cache_memlimit 5000` |
@@ -74,8 +111,27 @@ the six came after whodunit had learned to name requests, the third after two mo
 | Redis 4.0.14 | after one EXEC with two commands in it, INFO says that EXEC was called three times | [`call`](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | not named | pass, 7.5 s | `call`, server.c:2263 | `EXEC` |
 | Mosquitto 2.0.16 | the broker tells a client that it may have 20 unfinished messages, and keeps a limit of 1 | [`context__init`](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | not named | pass, 7.4 s | `context__init`, context.c:86 | a new connection |
 
-The first run of these four met a full storage pool: about thirty trial recordings in the same machine had left too little room, so the snapshots
-stopped before the mistake (16, 17) or never began (18). whodunit said so each time. The second run is the same program on a machine with room.
+In the first run of these four the storage pool of our machine was full of about thirty trial recordings, so the snapshots
+stopped before the mistake (16, 17) or never began (18); whodunit said so each time. The second run is the same program on a machine with room.
+
+## The six bugs it was built on
+
+What failed on these six while whodunit was built was mended, for any server and never for one bug. Ten rounds with the final code: a line in 60 of 60 runs,
+a wrong one in 0. So this says how it repeats itself on known cases. [history.md](history.md) has every try before that.
+
+| bug | the line whodunit named | the public fix changed | ten runs | the request | answer after, median | rr, one run |
+|---|---|---|---|---|---|---|
+| 1 | `dictGenericDelete`, dict.c:428 | `touchAllWatchedKeysInDb` | writer only 10 | `FLUSHALL`: right in 10 of 10 | 6.0 s | 24.9 s |
+| 2 | `lua_getfield`, lapi.c:552 | `evalGenericCommand` | writer only 10 | `EVAL`: right in 10 of 10 | 8.8 s | 25.2 s |
+| 3 | `net__socket_close`, net_mosq.c:252 | `net__socket_close` | pass 10 | `\xe0\x00`: right in 10 of 10 | 7.3 s | 6.2 s |
+| 4 | `spopWithCountCommand`, t_set.c:432 | `spopWithCountCommand` | pass 10 | `SPOP`: right in 10 of 10 | 9.0 s | 19.6 s |
+| 5 | `configSetCommand`, config.c:1059 | `configSetCommand` | pass 10 | `CONFIG`: right in 10 of 10 | 8.8 s | 26.5 s |
+| 6 | `sys_tree__update_clients`, sys_tree.c:84 | `sys_tree__update_clients` | pass 10 | none, it was a timer: right in 10 of 10 | 7.9 s | 10.0 s |
+
+In 1 and 2 the mistake is not where the value is written; the changed function is in the call chain.
+The traffic of each bug has one fixed seed, so ten runs repeat one sequence of requests. In all of them other clients read and
+write about 500 times a second, a rate at which rr keeps up as well. `bugs/` has the scripts, `results/six/` the output. rr's
+time is for one run; in 3, 4 and 6 it is told to run forwards to the condition, because backwards it took minutes.
 
 ## Does a copy end as the real server did?
 
@@ -114,8 +170,7 @@ Higher rates, 50 connections, the first eight windows of each recording:
 | on the host itself: plain | 175,644 | 173,110 | 1 ms |
 | on the host itself: rr 5.10.0 | 7,133 | 7,189 | 57 ms |
 
-"Every 1h" is the recording without any snapshot: it costs 35% of the SETs. A
-snapshot every second costs much more than its waits alone. We did not look into why. The longest wait is for one request.
+"Every 1h" is the recording without any snapshot. The longest wait is for one request.
 
 ## The planted bug
 
@@ -130,7 +185,7 @@ moments.
 
 ## rr and Undo
 
-rr 5.10.0 names the same lines as whodunit: in the planted bug, in the six bugs of [history.md](history.md) and in the ten minutes above. Its
+rr 5.10.0 names the same lines as whodunit: in the planted bug, in the six bugs it was built on and in the ten minutes above. Its
 recordings are smaller, and it needs no virtual machine. It runs one thread at a time and stops at each system call, which costs a server under
 load most of its speed. On the host itself, without the second level of virtualization, it is about five times as fast as in the machine (the last two rows of the table above).
 
