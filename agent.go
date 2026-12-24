@@ -74,15 +74,15 @@ func agentMain(args []string) error {
 		return err
 	}
 	a := &agent{token: token, page: openComeback()}
+	if a.udp, err = udpSocket(agentPort); err != nil { // before anything is changed that another agent and its server use
+		return fmt.Errorf("port %d: %w: does the server of an earlier recording still run here? Stop it first", agentPort, err)
+	}
 	a.carried, a.resumes = a.counts()
 	if a.seen, err = shared(lastFile); err != nil {
 		return err
 	}
 	if a.shim, err = makeShim(); err != nil {
 		return fmt.Errorf("the shim: %w", err)
-	}
-	if a.udp, err = udpSocket(agentPort); err != nil {
-		return err
 	}
 	if a.clock, err = clockWatch(); err != nil {
 		return err

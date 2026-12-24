@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -187,6 +188,56 @@ int main(void) {
 	}
 }
 
+// replayed gives the answers that one run of a server had to a second run under the debugger, as in a fork, while talk says the same to
+// both. It returns the writes of the number wrong, and all that the debugger said.
+func replayed(t *testing.T, in func(string) string, start func(uint32, ...string) (*shim, *exec.Cmd), how string, talk func(port string)) ([]write, string) {
+	os.WriteFile(in("watch.py"), []byte(watchScript), 0o600)
+	os.WriteFile(in("seen"), make([]byte, 8), 0o600)
+	was, c := start(modeRecord, "17377", how)
+	talk("17377")
+	c.Process.Kill()
+	s, c := start(modeFreeze, "17378", how)
+	time.Sleep(200 * time.Millisecond)
+	s.again(t, was)
+
+	v := variable{at: symbol(t, in("server"), "wrong"), size: 4}
+	os.WriteFile(in("watch.gdb"), []byte(v.commands(test{expression: v.place(false)}, in("watch.py"), in("area"), in("seen"))), 0o600)
+	log, _ := os.Create(in("watch.log"))
+	debugger := exec.Command("gdb", "-p", fmt.Sprint(c.Process.Pid), "-batch", "-x", in("watch.gdb"))
+	debugger.Stdout, debugger.Stderr = log, log
+	if err := debugger.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { debugger.Process.Kill(); debugger.Wait(); c.Process.Kill(); c.Wait() }() // the next run needs the port
+	said := func() string { b, _ := os.ReadFile(in("watch.log")); return string(b) }
+	for end := time.Now().Add(30 * time.Second); !strings.Contains(said(), "READY"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the debugger does not get ready:\n", said())
+		}
+	}
+	atomic.StoreUint32(&s.mode, modeReplay)
+	talk("17378")
+	if s.astray() != "" {
+		t.Fatal("the server left the recording: ", s.astray())
+	}
+	return parseWrites(said()), said()
+}
+
+// symbol is where a variable of a program lies.
+func symbol(t *testing.T, program, name string) uint64 {
+	f, err := elf.Open(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	symbols, _ := f.Symbols()
+	i := slices.IndexFunc(symbols, func(x elf.Symbol) bool { return x.Name == name })
+	if i < 0 {
+		t.Fatal(program, " has no ", name)
+	}
+	return symbols[i].Value
+}
+
 // Twenty clients ask at the same time. Then the same server gets the same answers again under the debugger, as in a fork, and
 // each write must be put down to the client whose request it was, or to nobody.
 func TestRequest(t *testing.T) {
@@ -194,8 +245,6 @@ func TestRequest(t *testing.T) {
 		t.Skip("no gdb here")
 	}
 	in, start := withShim(t, requestServer)
-	os.WriteFile(in("watch.py"), []byte(watchScript), 0o600)
-	os.WriteFile(in("seen"), make([]byte, 8), 0o600)
 	const clients, requests = 20, 30
 	special := map[int]string{7: "W41", 11: "T42", 15: "H43", 19: "B-1"} // client 7 says its word first, and 19 last
 	// Each client has an address of its own. They connect one by one, so each gets the same descriptor again.
@@ -238,48 +287,10 @@ func TestRequest(t *testing.T) {
 		time.Sleep(200 * time.Millisecond) // the other thread, and the server back in its wait
 	}
 
-	was, c := start(modeRecord, "17377")
-	talk("17377")
-	c.Process.Kill()
-	s, c := start(modeFreeze, "17378")
-	time.Sleep(200 * time.Millisecond)
-	s.again(t, was)
-
-	program, err := elf.Open(in("server"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := variable{size: 4}
-	symbols, _ := program.Symbols()
-	for _, x := range symbols {
-		if x.Name == "wrong" {
-			v.at = x.Value
-		}
-	}
-	os.WriteFile(in("watch.gdb"), []byte(v.commands(test{expression: v.place(false)}, in("watch.py"), in("area"), in("seen"))), 0o600)
-	log, _ := os.Create(in("watch.log"))
-	debugger := exec.Command("gdb", "-p", fmt.Sprint(c.Process.Pid), "-batch", "-x", in("watch.gdb"))
-	debugger.Stdout, debugger.Stderr = log, log
-	if err := debugger.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { debugger.Process.Kill(); debugger.Wait() }()
-	said := func() string { b, _ := os.ReadFile(in("watch.log")); return string(b) }
-	for end := time.Now().Add(30 * time.Second); !strings.Contains(said(), "READY"); time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("the debugger does not get ready:\n", said())
-		}
-	}
-	atomic.StoreUint32(&s.mode, modeReplay)
-	talk("17378")
-	if s.astray() != "" {
-		t.Fatal("the server left the recording: ", s.astray())
-	}
-
+	all, said := replayed(t, in, start, "", talk)
 	want := map[uint64]string{41: "\"W41\" from 127.0.0.17:", 42: "", 43: ""}
-	all := parseWrites(said())
 	if len(all) < len(want)+20 {
-		t.Fatalf("%d writes:\n%s", len(all), said())
+		t.Fatalf("%d writes:\n%s", len(all), said)
 	}
 	for i, w := range all {
 		if i >= len(want) { // by both threads: either the value and the function belong together, or it says that this is not known
@@ -294,7 +305,164 @@ func TestRequest(t *testing.T) {
 		}
 		t.Log(w.value, w.line(), got, w.why)
 		if expect := want[w.value]; !strings.HasPrefix(got, expect) || (got == "") != (expect == "") || (got == "") != (w.why != "") || w.both {
-			t.Errorf("%d was written for %q (%s), not for %q\n%s", w.value, got, w.why, expect, said())
+			t.Errorf("%d was written for %q (%s), not for %q\n%s", w.value, got, w.why, expect, said)
 		}
+		if !strings.Contains(w.line(), "server.c:") { // atoi is put into it from a header of the system
+			t.Errorf("%d was written by %s", w.value, w.line())
+		}
+	}
+}
+
+// What these waits answer is not recorded, but a timer's write after one of them must not be put down to the last request.
+func TestOtherWaits(t *testing.T) {
+	if _, err := exec.LookPath("gdb"); err != nil {
+		t.Skip("no gdb here")
+	}
+	in, start := withShim(t, `#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <poll.h>
+#include <stdlib.h>
+#include <sys/epoll.h>
+#include <sys/prctl.h>
+#include <sys/select.h>
+#include <time.h>
+#include <unistd.h>
+int wrong;
+static long last;
+static long ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+__attribute__((noinline)) static void timer(long now) { if (now - last > 60) wrong++, last = now; }
+__attribute__((noinline)) static void serve(int fd) {
+  char b[64];
+  if (read(fd, b, sizeof b) <= 0) exit(0);
+  if (write(fd, "+", 1) != 1) exit(1);
+}
+int main(int argc, char **argv) {
+  struct sockaddr_in at = {.sin_family = AF_INET, .sin_port = htons(atoi(argv[1])), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  int l = socket(AF_INET, SOCK_STREAM, 0), one = 1;
+  prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY);
+  setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+  if (bind(l, (void *)&at, sizeof at) || listen(l, 64)) return 1;
+  last = ms();
+  int c = accept(l, 0, 0), e = epoll_create1(0);
+  struct epoll_event ev = {.events = EPOLLIN}, got;
+  epoll_ctl(e, EPOLL_CTL_ADD, c, &ev);
+  for (;;) {
+    struct pollfd p = {c, POLLIN, 0};
+    struct timespec most = {5, 0};
+    fd_set s;
+    FD_ZERO(&s);
+    FD_SET(c, &s);
+    if ((argv[2][0] == 's' ? select(c + 1, &s, 0, 0, 0) : argv[2][0] == 'p' ? pselect(c + 1, &s, 0, 0, &most, 0) :
+         argv[2][0] == 'o' ? ppoll(&p, 1, &most, 0) : epoll_pwait2(e, &got, 1, &most, 0)) != 1 || most.tv_sec != 5) return 1;
+    timer(ms());
+    serve(c);
+  }
+}`)
+	for _, how := range []string{"select", "pselect", "other: ppoll", "epoll_pwait2"} {
+		all, said := replayed(t, in, start, how, func(port string) {
+			var c net.Conn
+			var err error
+			for range 100 {
+				if c, err = net.Dial("tcp", "127.0.0.1:"+port); err == nil {
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.SetDeadline(time.Now().Add(20 * time.Second))
+			for n := range 40 {
+				fmt.Fprintf(c, "GET %d", n)
+				if _, err := io.ReadFull(c, make([]byte, 1)); err != nil {
+					t.Fatal(how, ": ", err)
+				}
+				time.Sleep(4 * time.Millisecond)
+			}
+		})
+		if len(all) == 0 {
+			t.Fatalf("%s: no write\n%s", how, said)
+		}
+		for _, w := range all {
+			if w.input != nil || w.why == "" || !strings.HasPrefix(w.line(), "timer at ") {
+				t.Errorf("%s: %d was written by %s for %+v", how, w.value, w.line(), w.input)
+			}
+		}
+	}
+}
+
+// Names with spaces in them: each write is put down to its own function and line, and not to the caller.
+func TestCpp(t *testing.T) {
+	for _, tool := range []string{"gdb", "g++"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip("no ", tool, " here")
+		}
+	}
+	dir := t.TempDir()
+	in := func(name string) string { return filepath.Join(dir, name) }
+	os.WriteFile(in("stats.cpp"), []byte(`struct Stats { long total, calls; void add(int a, int b); };
+Stats stats;
+__attribute__((noinline)) void Stats::add(int a, int b) {
+  total = a * 7L + b;
+  calls++;
+}
+namespace {
+__attribute__((noinline)) void hidden(long x) {
+  stats.total = x;
+  stats.calls++;
+}
+}
+template <class A, class B> __attribute__((noinline)) void sum(A a, B b) {
+  stats.total = a + b;
+  stats.calls++;
+}
+int main(int argc, char **argv) {
+  stats.add(argc, 2);
+  hidden(argc * 3L);
+  sum<long, unsigned long>(argc, 5);
+  return stats.calls > 100;
+}
+`), 0o600)
+	if out, err := exec.Command("g++", "-g", "-O1", "-no-pie", "-o", in("stats"), in("stats.cpp")).CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	v := variable{at: symbol(t, in("stats"), "stats"), size: 8, signed: true}
+	os.WriteFile(in("watch.py"), []byte(watchScript), 0o600)
+	os.WriteFile(in("seen"), make([]byte, 8), 0o600)
+	os.WriteFile(in("watch.gdb"), []byte(v.commands(test{expression: v.place(false)}, in("watch.py"), in("area"), in("seen"))), 0o600)
+	out, _ := exec.Command("gdb", "-batch", "-ex", "break main", "-ex", "run", "-ex", "delete", "-x", in("watch.gdb"), in("stats")).CombinedOutput()
+	var got []string
+	for _, w := range parseWrites(string(out)) {
+		got = append(got, strings.Replace(w.line(), dir+"/", "", 1))
+	}
+	if want := []string{"Stats::add at stats.cpp:4", "(anonymous namespace)::hidden at stats.cpp:9", "sum<long, unsigned long> at stats.cpp:14"}; !slices.Equal(got, want) {
+		t.Fatalf("%q, not %q\n%s", got, want, out)
+	}
+}
+
+// The debugger's word on a variable, with a pretend vx that runs in this machine what is for the other. A number with a fraction is refused.
+func TestFind(t *testing.T) {
+	if _, err := exec.LookPath("gdb"); err != nil {
+		t.Skip("no gdb here")
+	}
+	in, start := withShim(t, `#include <sys/prctl.h>
+#include <unistd.h>
+long count = -7;
+double load = 1.5;
+int main(void) { prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY); for (;;) pause(); }`)
+	_, c := start(modeRecord)
+	os.WriteFile(in("pid"), []byte(fmt.Sprintln(c.Process.Pid)), 0o600)
+	os.WriteFile(in("vx"), []byte(`#!/bin/bash
+while [ "$1" != -- ]; do shift; done; shift
+exec "${@//\/run\/whodunit/${0%/*}}"
+`), 0o755)
+	t.Setenv("PATH", in("")+":"+os.Getenv("PATH"))
+	time.Sleep(200 * time.Millisecond)
+	f := &fork{id: "a fork"}
+	if v, _, err := f.find("count", false); err != nil || v.at != symbol(t, in("server"), "count") || v.size != 8 || !v.signed {
+		t.Errorf("%+v %v", v, err)
+	}
+	if v, _, err := f.find("load", false); err == nil || !strings.Contains(err.Error(), "a number with a fraction") {
+		t.Errorf("%+v %v", v, err)
 	}
 }

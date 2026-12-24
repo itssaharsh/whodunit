@@ -178,10 +178,13 @@ func sweep(points []place) {
 	}
 }
 
-// sweepWhenStopped is for Ctrl-C and kill: they end a question, and its forks must go with it.
+// sweepWhenStopped is for Ctrl-C, kill and a terminal that is closed: they end a question, and its forks must go with it.
 func sweepWhenStopped(points []place) {
 	told := make(chan os.Signal, 1)
 	signal.Notify(told, os.Interrupt, syscall.SIGTERM)
+	if !signal.Ignored(syscall.SIGHUP) { // nohup
+		signal.Notify(told, syscall.SIGHUP)
+	}
 	go func() {
 		<-told
 		changing.Lock()

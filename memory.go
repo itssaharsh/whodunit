@@ -37,6 +37,9 @@ const (
 	nextAnswer = "what the kernel had already put down for a call that had not come back: it belongs after the snapshot"
 )
 
+// ours is true for the shim's file and its area, and not for a server that lies in a directory called whodunit.
+func ours(path string) bool { return path == shimFile || path == shimArea }
+
 // layout lists the server's writable regions, what to leave out of them, and how many bytes the shim itself has mapped.
 func layout() (all []region, left []span, own int, err error) {
 	b, err := os.ReadFile(pidFile)
@@ -84,7 +87,7 @@ func layout() (all []region, left []span, own int, err error) {
 		}
 		var r region
 		fmt.Sscanf(f[0], "%x-%x", &r.From, &r.To)
-		if len(f) > 5 && strings.Contains(f[5], "/whodunit") {
+		if len(f) > 5 && ours(f[5]) {
 			own += int(r.To - r.From)
 			continue
 		}

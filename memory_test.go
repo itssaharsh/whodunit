@@ -41,3 +41,10 @@ func TestCompare(t *testing.T) {
 		t.Fatal("a region that grew was not seen")
 	}
 }
+
+// A server in a directory with the tool's name is not the tool.
+func TestOurs(t *testing.T) {
+	if !ours(shimFile) || !ours(shimArea) || ours("/root/whodunit/server") {
+		t.Fatal("what is left out as the shim's is not the shim's")
+	}
+}

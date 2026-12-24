@@ -24,6 +24,7 @@
 #include <sys/epoll.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -465,6 +466,35 @@ static int poll_(uint32_t m, struct pollfd *p, nfds_t n, int timeout) {
 }
 EXPORT(int, poll)(struct pollfd *p, nfds_t n, int timeout) { return poll_(enter(), p, n, timeout); }
 EXPORT(int, __poll_chk)(struct pollfd *p, nfds_t n, int timeout, size_t size) { return poll_(enter(), p, n, timeout); }
+/* What these answer is not recorded, but a fork notes that the thread has waited: else the debugger would take a timer's write for
+ * the last request's. The note stands after all that was read before the wait. */
+static int only_wait(uint32_t m, long call, long a, long b, long c, long d, long e, long f) {
+  if (m != OFF) block();
+  long r = sys(call, a, b, c, d, e, f);
+  if (m == OFF) return (int)ret(r);
+  while ((m = mode()) == FREEZE) await_agent();
+  __atomic_store_n(&self->parked, 0, __ATOMIC_RELEASE);
+  if (m == REPLAY) jot(WAIT, 'o', self->pos + 1, 0, 0, 0);
+  return (int)ret(r);
+}
+EXPORT(int, select)(int n, fd_set *r, fd_set *w, fd_set *x, struct timeval *t) {
+  return only_wait(enter(), SYS_select, n, (long)r, (long)w, (long)x, (long)t, 0);
+}
+EXPORT(int, pselect)(int n, fd_set *r, fd_set *w, fd_set *x, const struct timespec *t, const sigset_t *mask) {
+  uint32_t m = enter();
+  struct timespec most = t ? *t : (struct timespec){0, 0}; /* the kernel writes what is left of it */
+  long how[] = {(long)mask, 8};
+  return only_wait(m, SYS_pselect6, n, (long)r, (long)w, (long)x, t ? (long)&most : 0, (long)how);
+}
+static int ppoll_(uint32_t m, struct pollfd *p, nfds_t n, const struct timespec *t, const sigset_t *mask) {
+  struct timespec most = t ? *t : (struct timespec){0, 0};
+  return only_wait(m, SYS_ppoll, (long)p, (long)n, t ? (long)&most : 0, (long)mask, 8, 0);
+}
+EXPORT(int, ppoll)(struct pollfd *p, nfds_t n, const struct timespec *t, const sigset_t *mask) { return ppoll_(enter(), p, n, t, mask); }
+EXPORT(int, __ppoll_chk)(struct pollfd *p, nfds_t n, const struct timespec *t, const sigset_t *mask, size_t size) { return ppoll_(enter(), p, n, t, mask); }
+EXPORT(int, epoll_pwait2)(int fd, struct epoll_event *ev, int most, const struct timespec *t, const sigset_t *mask) {
+  return only_wait(enter(), SYS_epoll_pwait2, fd, (long)ev, most, (long)t, (long)mask, 8);
+}
 
 /* What is read. Of a socket only the length is written down, since its bytes are in the packets. Of anything else
  * (a file under /proc, the random device, a pipe) the bytes are kept too. */

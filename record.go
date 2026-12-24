@@ -87,6 +87,7 @@ type recorder struct {
 	acked    map[uint64]uint64
 	asked    uint64      // how often the gate was asked to shut
 	failed   int         // how many captures in a row virtax did not take: it may be out of layers
+	crowded  bool        // it has been said that the server has had as many threads as are recorded
 	late     bool        // the gate opened before the capture came: the point is not at the place it was meant for
 	ended    chan uint64 // the server dies of this signal, or has ended (0)
 	shutAt   time.Time
@@ -322,6 +323,10 @@ func recordMain(args []string) error {
 	if err != nil {
 		return err
 	}
+	tun, err := openTUN(worldSide) // before the server starts: without root it would run for nothing
+	if err != nil {
+		return err
+	}
 	if err := startAgent(rec); err != nil {
 		return err
 	}
@@ -333,15 +338,12 @@ func recordMain(args []string) error {
 	if err := rec.save(); err != nil {
 		return err
 	}
-	r := &recorder{token: rec.Token, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, rec: rec, limit: int64(*limit * 1e9), ended: make(chan uint64, 1), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
+	r := &recorder{token: rec.Token, tun: tun, to: &unix.SockaddrInet4{Port: agentPort, Addr: [4]byte(net.ParseIP(address).To4())}, rec: rec, limit: int64(*limit * 1e9), ended: make(chan uint64, 1), heardTo: map[uint64]uint64{}, acked: map[uint64]uint64{}}
 	if err := r.turn(); err != nil {
 		return err
 	}
 	defer func() { r.file.Close() }()
 	if r.udp, err = udpSocket(0); err != nil {
-		return err
-	}
-	if r.tun, err = openTUN(worldSide); err != nil {
 		return err
 	}
 	hello, err := ask(c, rec.Token, message{kind: 'Q'}, 'R', 5*time.Second)
@@ -517,6 +519,10 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	}
 	if len(here.At) == 0 {
 		fmt.Fprintln(os.Stderr, "whodunit: the server did not load the shim (is it a static program?): no answer about it can be proven")
+	}
+	if len(here.At) == shimSlots && !r.crowded {
+		r.crowded = true
+		fmt.Fprintf(os.Stderr, "whodunit: the server has had %d threads, the most that are recorded. What later ones are told is not recorded: where it matters a replay ends differently, and then no line is named\n", shimSlots)
 	}
 	body, _ := json.Marshal(here)
 	r.mu.Lock()

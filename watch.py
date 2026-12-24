@@ -92,7 +92,7 @@ def wrote():
     while block and not block.function:
         block = block.superblock
     if at.symtab and block:
-        print("AT %s %s:%d" % (block.function.print_name, at.symtab.filename, at.line))
+        print("AT %s\t%s:%d" % (block.function.print_name, at.symtab.filename, at.line))
     if not alone():
         print("BOTH")
     try:

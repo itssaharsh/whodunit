@@ -176,3 +176,21 @@ func TestChapters(t *testing.T) {
 	}
 	t.Fatal("it never started over; the most layers were", layers)
 }
+
+// Without root there is no device and no recording. That must come out before the server is started in the machine.
+func TestNoDevice(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can make the device")
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "vx"), []byte("#!/bin/sh\n"+`echo "$*" >> "${0%/*}/did"; echo '{"address": "10.64.0.2"}'`+"\n"), 0o755)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	err := recordMain([]string{"-machine", "mch_1", "-dir", filepath.Join(dir, "recording"), "--", "server"})
+	did, _ := os.ReadFile(filepath.Join(dir, "did"))
+	if err == nil || string(did) != "machine get mch_1 --json\n" {
+		t.Fatalf("%v; vx was told %q", err, did)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "recording")); err == nil {
+		t.Fatal("it left a recording")
+	}
+}

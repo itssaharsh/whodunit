@@ -258,11 +258,35 @@ func TestPlaceOfWrite(t *testing.T) {
 	one := func(at, frame string) string {
 		return parseWrites("WRITE 1\nGIVEN 2\nAT " + at + "\n" + frame + "\nEND\n")[0].line()
 	}
-	if s := one("close_it ../lib/net.c:252", "#0  close_it (m=0x5) at ../lib/net.c:256"); s != "close_it at ../lib/net.c:252" {
+	if s := one("close_it\t../lib/net.c:252", "#0  close_it (m=0x5) at ../lib/net.c:256"); s != "close_it at ../lib/net.c:252" {
 		t.Fatal(s)
 	}
-	if s := one("small net.c:9", "#0  0x01 in big (m=0x5) at net.c:80"); s != "small at net.c:9" {
+	if s := one("small\tnet.c:9", "#0  0x01 in big (m=0x5) at net.c:80"); s != "small at net.c:9" {
 		t.Fatal(s)
+	}
+	if s := one("Stats::add(int, int)\tstats.cpp:8", "#0  Stats::add (this=0x5, a=41, b=2) at stats.cpp:9"); s != "Stats::add at stats.cpp:8" {
+		t.Fatal(s)
+	}
+	if s := one("atoi\t/usr/include/stdlib.h:483", "#0  handle (b=0x5) at server.c:9"); s != "handle at server.c:9" {
+		t.Fatal(s)
+	}
+}
+
+// Who gave it the value it has? The last one who did, and not one who did so before it was changed again.
+func TestLately(t *testing.T) {
+	is := func(from ...int) func(int) (bool, error) { // it holds from the first on, not from the second on, and so on
+		return func(i int) (bool, error) {
+			n, _ := slices.BinarySearch(from, i+1)
+			return n%2 == 1, nil
+		}
+	}
+	for _, c := range []struct {
+		from []int
+		want int
+	}{{[]int{12, 20, 27}, 27}, {[]int{1}, 1}, {[]int{29}, 29}, {[]int{17}, 17}, {[]int{3, 26, 28}, 28}} {
+		if low, high, err := lately(0, 29, is(c.from...)); err != nil || high != c.want || low != high-1 {
+			t.Errorf("%v: between %d and %d (%v)", c.from, low, high, err)
+		}
 	}
 }
 
@@ -332,10 +356,13 @@ func TestUntil(t *testing.T) {
 func TestWithout(t *testing.T) {
 	other := packet(ack, 7, 7, "SET")
 	other[20]++ // another port
-	log := []entry{{'I', 0, 11, 0, packet(ack, 1, 1, "SPOP")}, {'E', 1, 11, 5, reply(ack, 1, 5, "+OK")}, {'I', 2, 12, 0, other}, {'X', 3, 0, 0, []byte("answer")}, {'I', 4, 13, 0, packet(ack, 5, 4, "")}, {'I', 5, 14, 0, other}}
+	toOther := reply(ack, 7, 10, "+OK")
+	toOther[22]++
+	log := []entry{{'I', 0, 11, 0, packet(ack, 1, 1, "SPOP")}, {'E', 1, 11, 5, reply(ack, 1, 5, "+OK")}, {'I', 2, 12, 0, other}, {'X', 3, 0, 0, []byte("answer")}, {'I', 4, 13, 0, packet(ack, 5, 4, "")},
+		{'E', 4, 12, 6, toOther}, {'I', 5, 14, 0, other}} // the server said the last word before it was given number 13
 	s, _ := parse(log[0].body, false)
 	w, gone := (&window{from: place{n: 10}, to: place{n: 14, stop: stop{standing: standing{At: []uint64{6}}}}, log: log}).without([6]byte{s.addr[0], s.addr[1], s.addr[2], s.addr[3], byte(s.port >> 8), byte(s.port)})
-	if gone != 2 || w.to.n != 12 || len(w.to.At) != 0 || len(w.log) != 2 || w.log[0].n != 11 || w.log[1].n != 12 {
+	if gone != 2 || w.to.n != 12 || len(w.to.At) != 0 || len(w.log) != 3 || w.log[0].n != 11 || w.log[1].n != 11 || w.log[2].n != 12 {
 		t.Fatalf("%d left out: %+v", gone, w)
 	}
 }

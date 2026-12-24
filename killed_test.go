@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -64,6 +66,87 @@ int main(void) { struct timespec t; if (!mallinfo2().arena) return 1; for (;;) {
 	}
 }
 
+// pretendVx has a server, a fork and a disk of the point pnt_1, and things of others. What else it is told it writes down in "did".
+func pretendVx(t *testing.T, dir string) {
+	os.WriteFile(filepath.Join(dir, "vx"), []byte(`#!/bin/sh
+case "$*" in
+"machine list --json") echo '{"machines":[{"id":"server","name":"base","labels":{}},{"id":"fork","labels":{"whodunit":"pnt_1"}},{"id":"other","labels":{"whodunit":"pnt_9"}}]}' ;;
+"disk list --json") echo '{"disks":[{"id":"half","labels":{"whodunit":"pnt_1"}},{"id":"theirs"}]}' ;;
+"point list --label whodunit=mine --json") echo '{"points":[{"id":"pnt_1"},{"id":"pnt_2"}]}' ;;
+*) echo "$*" >> "${0%/*}/did" ;;
+esac
+`), 0o755)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+}
+
+// The first server still has the shim loaded when a second recording brings its own.
+func TestSecondShim(t *testing.T) {
+	in, start := withShim(t, `#include <time.h>
+#include <unistd.h>
+int main(void) { struct timespec t; for (;;) { clock_gettime(CLOCK_REALTIME, &t); usleep(1000); } }`)
+	s, c := start(modeRecord)
+	time.Sleep(200 * time.Millisecond)
+	same, _ := os.ReadFile(in("shim.so"))
+	if err := replace(in("shim.so"), same); err != nil {
+		t.Fatal(err)
+	}
+	was := s.positions()
+	time.Sleep(200 * time.Millisecond)
+	if now := s.positions(); len(was) != 1 || now[0] <= was[0] || c.Process.Signal(syscall.Signal(0)) != nil {
+		t.Fatal("the first server stands still or is dead: ", was, now)
+	}
+}
+
+// machine.sh fails at its last step: what it had made is gone again.
+func TestMachineFails(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("no jq here")
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "vx"), []byte(`#!/bin/sh
+echo "$1 $2 $3" >> "${0%/*}/did"
+case "$1 $2" in
+"machine exec") exit 1 ;;
+*) echo "{\"id\": \"$1\"}" ;;
+esac
+`), 0o755)
+	c := exec.Command("./machine.sh")
+	c.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	out, err := c.Output()
+	did, _ := os.ReadFile(filepath.Join(dir, "did"))
+	if err == nil || len(out) != 0 || !strings.HasSuffix(string(did), "machine exec machine\nmachine stop machine\nmachine remove machine\nnetwork remove network\n") {
+		t.Fatalf("%v, it printed %q and did\n%s", err, out, did)
+	}
+}
+
+// A terminal that is closed ends a question, and its forks go with it.
+func TestHangup(t *testing.T) {
+	if os.Getenv("HANGUP") != "" {
+		sweepWhenStopped([]place{{stop: stop{ID: "pnt_1"}}})
+		os.Stdout.WriteString("ready\n")
+		time.Sleep(20 * time.Second)
+		return
+	}
+	if signal.Ignored(syscall.SIGHUP) {
+		t.Skip("run with nohup")
+	}
+	dir := t.TempDir()
+	pretendVx(t, dir)
+	c := exec.Command(os.Args[0], "-test.run=^TestHangup$")
+	c.Env = append(os.Environ(), "HANGUP=yes")
+	out, _ := c.StdoutPipe()
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	out.Read(make([]byte, 6))
+	c.Process.Signal(syscall.SIGHUP)
+	c.Wait()
+	did, _ := os.ReadFile(filepath.Join(dir, "did"))
+	if want := "machine stop fork --force --wait\nmachine remove fork --disks boot\ndisk remove half\n"; string(did) != want {
+		t.Errorf("it did %q, not %q", did, want)
+	}
+}
+
 // forget takes with it what killed programs left, and nothing of anybody else's.
 func TestForgetTakesAll(t *testing.T) {
 	dir := t.TempDir()
@@ -75,15 +158,7 @@ func TestForgetTakesAll(t *testing.T) {
 	body, _ := json.Marshal(stop{ID: "pnt_1"})
 	entry{'P', 1, 0, 0, body}.write(f)
 	f.Close()
-	os.WriteFile(filepath.Join(dir, "vx"), []byte(`#!/bin/sh
-case "$*" in
-"machine list --json") echo '{"machines":[{"id":"server","name":"base","labels":{}},{"id":"fork","labels":{"whodunit":"pnt_1"}},{"id":"other","labels":{"whodunit":"pnt_9"}}]}' ;;
-"disk list --json") echo '{"disks":[{"id":"half","labels":{"whodunit":"pnt_1"}},{"id":"theirs"}]}' ;;
-"point list --label whodunit=mine --json") echo '{"points":[{"id":"pnt_1"},{"id":"pnt_2"}]}' ;;
-*) echo "$*" >> "${0%/*}/did" ;;
-esac
-`), 0o755)
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	pretendVx(t, dir)
 	if err := forgetMain([]string{"-dir", rec.dir}); err != nil {
 		t.Fatal(err)
 	}

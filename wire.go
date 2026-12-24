@@ -266,6 +266,7 @@ func between(log func(func(entry)) error, from, to place) (*window, error) {
 func (w *window) without(who [6]byte) (*window, uint64) {
 	left, gone := &window{from: w.from, to: w.to, sides: maps.Clone(w.sides), free: true}, uint64(0)
 	left.to.At = nil
+	var out []uint64 // the numbers of the packets that are left out
 	for _, x := range w.log {
 		if x.kind == 'X' {
 			continue
@@ -274,10 +275,12 @@ func (w *window) without(who [6]byte) (*window, uint64) {
 		if ok && s.addr == [4]byte(who[:4]) && s.port == binary.BigEndian.Uint16(who[4:]) {
 			if x.kind == 'I' {
 				gone++
+				out = append(out, x.n)
 			}
 			continue
 		}
-		x.n -= gone
+		before, _ := slices.BinarySearch(out, x.n+1) // the server can have said this before it was given the last of them
+		x.n -= uint64(before)
 		left.log = append(left.log, x)
 	}
 	left.to.n -= gone

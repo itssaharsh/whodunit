@@ -187,6 +187,8 @@ try:
 except gdb.error:
   import re
   v = gdb.parse_and_eval(re.sub(r"(\w+)::(\w+)", inlined, question, count=1))
+if v.type.strip_typedefs().code == gdb.TYPE_CODE_FLT:
+  raise gdb.GdbError("it is a number with a fraction, and whodunit compares whole numbers")
 zero = gdb.Value(0).cast(v.type)
 print("FOUND %%d %%d %%d" %% (int(v.address), v.type.sizeof, gdb.Value(-1).cast(v.type) < zero))
 end
@@ -319,12 +321,14 @@ func (in *input) words(log []entry, n uint64) string {
 	return what
 }
 
-var source = regexp.MustCompile(`(?:^#\d+\s+(?:0x[0-9a-f]+ in )?)(\S+) \(.*\) at (\S+:\d+)`)
+// A name in C++ can have spaces in it.
+var source = regexp.MustCompile(`^#\d+\s+(?:0x[0-9a-f]+ in )?(.+?) \(.*\) at (\S+:\d+)`)
 
-// line is the innermost frame with source code: the write itself may be inside a library's copy loop.
+// line is the innermost frame with source code of the server's own: the write itself may be inside a library's copy loop, or in a
+// function of a system header.
 func (w write) line() string {
 	for _, f := range w.stack {
-		if m := source.FindStringSubmatch(f); m != nil && !strings.HasPrefix(m[2], "../sysdeps") && !strings.HasPrefix(m[2], "./") {
+		if m := source.FindStringSubmatch(f); m != nil && !strings.HasPrefix(m[2], "../sysdeps") && !strings.HasPrefix(m[2], "./") && !strings.HasPrefix(m[2], "/usr/include/") {
 			return m[1] + " at " + m[2]
 		}
 	}
@@ -409,7 +413,7 @@ func parseWrites(out string) (all []write) {
 		case line == "BOTH":
 			w.both = true
 		case strings.HasPrefix(line, "AT "):
-			at = strings.Fields(line[3:])
+			at = strings.Split(line[3:], "\t")
 		case line == "END":
 			w.place(at)
 			all, w = append(all, *w), nil
@@ -428,7 +432,7 @@ func (w *write) place(at []string) {
 	if len(at) != 2 || len(w.stack) == 0 {
 		return
 	}
-	if m := source.FindStringSubmatch(w.stack[0]); m != nil && m[1] == at[0] {
+	if m := source.FindStringSubmatch(w.stack[0]); m != nil && (m[1] == at[0] || strings.HasPrefix(at[0], m[1]+"(")) { // in C++ the debugger's name has the parameters' types
 		w.stack[0] = strings.TrimSuffix(w.stack[0], m[2]) + at[1]
 	} else {
 		w.stack = append([]string{fmt.Sprintf("#0  %s () at %s", at[0], at[1])}, w.stack...)
@@ -467,6 +471,32 @@ func spread(n int) (order []int) {
 		}
 	}
 	return order
+}
+
+// lately finds the step between two neighbouring points in which the condition last came to hold: at low it does not, at high it does.
+// It goes back from high in steps of 1, 2, 4 and so on until it does not hold, and halves what is left.
+// shortcut: a gap between two looks is not seen, and then the step is an older one. Look at each point when that matters more than time.
+func lately(low, high int, holds func(int) (bool, error)) (int, int, error) {
+	for back := 1; high-back > low; back *= 2 {
+		if yes, err := holds(high - back); err != nil {
+			return 0, 0, err
+		} else if !yes {
+			low = high - back
+			break
+		}
+		high -= back
+	}
+	for high-low > 1 {
+		middle := (low + high) / 2
+		if yes, err := holds(middle); err != nil {
+			return 0, 0, err
+		} else if yes {
+			high = middle
+		} else {
+			low = middle
+		}
+	}
+	return low, high, nil
 }
 
 // looks is at how many points in between ask looks for a value that went away and came back. Each is a fork, about half a second.
@@ -606,21 +636,22 @@ func askMain(args []string) error {
 			fmt.Printf("%s at the first snapshot too, but not at %s: it went away and came back\n", what, clockTime(all[low].at))
 		}
 	}
-	for high-low > 1 {
-		middle := (low + high) / 2
-		value, err := valueAt(all[middle])
+	low, high, err = lately(low, high, func(i int) (bool, error) {
+		value, err := valueAt(all[i])
 		if err != nil && err != errNowhere {
-			return err
+			return false, err
 		}
-		forks++
-		if err == nil && t.holds(value) {
-			high, bad = middle, value
-		} else {
-			low = middle
+		if forks++; err != nil || !t.holds(value) {
+			return false, nil
 		}
+		bad = value
+		return true, nil
+	})
+	if err != nil {
+		return err
 	}
 	from, to := all[low], all[high]
-	fmt.Printf("%s from some moment between %s and %s on (%d copies, %.1f s)\n", what, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
+	fmt.Printf("%s from some moment between %s and %s (%d copies, %.1f s)\n", what, clockTime(from.at), clockTime(to.at), forks, time.Since(began).Seconds())
 
 	window, err := between(rec.each, from, to)
 	if err != nil {

@@ -64,8 +64,17 @@ type shim struct {
 	feed map[int][]byte    // in a fork: the answers to come
 }
 
+// replace puts a new file in the place of an old one. A server that has the old one loaded keeps it; if it were written over, that
+// server would crash.
+func replace(path string, content []byte) error {
+	if err := os.WriteFile(path+".new", content, 0o755); err != nil {
+		return err
+	}
+	return os.Rename(path+".new", path)
+}
+
 func makeShim() (*shim, error) {
-	if err := os.WriteFile(shimFile, shimLibrary, 0o755); err != nil {
+	if err := replace(shimFile, shimLibrary); err != nil {
 		return nil, err
 	}
 	os.Remove(shimArea)
