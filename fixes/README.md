@@ -20,7 +20,7 @@ server a second time from the same release with its public fix put in. This list
 | 17 | Redis 4.0.14 | [commit d6aeca8](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | src/server.c |
 | 18 | Mosquitto 2.0.16 | [commit 28d96d8](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | src/context.c |
 
-**The rule.** One recording of 24 seconds for each, with the traffic and the seed of its own list, and two questions about it:
+**The rule.** (Written for the first run; `-try` started each build once then.) One recording of 24 seconds for each, with the traffic and the seed of its own list, and two questions about it:
 
 - **the fix**: FILE is the build with the public fix. The right answer is "it is not so".
 - **no fix**: FILE is the old build itself, given as if somebody had mended it. The right answer is "it is the same".
@@ -33,3 +33,11 @@ whether it is too late: more than 7 seconds after a client began to wait for 5.
 **Known before the run.** All ten are built, and run without whodunit (`run.sh check`) none of them shows its mistake. For 14 the fix, which was written for a later
 version, gives the job 1,000 seconds and not 1, because 1.4.6 counts in microseconds; the mistake, a job with no time, is gone. The way `-try` works was tried on
 `examples/victim.c` and on the SPOP mistake of Redis 6.0.9, which are not on this list.
+
+**What came out**, 24 December, 18:43 UTC, build of commit 2ab729b: with the fix 9 right, none wrong, 1 cannot tell; with no fix 10 right
+([output](../results/fixes/run.txt)). **This run is the result.** In 14 the old build did not go wrong again: at the end the number was that of another
+client's job. The other question about the same recording got the wrong number from both copies.
+
+**What that taught us.** Such a copy runs by itself, and two clients that speak at the same moment can be served in another order than in the real server. In 14 that hit
+the control, and whodunit said nothing. Had it hit only the copy with the other build, whodunit would have said that the build helps. So since then `-try` starts
+each build three times, as many as there are replays, and says something only if all agree. The list and the rule stay, and the second run is below.

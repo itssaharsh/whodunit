@@ -99,6 +99,25 @@ def ten():
 ASKED = {"1": "FLUSHALL", "2": "EVAL", "3": r'"\xe0\x00"', "4": "SPOP", "5": "CONFIG", "6": None}
 FIXED = {"1": "touchAllWatchedKeysInDb", "2": "evalGenericCommand", "3": "net__socket_close", "4": "spopWithCountCommand", "5": "configSetCommand", "6": "sys_tree__update_clients"}
 
+def fixes():
+    known = {c["id"]: c for where in ("unseen", "fresh") for c in json.load(open(os.path.join(top, where, "list.json")))}
+    for title, name in (("Does the fix help? The first run, the one that counts: each build started once", "fixes/run.txt"), ("The same again, each build started three times", "fixes/second.txt")):
+        if not os.path.exists(os.path.join(here, name)):
+            continue
+        rows, tally = [], {}
+        for m, text in parts(read(name), r"^== case (\d+): .*$"):
+            c, row = known[int(m[1])], []
+            for build, right in (("with-the-fix", "is not so"), ("without-it", "is the same")):
+                said = next((t for a, t in parts(text, r"^\$ whodunit ask -try \./(\S+) .*$") if a[1] == build), "")
+                old, new = ("; ".join(dict.fromkeys(re.findall(r"^(?:run \d: )?with %s it is (.*)$" % b, said, re.M))) or "-" for b in ("the old build", r"\./" + build))
+                says = re.search(r"^so with \./\S+ it (.*)$", said, re.M)
+                result = "cannot tell" if not says else "right" if says[1] == right else "**wrong**"
+                tally.setdefault(build, []).append(result.strip("*"))
+                row += [old, new, result]
+            rows.append((c["id"], "[%s](%s)" % (c["server"], c["fix"])) + tuple(row))
+        table(title, ("", "server and fix", "the old build's number", "with the public fix", "answer", "the old build's number, asked again", "the old build, given as a fix", "answer"), rows)
+        print("\n" + "; ".join("%s: %s" % (what, ", ".join("%s: %d" % (k, tally[build].count(k)) for k in ("right", "wrong", "cannot tell"))) for what, build in (("the fix", "with-the-fix"), ("no fix", "without-it"))))
+
 def six():
     got, rr = {}, {}
     for name in glob.glob(os.path.join(here, "six/round-*.txt")):
@@ -172,7 +191,7 @@ def speed():
     table("The planted bug", ("build", "whodunit, right line", "answers after", "rr, one run"), rows)
 
 def main():
-    for make in (unseen, ten, long, six, windows, speed):
+    for make in (unseen, ten, fixes, long, six, windows, speed):
         make()
 
 if sys.argv[1:] == ["check"]:

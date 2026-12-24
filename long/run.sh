@@ -5,7 +5,7 @@
 # load makes them write it about 18,000 times a second, which comes to 11 million in ten minutes.
 # Runs on the virtax worker, next to whodunit, vx and load (CGO_ENABLED=0 go build ./examples/load), on a machine with what
 # bugs/build.sh builds: MACHINE=mch_... bash run.sh [SEED]. SECS, AT, RATE and EVERY change the plan. Start with a new machine each
-# time: the snapshots of ten minutes keep about 44 GiB of the pool until the machine is gone.
+# time: the snapshots of ten minutes keep about 44 GiB of the pool until the machine is gone. TRY=FILE also tries a build that has the fix.
 SECS=${SECS:-600} AT=${AT:-95} RATE=${RATE:-20000} EVERY=${EVERY:-1s}
 vx machine exec $MACHINE -- sh -c 'pkill whodunit; pkill redis-server; sleep .5; true'; whodunit forget 2>/dev/null; rm -rf recording
 echo "whodunit $(sha256sum "$(which whodunit)" | cut -c1-12), seed ${1:-5}, $SECS s, set off after $AT s; $(date -u +%T)"
@@ -16,4 +16,4 @@ until grep -q ^recording said || ! kill -0 $! 2>/dev/null; do sleep .2; done
  say 'SADD colours red green blue' 1; echo "set off at $(date -u +%T.%3N) from port $(ss -Htnp state established dst 10.9.0.2:6379 | grep "pid=$BASHPID," | grep -oE '10.9.0.1:[0-9]+')"; say 'SPOP colours 1000000000' 7) &
 load ${1:-5} $SECS $RATE; echo "the load ended at $(date -u +%T.%3N)"; wait; cat said
 echo "$(du -sm recording | cut -f1) MB of recording; virtax's pool: $before GiB used before, $(used) GiB now"
-echo "\$ whodunit ask -without 'server.dirty > 1000000000'"; whodunit ask -without 'server.dirty > 1000000000' 2>&1; date -u +%T
+echo "\$ whodunit ask -without ${TRY:+-try $TRY }'server.dirty > 1000000000'"; whodunit ask -without ${TRY:+-try "$TRY"} 'server.dirty > 1000000000' 2>&1; date -u +%T
