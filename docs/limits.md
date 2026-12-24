@@ -30,12 +30,19 @@
 - The request is named when the thread that wrote the value had read it itself. For a timer, or a thread that works for others, `ask` says so. Shown is what
   that thread read last: if a client sends several requests at once, they can all be in it.
 - With `-without`, one more copy runs without the packets of that client. The other clients send what they had sent. You get the number it ends with.
+- With `-try FILE`, the server starts anew in two copies, the old build and yours, and gets all packets up to the snapshot where the number is wrong. FILE takes
+  the place of the program that the server's first process runs, so build it for the machine, with `-g`. The clients send what they had sent, also when
+  your build answers otherwise. You get both numbers of three runs; if the old build does not go wrong again in each of them, or the runs of yours do not agree, `ask`
+  says that nothing can be said. Ask with a condition (`> 1000`) when the wrong number is another one each time, such as a time of day. The recording must reach back
+  to what made the number wrong, best to the server's start.
 - If two threads write the value at the same moment, or a copy ends differently, no line is named.
 
 ## How long an answer takes
 
 - The newest 30 snapshots are a second apart. In that half minute an answer took 5 to 10 seconds with about 500 requests a second, 17 with 1,000.
 - Older snapshots are half a minute apart. At 20,000 requests a second such an answer took 335 to 357 seconds, about 600,000 packets replayed three times.
+- `-try` adds six times the time from the first snapshot to the wrong number, because the copies run at the pace of then, and keeps those packets in memory. `-times 1`
+  makes it one run of each build, and one replay.
 - After about 11 minutes at a snapshot a second everything older is one step. We filled virtax's storage with five snapshots a second: a question into the oldest
   165 seconds got the right line and request after 160 ([output](../results/storage.txt)).
 

@@ -12,41 +12,37 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// What a number of the old build and of the other one says. The old build is the control: when it does not go wrong again, or a copy
-// fails, nothing is said about the other one, and it is not even started.
+// What the numbers of the old build and of the other one say. The old build is the control: when it does not go wrong again, when a copy
+// fails, or when the runs do not agree, nothing is said about the other one.
 func TestTryBuilds(t *testing.T) {
-	v := variable{size: 4, signed: true}
-	is := func(bad uint64) func(variable, uint64) (bool, error) {
-		return func(_ variable, x uint64) (bool, error) { return x == bad, nil }
-	}
-	for _, c := range []struct {
-		old, other uint64
-		fails      string
-		want       string
-		ran        string
-	}{
-		{5, 1, "none", "so with new it is not so", " new"},
-		{5, 5, "none", "so with new it is the same", " new"},
-		{1, 1, "none", "so nothing can be said about new: the old build did not go wrong again", ""},
-		{1, 5, "none", "so nothing can be said about new: the old build did not go wrong again", ""},
-		{5, 1, "", "nothing can be said about new: the copy with the old build: broken", ""},
-		{5, 1, "new", "nothing can be said about new: its copy: broken", " new"},
+	for _, c := range []struct{ old, other, want, ran string }{ // one letter for each run: x is the wrong number, e a copy that fails
+		{"xxx", "...", "so with new it is not so", "ononon"},
+		{"xxx", "xxx", "so with new it is the same", "ononon"},
+		{".", "", "so nothing can be said about new: the old build did not go wrong again", "o"},
+		{"xx.", "..", "so nothing can be said about new: the old build did not go wrong again", "onono"},
+		{"xx", ".x", "so nothing can be said about new: it went wrong in 1 of 2 runs", "onon"},
+		{"xxx", "xx.", "so nothing can be said about new: it went wrong in 2 of 3 runs", "ononon"},
+		{"e", "", "nothing can be said about new: the copy with the old build: broken", "o"},
+		{"x", "e", "nothing can be said about new: its copy: broken", "on"},
 	} {
 		ran := ""
-		got, err := tryBuilds("new", is(5), func(build string) (variable, uint64, error) {
+		got, err := tryBuilds("new", 3, func(_ variable, x uint64) (bool, error) { return x == 'x', nil }, func(build string) (variable, uint64, error) {
+			who, left := "o", &c.old
 			if build != "" {
-				ran += " " + build
+				who, left = "n", &c.other
 			}
-			if build == c.fails {
-				return v, 0, errors.New("broken")
+			ran += who
+			now := (*left)[0]
+			if *left = (*left)[1:]; now == 'e' {
+				return variable{}, 0, errors.New("broken")
 			}
-			return v, map[string]uint64{"": c.old, "new": c.other}[build], nil
+			return variable{size: 1}, uint64(now), nil
 		})
 		if err != nil {
 			got += err.Error()
 		}
 		if got != c.want || ran != c.ran {
-			t.Errorf("%+v: %q, ran%q", c, got, ran)
+			t.Errorf("%q after %q, not %q after %q", got, ran, c.want, c.ran)
 		}
 	}
 }

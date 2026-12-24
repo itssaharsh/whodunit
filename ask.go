@@ -510,7 +510,7 @@ var errNoWrite = errors.New("no write of it was caught here: the kernel or anoth
 func askMain(args []string) error {
 	fs := flag.NewFlagSet("ask", flag.ExitOnError)
 	dir := fs.String("dir", "recording", "the recording")
-	times := fs.Int("times", 3, "how many replays must agree")
+	times := fs.Int("times", 3, "how many replays must agree, and with -try how many runs of each build")
 	check := fs.String("check", "", "a command that prints the server's state; replay and real machine must print the same")
 	without := fs.Bool("without", false, "then run one more copy without the client whose request it was, and print the value it ends with")
 	try := fs.String("try", "", "then start this build of the server, and the old one, in two more copies, give both the recorded packets, and print the value each ends with")
@@ -726,7 +726,7 @@ func askMain(args []string) error {
 	if *try != "" && to.Died != 0 {
 		fmt.Println("no copy with another build: the server died, and -try compares only numbers")
 	} else if *try != "" {
-		fmt.Printf("two more copies start the server anew at %s and get all %d packets up to %s, at the pace of then\n", clockTime(all[0].at), to.n-all[0].n, clockTime(to.at))
+		fmt.Printf("for each of %d runs two more copies start the server anew at %s and get all %d packets up to %s, at the pace of then\n", *times, clockTime(all[0].at), to.n-all[0].n, clockTime(to.at))
 		// Whether a number is wrong is asked of each build's own variable: a fix can change its type.
 		wrong := func(nv variable, value uint64) (bool, error) {
 			if asked == nil {
@@ -741,7 +741,7 @@ func askMain(args []string) error {
 			}
 		}
 		whole, _ := window.without([6]byte{}) // without nobody: a new server finds its own answers
-		says, err := tryBuilds(*try, wrong, func(build string) (variable, uint64, error) { return tryBuild(rec, whole, network, name, build) })
+		says, err := tryBuilds(*try, *times, wrong, func(build string) (variable, uint64, error) { return tryBuild(rec, whole, network, name, build) })
 		if err != nil {
 			return err
 		}
@@ -750,24 +750,34 @@ func askMain(args []string) error {
 	return nil
 }
 
-// tryBuilds says what the number is with the old build and with another one. The old one goes first: only when it goes wrong again
-// does the other one's number say anything.
-func tryBuilds(build string, wrong func(variable, uint64) (bool, error), run func(build string) (variable, uint64, error)) (string, error) {
-	v, value, err := run("")
-	if err != nil {
-		return "", fmt.Errorf("nothing can be said about %s: the copy with the old build: %w", build, err)
+// tryBuilds says what the number is with the old build and with another one. Such copies order their threads and clients anew each time, so
+// one run can go wrong or right by chance: all runs must agree. The old build goes first: only when it goes wrong again does the other
+// one's number say anything.
+func tryBuilds(build string, times int, wrong func(variable, uint64) (bool, error), run func(build string) (variable, uint64, error)) (string, error) {
+	nothing, spoiled := "so nothing can be said about "+build+": ", 0
+	for i := 1; i <= times; i++ {
+		v, value, err := run("")
+		if err != nil {
+			return "", fmt.Errorf("nothing can be said about %s: the copy with the old build: %w", build, err)
+		}
+		fmt.Printf("run %d: with the old build it is %s\n", i, v.show(value))
+		if bad, err := wrong(v, value); err != nil || !bad {
+			return nothing + "the old build did not go wrong again", err
+		}
+		if v, value, err = run(build); err != nil {
+			return "", fmt.Errorf("nothing can be said about %s: its copy: %w", build, err)
+		}
+		fmt.Printf("run %d: with %s it is %s\n", i, build, v.show(value))
+		if bad, err := wrong(v, value); err != nil {
+			return "", err
+		} else if bad {
+			spoiled++
+		}
+		if spoiled != 0 && spoiled != i {
+			return fmt.Sprintf("%sit went wrong in %d of %d runs", nothing, spoiled, i), nil
+		}
 	}
-	fmt.Printf("with the old build it is %s\n", v.show(value))
-	if bad, err := wrong(v, value); err != nil || !bad {
-		return "so nothing can be said about " + build + ": the old build did not go wrong again", err
-	}
-	if v, value, err = run(build); err != nil {
-		return "", fmt.Errorf("nothing can be said about %s: its copy: %w", build, err)
-	}
-	fmt.Printf("with %s it is %s\n", build, v.show(value))
-	if bad, err := wrong(v, value); err != nil {
-		return "", err
-	} else if bad {
+	if spoiled > 0 {
 		return "so with " + build + " it is the same", nil
 	}
 	return "so with " + build + " it is not so", nil

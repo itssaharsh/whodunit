@@ -21,3 +21,9 @@
    is fixed beforehand and printed with every answer.
 7. `ask -without` starts one more copy and leaves out the packets of the client whose request it was. That copy has its own clock and its own
    order of threads, because the recorded answers do not fit it any more. `ask` prints the number it ends with.
+8. `ask -try FILE` starts two more copies, both from the recording's first snapshot. In each the server is ended and its command run again: in the first
+   from the program that is there, in the second from FILE, which is put in its place. When the new server waits for clients on the ports of the first one, it gets
+   every packet from the first snapshot to the one where the number is wrong, at the pace of the recording, and finds its own answers. Then the debugger
+   looks the variable up in that build, and `ask` prints the number. The old build is the control and goes first: only when it goes wrong
+   again does the other build run. All of that three times, because each such copy orders its threads and clients anew: when the runs do not agree, `ask` says that
+   nothing can be said.
