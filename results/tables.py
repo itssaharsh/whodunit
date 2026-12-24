@@ -77,8 +77,8 @@ def long():
         ended, last = re.search(r"the load ended at (\S+)", text), re.search(r"at the last point, (\S+)", text)
         _, line, took = verdict(text, ["configSetCommand"])
         differ = {int(n) for n in re.findall(r"of memory, (\d+) words differ", text)}
-        rows.append((os.path.basename(name)[9:-4], number(load[1]), points[1], last and last[1], ended[1], line, max(differ) if differ else "-", seconds(took)))
-    table("Ten minutes at 20,000 requests a second", ("run", "requests", "points", "the last one", "the load ended", "the line whodunit named", "words different", "answer after"), rows)
+        rows.append((os.path.basename(name)[9:-4], re.match(r"whodunit (\w{7})", text)[1], number(load[1]), number(load[2]), points[1], last and last[1], ended[1], line, max(differ) if differ else "-", seconds(took)))
+    table("Ten minutes at 20,000 requests a second", ("run", "build", "requests", "a second", "points", "the last one", "the load ended", "the line whodunit named", "words different", "answer after"), rows)
     text = read("long/rr.txt")
     load, size = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"(\d+) MB of trace", text)
     def asked(text):

@@ -1,0 +1,40 @@
+rr version 5.10.0 
+/dev/vda           10016  1258      8742  13% /
+seed 5, 600 s, set off after 95 s; 21:29:49
+set off at 21:31:24.266: CONFIG SET timeout 4294967297, CONFIG GET timeout
++OK
+*2
+$7
+timeout
+$1
+1
+834942 requests, 1391 a second; answers took 35.59ms (median), 41.09ms (99%), 82.51ms at worst
+the load ended at 21:39:49.363
+75 MB of trace
+asked at 21:39:52
+rr ended with 0 after 1556683 ms
+0x00007f02df0b15ae in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+(rr) it is at the end: 21:50:34
+(rr) (rr) $1 = 1
+(rr) Hardware watchpoint 1: -location *$p
+(rr) Continuing.
+[New Thread 23.24]
+[New Thread 23.25]
+[New Thread 23.26]
+
+Thread 1 hit Hardware watchpoint 1: -location *$p
+
+Old value = 1
+New value = 0
+0x0000557f233032e8 in configSetCommand (c=0x557f2453ef98) at config.c:1059
+1059	    } config_set_numerical_field(
+(rr) it is at the write: 22:05:48
+(rr) #0  0x0000557f233032e8 in configSetCommand (c=0x557f2453ef98) at config.c:1059
+#1  0x0000557f232cc063 in call (c=c@entry=0x557f2453ef98, flags=flags@entry=15)
+    at server.c:2229
+#2  0x0000557f232cc8f3 in processCommand (c=0x557f2453ef98) at server.c:2510
+#3  0x0000557f232dd7e5 in processInputBuffer (c=0x557f2453ef98)
+    at networking.c:1354
+(More stack frames follow...)
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 23
+[Inferior 1 (process 23) detached]

@@ -1,0 +1,27 @@
+asked at 22:06:05
+rr ended with 0 after 129211 ms
+23:C 23 Dec 21:29:46.411 # oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+23:C 23 Dec 21:29:46.412 # Redis version=4.0.10, bits=64, commit=00000000, modified=0, pid=23, just started
+23:C 23 Dec 21:29:46.413 # Configuration loaded
+23:M 23 Dec 21:29:46.433 * Running mode=standalone, port=6379.
+23:M 23 Dec 21:29:46.445 # Server initialized
+23:M 23 Dec 21:29:46.447 * Ready to accept connections
+[New Thread 23.24]
+[New Thread 23.25]
+[New Thread 23.26]
+
+Thread 1 hit Hardware watchpoint 2: -location server.maxidletime
+
+Old value = 0
+New value = 1
+configSetCommand (c=0x557f2453ef98) at config.c:1061
+1061	    } config_set_numerical_field(
+(rr) #0  configSetCommand (c=0x557f2453ef98) at config.c:1061
+#1  0x0000557f232cc063 in call (c=c@entry=0x557f2453ef98, flags=flags@entry=15)
+    at server.c:2229
+#2  0x0000557f232cc8f3 in processCommand (c=0x557f2453ef98) at server.c:2510
+#3  0x0000557f232dd7e5 in processInputBuffer (c=0x557f2453ef98)
+    at networking.c:1354
+(More stack frames follow...)
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 23
+[Inferior 1 (process 23) detached]
