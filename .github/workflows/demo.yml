@@ -46,6 +46,9 @@ jobs:
           address=$(ip -4 -br addr show $card | awk '{print $3}' | cut -d/ -f1)
           sed -i "s/ubuntu@192.0.2.10/$(id -un)@$address/; s/192\.0\.2\.10/$address/; s/^outside = .*/outside = \"$card\"/; s/^version = .*/version = \"$VIRTAX_VERSION\"/" cluster.toml
           grep -vE '^ *(#|$)' cluster.toml
+          # Docker, which GitHub installs here, lets nothing else be forwarded: these are the two rules that virtax-install asks for then
+          sudo iptables -I DOCKER-USER -s 10.64.0.0/10 -j ACCEPT
+          sudo iptables -I DOCKER-USER -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
           ./virtax-install-linux-x86_64 up cluster.toml
 
           curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
