@@ -1,8 +1,7 @@
 # What we did to break it, and how the server is protected
 
 `failures/run.sh` does all of this, and [results/failures/](../results/failures/) has its output (in `failures.txt` we put
-`this-host` for the private address of our host). The table is from build ae76895, and its last row from the current version (`second-record-47c109a.txt`); the other three files there that carry a build
-in their name are from older ones.
+`this-host` for the private address of our host). [measurements.md](measurements.md) says which build each output is from.
 whodunit never named a wrong line. When a copy did not end as the real server did, there was an error or "not proven", and no line.
 
 | what we did | what whodunit did |

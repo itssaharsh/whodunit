@@ -50,7 +50,7 @@ instruction that writes the number.
 
 The later one is the answer sheet. Three copies must end with the same replies and the same writable memory as the real
 server, word for word. Only then does whodunit name a line; otherwise it says "not proven". We tested that check with Redis 8.0.2 at 4,800 requests a
-second: 92 of 92 stretches between two snapshots ended the same, up to 166,370 packets long, and when we changed one byte of one request in each of
+second: 92 of 92 stretches between two snapshots ended the same, up to 166,563 packets long, and when we changed one byte of one request in each of
 30, it noticed all 30. [Step by step](docs/how.md)
 
 ## Ten old mistakes in released servers
@@ -75,11 +75,11 @@ seconds. whodunit has learned from some of these since it first met them; every 
 
 | | SETs a second | GETs a second |
 |---|---|---|
-| whodunit, a snapshot every second | 42,096 | 34,014 |
-| whodunit, a snapshot every five seconds | 68,018 | 64,458 |
-| rr 5.10.0 | 1,408 | 1,419 |
+| whodunit, a snapshot every second | 42,517 | 33,356 |
+| whodunit, a snapshot every five seconds | 69,677 | 66,979 |
+| rr 5.10.0 | 1,411 | 1,414 |
 | rr 5.10.0 on the host itself | 7,133 | 7,189 |
-| nothing recording | 109,230 | 117,925 |
+| nothing recording | 102,459 | 111,545 |
 
 That is Redis with `redis-benchmark` flat out over 50 connections, median of three runs. [rr](https://rr-project.org) is the well-known recorder for
 one program. On the same machine Redis does 30 times as many SETs and 24 times as many GETs under whodunit, and virtax takes a snapshot of it each second. That

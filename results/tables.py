@@ -140,7 +140,7 @@ def long():
 
 def windows():
     rows = []
-    text = read("windows.txt")
+    text = read("windows-47c109a.txt")
     for m, part in parts(text, r"^(?:=== (windows|expiring|chapters);|-- (one byte changed)).*$"):
         same = re.search(r"^(\d+) of (\d+) windows the same", part, re.M)
         none = re.search(r"^(\d+) of these had no request", part, re.M)
@@ -157,7 +157,8 @@ def windows():
 
 def speed():
     got = {}
-    for name, what, rate, wait in re.findall(r"^(\S.*?) +(SET|GET) +(\d+) req/s .* max (\S+) ms$", read("speed.txt"), re.M):
+    text = read("speed-47c109a.txt") + read("speed.txt").partition("=== rr_outside")[2] # whodunit has no part in the numbers on the host itself
+    for name, what, rate, wait in re.findall(r"^(\S.*?) +(SET|GET) +(\d+) req/s .* max (\S+) ms$", text, re.M):
         got.setdefault(name, {}).setdefault(what, []).append((float(rate), float(wait)))
     middle = lambda all: number(statistics.median(r for r, _ in all))
     table("redis-benchmark flat out, 50 connections, median of three", ("", "SET/s", "GET/s", "longest wait"),

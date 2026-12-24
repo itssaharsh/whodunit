@@ -1,0 +1,77 @@
+=== speed; whodunit 47c109ac6eb3; 2026-12-24 16:09:20 UTC
+-- round 1
+plain                      SET   100806 req/s  p50 0.383 p99 1.063 max 3.223 ms
+plain                      GET   124844 req/s  p50 0.303 p99 0.911 max 4.183 ms
+AddressSanitizer           SET    70323 req/s  p50 0.631 p99 1.503 max 10.551 ms
+AddressSanitizer           GET    82988 req/s  p50 0.503 p99 1.159 max 7.303 ms
+rr 5.10.0                  SET     1401 req/s  p50 35.327 p99 39.679 max 116.543 ms
+rr 5.10.0                  GET     1411 req/s  p50 35.039 p99 36.703 max 156.287 ms
+whodunit, every 1h         SET    67843 req/s  p50 0.639 p99 1.695 max 15.143 ms
+whodunit, every 1h         GET    75786 req/s  p50 0.575 p99 1.423 max 5.159 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 1h0m0s
+1 snapshots; 400506 packets in, 400304 out, 176.3 MB of log
+the server heard nothing for 56 ms at a snapshot (median), 56 ms at worst
+whodunit, every 5s         SET    67281 req/s  p50 0.591 p99 2.455 max 130.943 ms
+whodunit, every 5s         GET    66979 req/s  p50 0.575 p99 3.471 max 121.791 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 5s
+6 snapshots; 2000506 packets in, 2000370 out, 891.5 MB of log
+the server heard nothing for 76 ms at a snapshot (median), 83 ms at worst
+whodunit, every 1s         SET    42517 req/s  p50 0.687 p99 6.359 max 104.191 ms
+whodunit, every 1s         GET    33052 req/s  p50 0.807 p99 7.183 max 111.679 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 1s
+11 snapshots; 400506 packets in, 400314 out, 172.6 MB of log
+the server heard nothing for 67 ms at a snapshot (median), 71 ms at worst
+-- round 2
+plain                      SET   102459 req/s  p50 0.375 p99 1.031 max 3.487 ms
+plain                      GET   111545 req/s  p50 0.327 p99 0.967 max 4.263 ms
+AddressSanitizer           SET    70746 req/s  p50 0.631 p99 1.359 max 3.215 ms
+AddressSanitizer           GET    83682 req/s  p50 0.503 p99 1.159 max 6.415 ms
+rr 5.10.0                  SET     1411 req/s  p50 35.007 p99 41.599 max 127.999 ms
+rr 5.10.0                  GET     1417 req/s  p50 34.879 p99 37.247 max 150.527 ms
+whodunit, every 1h         SET    68306 req/s  p50 0.623 p99 1.839 max 13.447 ms
+whodunit, every 1h         GET    75415 req/s  p50 0.575 p99 1.447 max 4.175 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 1h0m0s
+1 snapshots; 400506 packets in, 400304 out, 175.1 MB of log
+the server heard nothing for 65 ms at a snapshot (median), 65 ms at worst
+whodunit, every 5s         SET    69677 req/s  p50 0.567 p99 2.471 max 124.863 ms
+whodunit, every 5s         GET    67056 req/s  p50 0.567 p99 3.255 max 134.527 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 5s
+6 snapshots; 2000506 packets in, 2000354 out, 889.5 MB of log
+the server heard nothing for 89 ms at a snapshot (median), 96 ms at worst
+whodunit, every 1s         SET    42265 req/s  p50 0.687 p99 6.567 max 120.895 ms
+whodunit, every 1s         GET    33356 req/s  p50 0.823 p99 7.071 max 124.543 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 1s
+11 snapshots; 400506 packets in, 400518 out, 172.5 MB of log
+the server heard nothing for 73 ms at a snapshot (median), 79 ms at worst
+-- round 3
+plain                      SET   105208 req/s  p50 0.359 p99 0.999 max 3.223 ms
+plain                      GET   103896 req/s  p50 0.351 p99 0.983 max 3.095 ms
+AddressSanitizer           SET    71556 req/s  p50 0.631 p99 1.351 max 2.863 ms
+AddressSanitizer           GET    84567 req/s  p50 0.503 p99 1.183 max 7.599 ms
+rr 5.10.0                  SET     1423 req/s  p50 34.783 p99 38.047 max 119.359 ms
+rr 5.10.0                  GET     1414 req/s  p50 34.911 p99 40.863 max 149.887 ms
+whodunit, every 1h         SET    69420 req/s  p50 0.615 p99 1.767 max 15.055 ms
+whodunit, every 1h         GET    74850 req/s  p50 0.575 p99 1.479 max 5.887 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 1h0m0s
+1 snapshots; 400506 packets in, 400304 out, 175.7 MB of log
+the server heard nothing for 66 ms at a snapshot (median), 66 ms at worst
+whodunit, every 5s         SET    70651 req/s  p50 0.559 p99 2.511 max 122.239 ms
+whodunit, every 5s         GET    65859 req/s  p50 0.583 p99 3.223 max 139.903 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 5s
+6 snapshots; 2000506 packets in, 2000362 out, 889.1 MB of log
+the server heard nothing for 79 ms at a snapshot (median), 96 ms at worst
+whodunit, every 1s         SET    42608 req/s  p50 0.703 p99 5.767 max 123.391 ms
+whodunit, every 1s         GET    33378 req/s  p50 0.831 p99 6.855 max 123.711 ms
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_5449f573af59d372ec6f: the server is at 10.9.0.2, a snapshot every 1s
+11 snapshots; 400506 packets in, 400304 out, 172.6 MB of log
+the server heard nothing for 75 ms at a snapshot (median), 85 ms at worst
+=== end 16:15:10

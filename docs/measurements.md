@@ -10,8 +10,8 @@ The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each outpu
 | 1e4f0a7 | fb4cfc3 | the six older recordings of ten minutes, 4 to 6 |
 | 0e5f52d | 0a04e53 | the six unseen mistakes, the second run; recordings of ten minutes 1 to 5 |
 | 5898ebc | c98cd43 | the four fresh mistakes, both runs |
-| ae76895 | f79a79a | recordings of ten minutes 6 to 10, the six unseen mistakes for the third time, the six bugs, windows, rates, speed, planted bug, failures; rr's runs do not use whodunit |
-| 47c109a | 07abb88, the current version | recordings of ten minutes 11 to 15, the ten old mistakes, one more planted bug, `make demo`, two recordings in one machine |
+| ae76895 | f79a79a | recordings of ten minutes 6 to 10, the six unseen mistakes for the third time, the six bugs, windows at higher rates, planted bug, failures; rr's runs do not use whodunit |
+| 47c109a | 07abb88, the current version | recordings of ten minutes 11 to 15, the ten old mistakes, one more planted bug, `make demo`, two recordings in one machine, windows, speed |
 
 In between came fixes and new parts: ask names the request, looks for a value that went away and came back, notices when two threads write at the
 same moment, and can leave a client out. The last one, `ask -without`, is all that the program of f79a79a has more than that of c98cd43. 07abb88
@@ -146,15 +146,15 @@ every reply byte and every word of the server's writable memory are.
 
 | 4,800 requests a second | the same | packets in the longest | keys expired |
 |---|---|---|---|
-| a minute, unchanged | 30 of 30 | 166,370 |  |
-| the minute again, one byte of one request changed in each | 0 of 30 | 166,370 |  |
-| half a minute with keys that expire | 29 of 29 | 17,110 | 4103 |
-| 150 seconds, so with old snapshots thinned out | 33 of 33 | 166,218 |  |
+| a minute, unchanged | 30 of 30 | 166,563 |  |
+| the minute again, one byte of one request changed in each | 0 of 30 | 166,563 |  |
+| half a minute with keys that expire | 29 of 29 | 16,854 | 4101 |
+| 150 seconds, so with old snapshots thinned out | 33 of 33 | 165,979 |  |
 
 After 30 snapshots only the first of them stays, so the longest windows are half a minute. For the second row one byte of one SET request was
 changed in every window, and whodunit noticed it in all 30.
 
-Higher rates, 50 connections, the first eight windows of each recording:
+Higher rates, 50 connections, the first eight windows of each recording, build ae76895:
 
 | requests a second, asked for | reached | the same | pause at a snapshot, median |
 |---|---|---|---|
@@ -167,16 +167,16 @@ Higher rates, 50 connections, the first eight windows of each recording:
 
 |  | SET/s | GET/s | longest wait |
 |---|---|---|---|
-| plain | 109,230 | 117,925 | 4 ms |
-| AddressSanitizer | 70,771 | 86,543 | 9 ms |
-| rr 5.10.0 | 1,408 | 1,419 | 153 ms |
-| whodunit, every 1h | 71,531 | 77,220 | 20 ms |
-| whodunit, every 5s | 68,018 | 64,458 | 156 ms |
-| whodunit, every 1s | 42,096 | 34,014 | 147 ms |
+| plain | 102,459 | 111,545 | 4 ms |
+| AddressSanitizer | 70,746 | 83,682 | 11 ms |
+| rr 5.10.0 | 1,411 | 1,414 | 156 ms |
+| whodunit, every 1h | 68,306 | 75,415 | 15 ms |
+| whodunit, every 5s | 69,677 | 66,979 | 140 ms |
+| whodunit, every 1s | 42,517 | 33,356 | 125 ms |
 | on the host itself: plain | 175,644 | 173,110 | 1 ms |
 | on the host itself: rr 5.10.0 | 7,133 | 7,189 | 57 ms |
 
-"Every 1h" is the recording without any snapshot. The longest wait is for one request.
+"Every 1h" is the recording without any snapshot. The longest wait is for one request. The two rows of the host itself have no whodunit in them and are from a run some hours before (`results/speed.txt`).
 
 ## The planted bug
 
