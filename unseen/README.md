@@ -2,7 +2,8 @@
 
 This list was committed before whodunit was run on any of them. Each is an old, public mistake in a released server that
 makes it report a wrong number or keep a wrong setting, and each has a public fix. Another agent picked them from the
-projects' release notes and issue lists; nobody who worked on the tool had tried them.
+projects' release notes and issue lists; nobody who worked on the tool had tried them. (1 to 6 are the bugs that the tool was built on. 9 and 13 were taken off the list
+before any run: they are closer to memory errors than to a wrong number.)
 
 **The rule.** One recording of 24 seconds for each, with traffic of its own seed, the mistake set off once in the middle, and one
 question. That run counts, whatever it shows. The tool is not changed for any of them. The results have the names that the first six bugs have:
@@ -24,6 +25,13 @@ corrected then. From reading the source we expect what the table says.
 | 11 | Mosquitto 2.1.4 | a client that got 20 queued messages of QoS 0 never gets a message of QoS 1 again: its send quota is used up | `db__message_dequeue_first` ([public fix](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706)) | the same | pass | 11044 |
 | 12 | memcached 1.5.22 | stats counts every connection that was accepted as rejected | `drive_machine` ([public fix](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb)) | the same | pass | 12055 |
 | 14 | beanstalkd 1.4.6 | a job that is put with 0 seconds to run should get 1 second; stats-job says 0 | `dispatch_cmd` ([public fix](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c)) | `make_job_with_id` | writer only | 14066 |
+
+**What came out**, 23 December, 20:48 UTC, build of commit 983dbb3: 7 writer only, 8 pass, 10 not named, 11 not named, 12 pass, 14 writer only; no
+wrong line. The README has the table, `../results/unseen/run.txt` the output. For 7, 8, 12 and 14 that is what we had expected; for 10 and 11
+we had expected a pass. There the value was 0 at the first point, went up, and was wrongly 0 again at the end, and whodunit looks
+only for a change that lasted. `-at` with a moment in between is made for that; we did not try it, because each case has one
+run. After it we changed the text of one message, which had said that the change was older than the recording. Later changes
+of the code are about recording, not about how a second or a line is found.
 
 The questions are in `list.json`. Some are long, because gdb has to be told the way to a key's value through Redis' tables.
 11: the fix of 3 December 2026 is in the project's public repository and in no release yet. It is not our find.
