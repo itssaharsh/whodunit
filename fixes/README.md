@@ -41,3 +41,7 @@ client's job. The other question about the same recording got the wrong number f
 **What that taught us.** Such a copy runs by itself, and two clients that speak at the same moment can be served in another order than in the real server. In 14 that hit
 the control, and whodunit said nothing. Had it hit only the copy with the other build, whodunit would have said that the build helps. So since then `-try` starts
 each build three times, as many as there are replays, and says something only if all agree. The list and the rule stay, and the second run is below.
+
+**The second run**, 24 December, 19:04 UTC, build of commit 38d0532, the current version, each build started three times: with the fix 10 right; with no fix 9 right, none wrong,
+1 cannot tell ([output](../results/fixes/second.txt)). The one is 14 again, now with the other question: in the first of the three runs the old build ended with another client's
+job, and whodunit said nothing.

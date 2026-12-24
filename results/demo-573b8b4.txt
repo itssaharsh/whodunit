@@ -1,0 +1,63 @@
+whodunit 573b8b480261, 2026-12-24 19:42:58 UTC
+bash examples/demo.sh
+making a machine; its messages are in /tmp/tmp.AIxWjv40gn/machine.log
+Wrote 3 KiB to /root/victim.c.
+Wrote 3 KiB to /root/victim-fixed.c.
+Saved 25.7 KiB of /root/victim-fixed in the machine mch_33730820e1c17c59aafa to victim-fixed.
+eight clients for 26 seconds; every session has a quota of 100, and one request will spoil that of session 17
+{"requests": 26000, "reconnects": 534, "wrong_quota": {"17": "=16961"}, "sent_at": 1798141411.7301116}
+recording mch_33730820e1c17c59aafa: the server is at 10.9.0.2, a snapshot every 1s
+30 snapshots; 28765 packets in, 27149 out, 7.8 MB of log
+the server heard nothing for 41 ms at a snapshot (median), 62 ms at worst
+victim-fixed is the same server with one line changed: it copies no more of a name than there is room for
+$ whodunit ask -without -try ./victim-fixed 'sessions[17].quota'
+sessions[17].quota is 16961 (4 bytes at 0x55fd8d6723a8) at the last snapshot, 19:43:51.514
+it was 16961 from some moment between 19:43:31.499 and 19:43:32.505 (10 copies, 4.2 s)
+replay 1: rename_session at /root/victim.c:25; 1115 packets, 22 new connections, 0 forced, replies 6636 of 6636 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+replay 2: rename_session at /root/victim.c:25; 1115 packets, 22 new connections, 0 forced, replies 6636 of 6636 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+replay 3: rename_session at /root/victim.c:25; 1115 packets, 22 new connections, 0 forced, replies 6636 of 6636 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+    #0  0x00007f2eff104799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x000055fd8d66f631 in rename_session (id=<optimized out>, name=0x7fffbd4b1e90 'x' <repeats 32 times>, "AB") at /root/victim.c:25
+    #2  handle (line=<optimized out>, out=0x7fffbd4b2290 "+OK\n") at /root/victim.c:41
+    #3  serve (c=c@entry=0x55fdc1c4e2f0) at /root/victim.c:61
+    #4  0x000055fd8d66f909 in main () at /root/victim.c:91
+that thread was working on: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:47736, sent at 19:43:31.729
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  6864 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 147 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 3 words differed there in all
+one more copy got the same packets without the 42 of 10.9.0.1:47736 and ran by itself: at its end sessions[17].quota is 100
+so without that client it is not so
+for each of 3 runs two more copies start the server anew at 19:43:22.498 and get all 10827 packets up to 19:43:32.505, at the pace of then
+run 1: with the old build it is 16961
+run 1: with ./victim-fixed it is 100
+run 2: with the old build it is 16961
+run 2: with ./victim-fixed it is 100
+run 3: with the old build it is 16961
+run 3: with ./victim-fixed it is 100
+so with ./victim-fixed it is not so
+
+now we change one byte of the recording: the last letter of the name that was too long, which the server wrote into the quota
+byte: packet 9975, b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n' is now b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAC\n'
+$ whodunit ask 'sessions[17].quota'
+sessions[17].quota is 16961 (4 bytes at 0x55fd8d6723a8) at the last snapshot, 19:43:51.514
+it was 16961 from some moment between 19:43:31.499 and 19:43:32.505 (10 copies, 4.4 s)
+whodunit: not proven: replay 1 of 3: the replay left 17217, the real machine 16961 (1115 packets, 22 new connections, 0 forced, replies 6636 of 6636 bytes the same, 0.2 s)
+the replay does not end as the real server did, so whodunit names no line
+│ Stopping machine mch_33730820e1c17c59aafa
+Removed the machine mch_33730820e1c17c59aafa.
+Removed its disks dsk_51f38635a34254e49fc1.
+Removed the network net_e698c74ffbb067f00fbb.
+
+real	2m39.849s
+user	0m5.062s
+sys	0m5.703s
+ID                        NAME  KIND  PHASE    CPUS  MEMORY  WORKER
+mch_16068a9a271ff9c689c7  base  oci   running  2     1 GiB   worker-0
+ID                        NAME           CONNECTED  LEARNED
+net_5ed22290db22b4620e8e  lab
+net_efd727362ee5a32bc3ea  whodunit-past

@@ -28,5 +28,5 @@ the mistake, for 18 there were none.
 **A second run** on a new machine with room, five minutes later, the same program and the same list: 15 writer only, 16, 17 and 18 pass, each with the request
 that set it off ([output](../results/fresh/second.txt), [table](../docs/measurements.md#every-run-of-these-ten-first-tries-too)).
 
-**A third run**, 24 December, 14:26 UTC, build of commit 07abb88, after a code review: the same results as in the second ([output](../results/fresh/third.txt),
-[table](../docs/measurements.md#ten-old-mistakes-in-released-servers)).
+**A third run**, 24 December, 14:26 UTC, build of commit 07abb88, after a code review, and **a fourth**, 19:49 UTC, build of commit 38d0532, which has `ask -try`: the same results as in
+the second (output of the [third](../results/fresh/third.txt) and the [fourth](../results/fresh/fourth.txt), [table](../docs/measurements.md#ten-old-mistakes-in-released-servers)).

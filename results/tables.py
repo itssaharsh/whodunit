@@ -89,7 +89,7 @@ def unseen():
 def current():
     """All ten with the current version: the newest output of each list."""
     newest = lambda where, *outputs: next(filter(None, (cases(where, output) for output in outputs)))
-    return newest("unseen", "unseen/fourth.txt", "unseen/third.txt") + newest("fresh", "fresh/third.txt", "fresh/second.txt")
+    return newest("unseen", "unseen/fifth.txt", "unseen/fourth.txt") + newest("fresh", "fresh/fourth.txt", "fresh/third.txt")
 
 def ten():
     table("The ten with the current version, one run each", ("server", "the mistake", "the line whodunit named", "the public fix changed", "the same function", "answer after"),
