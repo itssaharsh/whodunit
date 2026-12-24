@@ -27,6 +27,7 @@ func main() {
 	}
 	fmt.Fprint(os.Stderr, `whodunit record -machine ID -- SERVER [ARGS]   run a server under whodunit and record it
 whodunit ask [-without] EXPRESSION             who gave this variable the value it has? And without that client?
+whodunit ask -try FILE EXPRESSION              and with this build of the server, after the same packets?
 whodunit prove [-check COMMAND]                replay every second and compare it with what really happened
 whodunit forget                                remove the recording and its snapshots
 `)

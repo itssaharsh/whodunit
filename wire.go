@@ -23,6 +23,8 @@ import (
 //	          Y t o again the answers of thread t are here up to o; again is 1 when the rest must be sent again
 //	          W e         say again what the server in a fork said after its eth packet
 //	          T           let the server in a fork run on its own, the gate still shut; answered by T
+//	          N _ _ time  end the server in a fork and start its command again, a little before time; answered by N at time, when the
+//	                      new one waits for clients where the old one did
 //	          Z           the last point of a dying server is taken: let it die; answered by Z
 //	          G _ _ time  open the gate of a fork; its clock starts at time (0: runs on)
 //	agent     E e n       the eth packet the server said, when it had been given n

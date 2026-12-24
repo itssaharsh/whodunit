@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -20,13 +21,15 @@ import (
 
 const (
 	runDir      = "/run/whodunit"
-	pidFile     = runDir + "/pid"
 	lastFile    = runDir + "/last"
 	feedFile    = runDir + "/feed"
 	carriedFile = "/sys/kernel/virtax/restored"
 	holdAtMost  = 500 * time.Millisecond // nobody waits longer than this for a capture that is late
 	dieAtMost   = 3 * time.Second        // a dying server waits this long for its last point
+	early       = 3 * time.Second        // a server that starts anew in a copy has this long before the first packet
 )
+
+var pidFile = runDir + "/pid"
 
 // An agent stands between the server and everybody else, inside the machine. It counts what it lets in and out, and
 // the counts live in its memory: so a point of the machine knows by itself which packet comes next.
@@ -56,6 +59,10 @@ type agent struct {
 	host      string // the machine's name at the last capture
 	ended     chan error
 	diedAt    int64 // on the monotonic clock
+	server    *os.Process
+	anew      atomic.Bool // in a fork: the server is ended and starts once more
+	ready     atomic.Bool // and now waits for clients where the first one did
+	ports     []string
 }
 
 func agentMain(args []string) error {
@@ -107,17 +114,7 @@ func agentMain(args []string) error {
 			started <- err
 			return
 		}
-		cmd := exec.Command(command[0], command[1:]...)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		cmd.Env = append(os.Environ(), "LD_PRELOAD="+shimFile)
-		if err := cmd.Start(); err != nil {
-			started <- err
-			return
-		}
-		started <- os.WriteFile(pidFile, []byte(fmt.Sprintln(cmd.Process.Pid)), 0o644)
-		time.Sleep(200 * time.Millisecond) // its libraries are there by then
-		fmt.Println(notRecorded, strings.Join(missedBy(cmd.Process.Pid), ", "))
-		a.ended <- cmd.Wait()
+		a.run(command, started)
 	}()
 	if err := <-started; err != nil {
 		return err
@@ -125,6 +122,56 @@ func agentMain(args []string) error {
 	fmt.Println("whodunit: the server runs:", strings.Join(command, " "))
 	runtime.LockOSThread()
 	return a.serve()
+}
+
+// run starts the server and waits for its end; in a copy that is told so (N) it does that once more, without the shim: the new
+// server asks its own kernel.
+func (a *agent) run(command []string, started chan<- error) {
+	start := func(env ...string) (*exec.Cmd, error) {
+		cmd := exec.Command(command[0], command[1:]...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		cmd.Env = append(os.Environ(), env...)
+		if err := cmd.Start(); err != nil {
+			return nil, err
+		}
+		return cmd, os.WriteFile(pidFile, []byte(fmt.Sprintln(cmd.Process.Pid)), 0o644)
+	}
+	cmd, err := start("LD_PRELOAD=" + shimFile)
+	if err != nil {
+		started <- err
+		return
+	}
+	a.server = cmd.Process
+	started <- nil
+	time.Sleep(200 * time.Millisecond) // its libraries are there by then
+	fmt.Println(notRecorded, strings.Join(missedBy(cmd.Process.Pid), ", "))
+	err = cmd.Wait()
+	if a.anew.Load() {
+		if cmd, err = start(); err == nil {
+			go func() {
+				for !slices.Equal(listening(cmd.Process.Pid), a.ports) {
+					time.Sleep(10 * time.Millisecond)
+				}
+				a.ready.Store(true)
+			}()
+			err = cmd.Wait()
+		}
+	}
+	a.ended <- err
+}
+
+// listening says where TCP servers wait for clients in the network of a process.
+func listening(pid int) (all []string) {
+	for _, kind := range []string{"tcp", "tcp6"} {
+		b, _ := os.ReadFile(fmt.Sprintf("/proc/%d/net/%s", pid, kind))
+		for line := range strings.Lines(string(b)) {
+			if f := strings.Fields(line); len(f) > 3 && f[3] == "0A" {
+				all = append(all, f[1])
+			}
+		}
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // A comeback is the page in which virtax tells a machine, before its processors run again, that it went on after a
@@ -330,6 +377,17 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 		a.rename()
 		atomic.StoreUint32(&a.shim.mode, modeOff)
 		unix.Sendto(a.udp, message{kind: 'T'}.encode(a.token), 0, from)
+	case 'N':
+		if a.fork && !a.anew.Load() {
+			a.ports = listening(a.server.Pid)
+			a.anew.Store(true)
+			a.setClock(int64(m.c) - int64(early))
+			a.server.Signal(unix.SIGTERM)
+			time.AfterFunc(early, func() { a.server.Kill() })
+		}
+		if a.ready.Load() && now(unix.CLOCK_REALTIME) >= int64(m.c) {
+			unix.Sendto(a.udp, message{kind: 'N'}.encode(a.token), 0, from)
+		}
 	case 'G':
 		if a.fork && !a.shut { // it is open: only the answer was lost
 			a.say(message{'O', a.in, a.out, 0, nil})
