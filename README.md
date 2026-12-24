@@ -113,7 +113,9 @@ vx machine fs write $MACHINE /root/server --mode 755 --input ./server   # yours,
 - `./machine.sh libevent-2.1-7t64` installs Debian packages that your server needs. `CPUS=4 MEMORY=4G` make the machine larger.
 - `whodunit forget` removes a recording. The server runs on when `record` ends; stop it before you record again
   (`vx machine exec $MACHINE -- pkill server`).
-- To remove the machine: `vx machine stop $MACHINE --force --wait && vx machine remove $MACHINE --disks boot`.
+- To remove the machine and its network: `NET=$(vx machine get $MACHINE --json | grep -om1 'net_[a-z0-9]*')`, then
+  `vx machine stop $MACHINE --force --wait && vx machine remove $MACHINE --disks boot && vx network remove $NET`. The network
+  `whodunit-past`, where the copies live, stays for the next question; `vx network remove whodunit-past` removes it.
 
 ## What it needs
 

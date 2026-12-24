@@ -78,13 +78,22 @@ def unseen():
     print("\n" + count(first))
     second, third = cases("unseen", "unseen/second.txt"), cases("unseen", "unseen/third.txt")
     if third:
-        table("The same six again", ("server", "first run, the one that counts", "second run", "third run, on the final code", "the request it named"),
+        table("The same six again", ("server", "first run, the one that counts", "second run", "third run", "the request it named"),
               [(a[0]["server"],) + tuple(x[1] + (", " + seconds(x[4]) if x[4] else "") for x in (a, b, c)) + (c[3],) for a, b, c in zip(first, second, third)])
         print("\n" + "; ".join(map(count, (first, second, third))))
     first, second = cases("fresh", "fresh/run.txt"), cases("fresh", "fresh/second.txt")
     table("Four more mistakes that the tool was not built on", ("server", "the mistake", "the public fix changed", "first run, the one that counts", "second run", "the line it named then", "the request it named then"),
           [(a[0]["server"], a[0]["mistake"], fix(a[0]), a[1], b[1] + ", " + seconds(b[4]), b[2], b[3]) for a, b in zip(first, second)])
     print("\n" + "; ".join(map(count, (first, second))))
+
+def current():
+    """All ten with the current version: the newest output of each list."""
+    newest = lambda where, *outputs: next(filter(None, (cases(where, output) for output in outputs)))
+    return newest("unseen", "unseen/fourth.txt", "unseen/third.txt") + newest("fresh", "fresh/third.txt", "fresh/second.txt")
+
+def ten():
+    table("The ten with the current version, one run each", ("server", "the mistake", "the line whodunit named", "the public fix changed", "the same function", "answer after"),
+          [(c["server"], c["mistake"], line, "[`%s`](%s)" % (c["fixed"][0], c["fix"]), {"pass": "yes", "writer only": "no, in the call chain"}.get(result, result), seconds(took)) for c, result, line, _, took in current()])
 
 # What the client that sets off each bug sends. Number 6 is a timer's work, so no request must be named.
 ASKED = {"1": "FLUSHALL", "2": "EVAL", "3": r'"\xe0\x00"', "4": "SPOP", "5": "CONFIG", "6": None}
@@ -153,12 +162,16 @@ def speed():
     middle = lambda all: number(statistics.median(r for r, _ in all))
     table("redis-benchmark flat out, 50 connections, median of three", ("", "SET/s", "GET/s", "longest wait"),
           [(n.replace("on the worker", "on the host itself"), middle(g["SET"]), middle(g["GET"]), "%.0f ms" % max(w for all in g.values() for _, w in all)) for n, g in got.items()])
-    right = [float(t) for _, t in re.findall(r"was set to 16961 by (rename_session) at \S*victim.c:\d+\n[\s\S]*?; ([\d.]+) s in all", read("planted.txt"))]
-    took = re.search(r"rr answered in (\d+) ms", read("planted.txt"))
-    table("The planted bug", ("whodunit, right line", "answers after", "rr, one run"), [("%d of 3" % len(right), ", ".join(map(seconds, right)), seconds(int(took[1]) / 1000))])
+    rows = []
+    for name in ["planted.txt"] + sorted(glob.glob(os.path.join(here, "planted-*.txt"))):
+        text = read(name)
+        right = [float(t) for _, t in re.findall(r"was set to 16961 by (rename_session) at \S*victim.c:\d+\n[\s\S]*?; ([\d.]+) s in all", text)]
+        took = re.search(r"rr answered in (\d+) ms", text)
+        rows.append((re.search(r"whodunit (\w{7})", text)[1], "%d of %d" % (len(right), len(re.findall("^-- set off", text, re.M))), ", ".join(map(seconds, right)) or "-", seconds(int(took[1]) / 1000) if took else "-"))
+    table("The planted bug", ("build", "whodunit, right line", "answers after", "rr, one run"), rows)
 
 def main():
-    for make in (unseen, long, six, windows, speed):
+    for make in (unseen, ten, long, six, windows, speed):
         make()
 
 if sys.argv[1:] == ["check"]:

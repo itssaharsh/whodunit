@@ -17,9 +17,9 @@ expiring() { record -for 30s -- $redis ''; clients 30 ttl; whodunit prove; echo 
 chapters() { record -for 150s -- $redis ''; clients 146; whodunit prove; }
 rates() { for rate in 10000 20000 30000 50000; do record -for 15s -log 12 -- $redis ''; echo "-- asked for $rate a second"; load 5 11 $rate; wait $recorder; cat said; whodunit prove -windows 8; done; }
 
-planted() { # the planted bug of examples/victim.c, at three moments
+planted() { # the planted bug of examples/victim.c, at three moments or at those that AT names
   off; vx machine fs write $MACHINE /root/victim.c --input $here/../examples/victim.c; in_ sh -c "$(grep -o 'gcc .* victim.c' $here/../examples/victim.c | sed 's|victim|/root/victim|g')"
-  seed=20; for at in 5.3 12.8 24.6; do seed=$((seed + 1)); record -for 32s -- /root/victim; echo "-- set off after $at s"; python3 $here/../examples/victim_load.py $seed 28 $at; wait $recorder; cat said; whodunit ask 'sessions[17].quota' 2>&1; done; }
+  seed=20; for at in ${AT:-5.3 12.8 24.6}; do seed=$((seed + 1)); record -for 32s -- /root/victim; echo "-- set off after $at s"; python3 $here/../examples/victim_load.py $seed 28 $at; wait $recorder; cat said; whodunit ask 'sessions[17].quota' 2>&1; done; }
 planted_rr() {
   off; in_ sh -c 'echo 1 > /proc/sys/kernel/perf_event_paranoid; rm -rf /root/traces; export _RR_TRACE_DIR=/root/traces; setsid rr record /root/victim > /root/v.log 2>&1 < /dev/null & sleep 2'
   HOST=$(vx machine get $MACHINE --json | grep -oE '10\.64\.[0-9.]+' | head -1) python3 $here/../examples/victim_load.py 22 28 12.8

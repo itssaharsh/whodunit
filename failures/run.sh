@@ -78,9 +78,16 @@ threads() { # servers whose threads share their work without locks: that order i
   off; record 12s -- /root/bugs/redis-6.0.9/src/redis-server --bind 0.0.0.0 --protected-mode no --save "" --appendonly no --io-threads 2 --io-threads-do-reads yes; clients 10; sleep 5; say 'CONFIG SET maxmemory-samples 7'; wait; whodunit prove | grep 'windows the same'; whodunit ask "$Q" 2>&1 | short
   off; record 24s -- /root/unseen/memcached-1.5.22/memcached -l 0.0.0.0 -p 11211 -U 0 -t 4 -u root; python3 $here/../unseen/traffic.py 12 20; wait; whodunit prove | grep 'windows the same'; whodunit ask stats.rejected_conns 2>&1 | short; }
 
+second() { # a second recording in the machine in which the server of the first one runs on: with the agent still beside it, and without
+  redis 8s; clients 6; wait; mv recording first; echo "the first recording has ended; its server $(alive)"
+  record 6s -- /root/victim; wait $recorder; sed 's/^/   /' said; echo "asked for a second recording while the first agent runs: the first server $(alive)"
+  in_ pkill -9 -x whodunit; sleep 3; echo "the first agent killed: the first server $(alive)"
+  record 20s -- /root/victim; python3 $load/victim_load.py 31 16 9 | grep -o '"wrong.*'; wait $recorder; sed 's/^/   /' said; echo "a second recording made: the first server $(alive)"
+  whodunit ask 'sessions[17].quota' 2>&1 | short; whodunit forget -dir first; }
+
 gone() { # the recorded machine removed before anybody asks
   victim 20s 9; vx machine stop $MACHINE --force --wait > /dev/null 2>&1; vx machine remove $MACHINE --disks boot; vx machine list | grep -c $MACHINE; whodunit ask 'sessions[17].quota' 2>&1 | short; whodunit forget; }
 
 vx machine fs write $MACHINE /root/victim.c --input $load/victim.c; in_ sh -c "$(grep -o 'gcc .* victim.c' $load/victim.c | sed 's|victim|/root/victim|g')"
-for test in ${*:-recorder agent frozen ask fork packets log spoiled races threads outside worker gone}; do echo "=== $test $(date -u +%T)"; $test; done
+for test in ${*:-recorder agent frozen ask fork packets log spoiled races threads outside worker second gone}; do echo "=== $test $(date -u +%T)"; $test; done
 sweep; [ -d recording ] && whodunit forget; echo "=== end $(date -u +%T)"

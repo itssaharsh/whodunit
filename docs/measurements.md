@@ -1,7 +1,6 @@
 # Measurements
 
-All of 23 and 24 December 2026. The raw output is in [results/](../results/), and every row below comes from `python3 results/tables.py`
-(the table of the current version puts two of its tables together).
+All of 23 and 24 December 2026. The raw output is in [results/](../results/), and every row below comes from `python3 results/tables.py`.
 The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each output begins with the build that made it:
 
 | build, sha256 | commit | what it was measured for |
@@ -93,7 +92,7 @@ run is the test on mistakes that whodunit did not know. The first run of the six
 In the two not named the value had gone away and come back within a second; whodunit then learned to look for that. The second run came after it had also learned to
 name requests, the third after two more changes that the second had shown to be needed:
 
-| server | first run, the one that counts | second run | third run, on the final code | the request it named |
+| server | first run, the one that counts | second run | third run | the request it named |
 |---|---|---|---|---|
 | Redis 6.2.6 | writer only, 7.4 s | writer only, 9.0 s | writer only, 7.9 s | `DECRBY x -9223372036854775808` |
 | Redis 7.2.6 | pass, 8.4 s | pass, 8.6 s | pass, 8.9 s | `XREADGROUP GROUP g c COUNT 1 STREAMS s >` |
@@ -177,9 +176,9 @@ Higher rates, 50 connections, the first eight windows of each recording:
 `examples/victim.c` copies a name that is too long over the number behind it. About 1,000 requests a second for 28 seconds, set off at three
 moments.
 
-| whodunit, right line | answers after | rr, one run |
-|---|---|---|
-| 3 of 3 | 16.5 s, 16.5 s, 16.5 s | 25.6 s |
+| build | whodunit, right line | answers after | rr, one run |
+|---|---|---|---|
+| ae76895 | 3 of 3 | 16.5 s, 16.5 s, 16.5 s | 25.6 s |
 
 `make demo` does this once and removes everything again.
 
@@ -203,5 +202,5 @@ with the number of bytes, and how many words differed there.
 | the buffer of a call that had not come back at the snapshot, if the kernel had filled it already | the data belongs after the snapshot |
 | the stacks, the file and the data of whodunit's own library | they hold the answers it writes down, not the server's memory |
 
-Not looked at: read-only memory, processor registers, the disk, the kernel's own memory, and other processes than the
+Not looked at: what the server sends over UDP, read-only memory, processor registers, the disk, the kernel's own memory, and other processes than the
 one whodunit started.

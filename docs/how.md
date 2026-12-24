@@ -8,8 +8,9 @@
    `clock_nanosleep`, `usleep`), and which thread got a mutex first. **It replaces the server's condition variables with its own**,
    because it cannot see how a wait inside the C library ends.
 3. `ask` looks the variable up in a copy of the machine started from a snapshot (virtax calls it a *fork*), never in the live
-   server. It halves the time between the snapshots with more copies until it has the step in which the value changed. If the first
-   snapshot has the same value as the last, it looks at up to 32 in between for one that has another, and if there is none it replays
+   server. With more copies it goes back from the last snapshot in steps of 1, 2, 4 and so on until the value is another one, and halves
+   that stretch until it has the step in which the value last changed. (A change between two looks that was undone again is not seen; `-at` asks
+   about any earlier moment.) If the first snapshot has the same value as the last, it looks at up to 32 in between for one that has another, and if there is none it replays
    the steps themselves, the newest first, because the value can have gone away and come back within one.
 4. It starts a copy from the snapshot before that, puts a hardware watchpoint on the variable (the processor stops the program
    when somebody writes there), and gives the copy the recorded packets and answers again, in the same order.

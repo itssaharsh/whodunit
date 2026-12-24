@@ -15,14 +15,20 @@
 - Your server needs debug symbols and must load shared libraries. Build it in the machine if it asks for a newer C library than Debian 13 has.
 - The server's first process is recorded, with all its threads. The order in which they get their locks is written down, not that of memory they share without one.
   memcached with four threads, at 500 requests a second: 20 of 23 windows the same, and [the right line](failures.md).
+- Up to 63 threads in the life of the server, also those that have ended. `record` warns at the 63rd.
+- What is compared are the replies over TCP and the writable memory. A server that answers over UDP is checked by its memory alone. A thread whose stack
+  lies in the heap, as with coroutines, leaves the heap below it out; the list under each answer says how many bytes were left out.
 - `whodunit prove` replays every stretch of a recording between two snapshots and compares. So you see at once whether yours replays exactly.
 
 ## What you can ask
 
-- Any variable of 1, 2, 4 or 8 aligned bytes, written as in gdb, with a condition or without, about the end or, with `-at`, about a moment.
+- Any whole number, flag or pointer of 1, 2, 4 or 8 aligned bytes (not `float` or `double`), written as in gdb, with a condition or without, about the end or, with `-at`, about a moment.
+- The answer is the last change that whodunit sees. It looks 1, 3, 7 and so on snapshots back from the end and then in between, so a change that was undone
+  between two looks can be missed; `-at` asks about an earlier moment.
 - A value that went away and came back: whodunit looks at 32 snapshots, and then replays the steps between them, the newest first, 32 of them or for
   five minutes. It says how far it looked.
-- The request is named when the thread that wrote the value had read it itself. For a timer, or a thread that works for others, `ask` says so.
+- The request is named when the thread that wrote the value had read it itself. For a timer, or a thread that works for others, `ask` says so. Shown is what
+  that thread read last: if a client sends several requests at once, they can all be in it.
 - With `-without`, one more copy runs without the packets of that client. The other clients send what they had sent. You get the number it ends with.
 - If two threads write the value at the same moment, or a copy ends differently, no line is named.
 
