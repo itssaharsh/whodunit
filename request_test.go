@@ -92,17 +92,11 @@ int main(int argc, char **argv) {
   }
 }`
 
-// Twenty clients ask at the same time. Then the same server gets the same answers again under the debugger, as in a fork, and
-// each write must be put down to the client whose request it was, or to nobody.
-func TestRequest(t *testing.T) {
-	if _, err := exec.LookPath("gdb"); err != nil {
-		t.Skip("no gdb here")
-	}
+// withShim builds a program and the shim. The program starts with the shim and an area of its own each time.
+func withShim(t *testing.T, source string) (in func(string) string, start func(mode uint32, args ...string) (*shim, *exec.Cmd)) {
 	dir := t.TempDir()
-	in := func(name string) string { return filepath.Join(dir, name) }
-	os.WriteFile(in("server.c"), []byte(requestServer), 0o600)
-	os.WriteFile(in("watch.py"), []byte(watchScript), 0o600)
-	os.WriteFile(in("seen"), make([]byte, 8), 0o600)
+	in = func(name string) string { return filepath.Join(dir, name) }
+	os.WriteFile(in("server.c"), []byte(source), 0o600)
 	for _, args := range [][]string{
 		{"-g", "-O2", "-no-pie", "-pthread", "-o", in("server"), in("server.c")},
 		{"-shared", "-fPIC", "-O2", "-ffreestanding", "-fno-stack-protector", "-fno-builtin", "-fvisibility=hidden", "-nostdlib", `-DAREA="` + in("area") + `"`, "-o", in("shim.so"), "shim/shim.c"},
@@ -111,14 +105,14 @@ func TestRequest(t *testing.T) {
 			t.Fatalf("%v: %s", err, out)
 		}
 	}
-	start := func(port string, mode uint32) (*shim, *exec.Cmd) {
+	return in, func(mode uint32, args ...string) (*shim, *exec.Cmd) {
 		os.Remove(in("area"))
 		s, err := openShim(in("area"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		s.magic, s.mode, s.agent = shimMagic, mode, uint32(os.Getpid())
-		c := exec.Command(in("server"), port)
+		c := exec.Command(in("server"), args...)
 		c.Env = append(os.Environ(), "LD_PRELOAD="+in("shim.so"))
 		if err := c.Start(); err != nil {
 			t.Fatal(err)
@@ -126,6 +120,82 @@ func TestRequest(t *testing.T) {
 		t.Cleanup(func() { c.Process.Kill(); c.Wait() })
 		return s, c
 	}
+}
+
+// again puts the answers that one run had in front of another run of the same program.
+func (s *shim) again(t *testing.T, was *shim) {
+	for i, end := range was.positions() {
+		if end > shimRing {
+			t.Fatal("too much was said")
+		}
+		copy(s.all[shimHead+i*shimRing:], was.piece(i, 0, end))
+		s.slot[i].limit = end
+	}
+}
+
+// One thread wakes another through a pipe and through an eventfd. The one that is woken can write its answer down before the
+// one that woke it does, and a copy must get over that.
+func TestPipe(t *testing.T) {
+	_, start := withShim(t, `#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <sys/epoll.h>
+#include <sys/eventfd.h>
+#include <unistd.h>
+enum { ROUNDS = 5000 };
+static int ends[2], event;
+static void *work(void *x) {
+  struct epoll_event a = {.events = EPOLLIN, .data.fd = ends[0]}, b = {.events = EPOLLIN, .data.fd = event}, got[2];
+  int e = epoll_create1(0);
+  epoll_ctl(e, EPOLL_CTL_ADD, ends[0], &a);
+  epoll_ctl(e, EPOLL_CTL_ADD, event, &b);
+  for (uint64_t bytes = 0, sum = 0, v; bytes < ROUNDS || sum < ROUNDS;) {
+    char c;
+    for (int n = epoll_wait(e, got, 2, -1), i = 0; i < n; i++)
+      if (got[i].data.fd != event) bytes += read(ends[0], &c, 1);
+      else if (read(event, &v, 8) == 8) sum += v;
+  }
+  return 0;
+}
+int main(void) {
+  pthread_t t;
+  uint64_t one = 1;
+  if (pipe(ends) || (event = eventfd(0, 0)) < 0) return 1;
+  pthread_create(&t, 0, work, 0);
+  for (int i = 0; i < ROUNDS; i++)
+    if (write(ends[1], "x", 1) != 1 || write(event, &one, 8) != 8) return 1;
+  pthread_join(t, 0);
+  return 0;
+}`)
+	was, c := start(modeRecord)
+	if err := c.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	s, c := start(modeFreeze)
+	time.Sleep(100 * time.Millisecond)
+	s.again(t, was)
+	atomic.StoreUint32(&s.mode, modeReplay)
+	ended := make(chan error, 1)
+	go func() { ended <- c.Wait() }()
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("it stands at ", s.positions(), " of ", was.positions(), ": ", s.astray())
+	}
+}
+
+// Twenty clients ask at the same time. Then the same server gets the same answers again under the debugger, as in a fork, and
+// each write must be put down to the client whose request it was, or to nobody.
+func TestRequest(t *testing.T) {
+	if _, err := exec.LookPath("gdb"); err != nil {
+		t.Skip("no gdb here")
+	}
+	in, start := withShim(t, requestServer)
+	os.WriteFile(in("watch.py"), []byte(watchScript), 0o600)
+	os.WriteFile(in("seen"), make([]byte, 8), 0o600)
 	const clients, requests = 20, 30
 	special := map[int]string{7: "W41", 11: "T42", 15: "H43", 19: "B-1"} // client 7 says its word first, and 19 last
 	// Each client has an address of its own. They connect one by one, so each gets the same descriptor again.
@@ -168,18 +238,12 @@ func TestRequest(t *testing.T) {
 		time.Sleep(200 * time.Millisecond) // the other thread, and the server back in its wait
 	}
 
-	was, c := start("17377", modeRecord)
+	was, c := start(modeRecord, "17377")
 	talk("17377")
 	c.Process.Kill()
-	s, c := start("17378", modeFreeze)
+	s, c := start(modeFreeze, "17378")
 	time.Sleep(200 * time.Millisecond)
-	for i, end := range was.positions() {
-		if end > shimRing {
-			t.Fatal("too much was said")
-		}
-		copy(s.all[shimHead+i*shimRing:], was.piece(i, 0, end))
-		s.slot[i].limit = end
-	}
+	s.again(t, was)
 
 	program, err := elf.Open(in("server"))
 	if err != nil {

@@ -472,6 +472,11 @@ func spread(n int) (order []int) {
 // looks is at how many points in between ask looks for a value that went away and came back. Each is a fork, about half a second.
 const looks = 32
 
+// longest is how long ask replays one time between snapshots after the other for a value that is the same at all of them.
+const longest = 5 * time.Minute
+
+var errNoWrite = errors.New("no write of it was caught here: the kernel or another process wrote it, or it was so already")
+
 func askMain(args []string) error {
 	fs := flag.NewFlagSet("ask", flag.ExitOnError)
 	dir := fs.String("dir", "recording", "the recording")
@@ -559,9 +564,9 @@ func askMain(args []string) error {
 		fmt.Printf("%s at the first snapshot too: only the time since the snapshot before is looked at\n", what)
 		low = high - 1
 	} else if err == nil && t.holds(first) {
-		between := spread(len(all))
-		between = between[:min(len(between), looks)]
-		for _, i := range between {
+		some := spread(len(all))
+		some = some[:min(len(some), looks)]
+		for _, i := range some {
 			value, err := valueAt(all[i])
 			if err != nil && err != errNowhere {
 				return err
@@ -571,10 +576,34 @@ func askMain(args []string) error {
 				break
 			}
 		}
-		if low == 0 {
-			return fmt.Errorf("%s at the first snapshot too, %s, and at %d snapshots after it: the change is older than %s, or it went away and came back in a shorter time; -at HH:MM:SS asks about a moment in between", what, clockTime(all[0].at), len(between), covered)
+		if low == 0 { // it can have gone away and come back between two snapshots, and only a replay shows that
+			fmt.Printf("%s at the first snapshot too, and at %d after it: now the time between them is replayed, the newest first\n", what, len(some))
+			found := false
+			for i := high; i > 0; i-- {
+				if tried := high - i; tried == looks || time.Since(began) > longest {
+					return fmt.Errorf("%s since %s at least; what came before was not looked at: -at HH:MM:SS asks about a moment there", what, clockTime(all[i].at))
+				}
+				window, err := between(rec.each, all[i-1], all[i])
+				if err != nil {
+					return err
+				}
+				if _, _, _, err = replayWatched(rec, window, network, v, t, 0, nil); err == nil {
+					low, high, found = i-1, i, true
+					break
+				} else if err != errNoWrite {
+					return fmt.Errorf("not proven: the time from %s to %s: %w", clockTime(all[i-1].at), clockTime(all[i].at), err)
+				}
+			}
+			if !found {
+				return fmt.Errorf("%s all the time from %s on: the change is older than %s", what, clockTime(all[0].at), covered)
+			}
+			if bad, err = valueAt(all[high]); err != nil {
+				return err
+			}
+			forks++
+		} else {
+			fmt.Printf("%s at the first snapshot too, but not at %s: it went away and came back\n", what, clockTime(all[low].at))
 		}
-		fmt.Printf("%s at the first snapshot too, but not at %s: it went away and came back\n", what, clockTime(all[low].at))
 	}
 	for high-low > 1 {
 		middle := (low + high) / 2
@@ -603,7 +632,7 @@ func askMain(args []string) error {
 	var found []write
 	left := leftOut{}
 	for i := 1; i <= *times; i++ {
-		w, o, m, err := replayWatched(rec, window, network, v, t, bad, truth)
+		w, o, m, err := replayWatched(rec, window, network, v, t, bad, &truth)
 		if err != nil {
 			return fmt.Errorf("not proven: replay %d of %d: %w (%s)", i, *times, err, o)
 		}
@@ -691,8 +720,9 @@ func (f *fork) against(t truth, o outcome, token []byte) (*memoryVerdict, error)
 }
 
 // replayWatched replays one window with the variable watched. It gives a line only when the fork ended where the
-// real machine did: same value, same replies, same memory, and the caller's check if there is one.
-func replayWatched(rec recording, window *window, network string, v variable, question test, end uint64, t truth) (w write, o outcome, m *memoryVerdict, err error) {
+// real machine did: same value, same replies, same memory, and the caller's check if there is one. Without a truth it only looks for
+// a write.
+func replayWatched(rec recording, window *window, network string, v variable, question test, end uint64, t *truth) (w write, o outcome, m *memoryVerdict, err error) {
 	f, err := newFork(window.from.ID, network)
 	if err != nil {
 		return w, o, m, err
@@ -708,19 +738,21 @@ func replayWatched(rec recording, window *window, network string, v variable, qu
 	if err != nil {
 		return w, o, m, err
 	}
-	if value != end {
+	if t != nil && value != end {
 		return w, o, m, fmt.Errorf("the replay left %s, the real machine %s", v.show(value), v.show(end))
 	}
 	all, err := f.writes()
 	if err != nil {
 		return w, o, m, err
 	}
-	if m, err = f.against(t, o, rec.Token); err != nil {
-		return w, o, m, err
+	if t != nil {
+		if m, err = f.against(*t, o, rec.Token); err != nil {
+			return w, o, m, err
+		}
 	}
 	i := since(all, question.holds)
 	if i == len(all) {
-		return w, o, m, errors.New("no write of it was caught here: the kernel or another process wrote it, or it was so already")
+		return w, o, m, errNoWrite
 	}
 	if all[i].both {
 		return w, o, m, errors.New("two threads wrote it at the same moment, and nobody can tell which value came from which")

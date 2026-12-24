@@ -1,0 +1,42 @@
+rr version 5.10.0 
+/dev/vda           10016  1258      8742  13% /
+seed 31, 600 s, set off after 95 s; 06:16:32
+set off at 06:18:07.697
+:3
+*3
+$3
+red
+$4
+blue
+$5
+green
+844211 requests, 1407 a second; answers took 35.2ms (median), 40.84ms (99%), 83.39ms at worst
+the load ended at 06:26:32.795
+78 MB of trace
+asked at 06:26:35
+rr ended with 0 after 252220 ms
+19:C 24 Dec 2026 06:16:30.175 # Redis version=6.0.9, bits=64, commit=00000000, modified=0, pid=19, just started
+19:C 24 Dec 2026 06:16:30.175 # Configuration loaded
+19:M 24 Dec 2026 06:16:30.188 * Running mode=standalone, port=6379.
+19:M 24 Dec 2026 06:16:30.188 # Server initialized
+19:M 24 Dec 2026 06:16:30.198 * Ready to accept connections
+[New Thread 19.20]
+[New Thread 19.21]
+[New Thread 19.22]
+
+Thread 1 hit Hardware watchpoint 2: -location server.dirty
+
+Old value = 117578
+New value = 1000117578
+spopWithCountCommand (c=0x558fd4730280) at t_set.c:437
+437	    if (count >= size) {
+(rr) #0  spopWithCountCommand (c=0x558fd4730280) at t_set.c:437
+#1  0x0000558fa147b51f in call (c=c@entry=0x558fd4730280, flags=flags@entry=15)
+    at server.c:3354
+#2  0x0000558fa147c094 in processCommand (c=c@entry=0x558fd4730280)
+    at server.c:3783
+#3  0x0000558fa148fb3c in processCommandAndResetClient (c=0x558fd4730280)
+    at networking.c:1857
+(More stack frames follow...)
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 19
+[Inferior 1 (process 19) detached]

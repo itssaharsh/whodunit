@@ -498,10 +498,17 @@ static long read_(uint32_t m, int fd, char *to, size_t n, int flags) {
   get(&at, &next, 1);
   if (!told(next == 'f' ? 'f' : 'r', &at, &r, sizeof r)) return 0;
   if (next == 'f') {
-    S3(SYS_read, fd, to, r > 0 ? r : 0); /* the file's position moves as it did */
-    if (r > 0 && !more(&at, to, r)) return 0;
+    uint64_t sum = 0, was = 0;
     struct stat what;
-    if (S2(SYS_fstat, fd, &what) == 0 && !S_ISREG(what.st_mode)) jot(WAIT, 'f', at, fd, 0, 0); /* word from another thread, perhaps */
+    int other = S2(SYS_fstat, fd, &what) == 0 && !S_ISREG(what.st_mode);
+    long k = S3(SYS_read, fd, to, r > 0 ? r : 0); /* the file's position moves as it did */
+    if (k == sizeof sum && r == sizeof sum) copy(&sum, to, sizeof sum);
+    if (r > 0 && !more(&at, to, r)) return 0;
+    if (sum && !(what.st_mode & S_IFMT)) { /* an eventfd gives all that was put in: what came too early goes back */
+      copy(&was, to, sizeof was);
+      if (other && sum > was && (sum -= was)) S3(SYS_write, fd, &sum, sizeof sum);
+    }
+    if (other) jot(WAIT, 'f', at, fd, 0, 0); /* word from another thread, perhaps */
     done(at);
     return ret(r);
   }
@@ -531,6 +538,25 @@ EXPORT(ssize_t, __read_chk)(int fd, void *to, size_t n, size_t size) { return re
 EXPORT(ssize_t, __recv_chk)(int fd, void *to, size_t n, size_t size, int flags) { return read_(enter(), fd, to, n, flags); }
 
 /* What is written: how much the kernel took. */
+static void write_out(int fd, const struct iovec *v, int n, int flags, int64_t r) {
+  int64_t have = 0, before = 0, since = 0;
+  for (int i = 0; i < n && have < r;) {
+    if (have - before >= (int64_t)v[i].iov_len) {
+      before += v[i++].iov_len;
+      continue;
+    }
+    size_t want = v[i].iov_len - (have - before);
+    if ((int64_t)want > r - have) want = r - have;
+    const char *from = (const char *)v[i].iov_base + (have - before);
+    long k = S6(SYS_sendto, fd, from, want, flags | MSG_NOSIGNAL | (have + (int64_t)want < r ? MSG_MORE : 0), 0, 0);
+    if (k == -ENOTSOCK) k = S3(SYS_write, fd, from, want);
+    if (k > 0) have += k;
+    else if ((k != -EAGAIN && k != -EINTR) || late(&since)) {
+      stray('w');
+      break;
+    }
+  }
+}
 static long write_(uint32_t m, int fd, const struct iovec *v, int n, int flags) {
   struct msghdr h = {0};
   h.msg_iov = (void *)v;
@@ -550,24 +576,20 @@ static long write_(uint32_t m, int fd, const struct iovec *v, int n, int flags) 
   }
   uint64_t at;
   int64_t r;
-  if (!told('w', &at, &r, sizeof r)) return 0;
-  int64_t have = 0, before = 0, since = 0;
-  for (int i = 0; i < n && have < r;) {
-    if (have - before >= (int64_t)v[i].iov_len) {
-      before += v[i++].iov_len;
-      continue;
-    }
-    size_t want = v[i].iov_len - (have - before);
-    if ((int64_t)want > r - have) want = r - have;
-    const char *from = (const char *)v[i].iov_base + (have - before);
-    long k = S6(SYS_sendto, fd, from, want, flags | MSG_NOSIGNAL | (have + (int64_t)want < r ? MSG_MORE : 0), 0, 0);
-    if (k == -ENOTSOCK) k = S3(SYS_write, fd, from, want);
-    if (k > 0) have += k;
-    else if ((k != -EAGAIN && k != -EINTR) || late(&since)) {
-      stray('w');
-      break;
-    }
+  struct head next;
+  struct stat what;
+  /* A pipe wakes another thread, and that thread can have written its answer down before this one did. So the bytes go out before
+   * the turn has come: nobody hears of them too early, because what is ready is an answer too. */
+  int early = S2(SYS_fstat, fd, &what) == 0 && (S_ISFIFO(what.st_mode) || !(what.st_mode & S_IFMT));
+  if (early) {
+    if (!need(sizeof next + sizeof r)) return 0;
+    at = self->pos;
+    get(&at, &next, sizeof next);
+    get(&at, &r, sizeof r);
+    if (next.kind == 'w') write_out(fd, v, n, flags, r);
   }
+  if (!told('w', &at, &r, sizeof r)) return 0;
+  if (!early) write_out(fd, v, n, flags, r);
   done(at);
   return ret(r);
 }
