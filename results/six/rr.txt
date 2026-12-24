@@ -1,0 +1,156 @@
+== bug 1 with rr
+set off at 22:31:44.523 | seen at 22:31:44.531 ['+OK\r\n', '+OK\r\n', '+OK\r\n', '+PONG\r\n']
+13 MB of trace
+rr answered in 24911 ms
+Old value = 0
+New value = 1
+0x0000557b14305d33 in dictGenericDelete (d=0x557b4cbbd100, 
+    key=<optimized out>, nofree=nofree@entry=0) at dict.c:428
+428	                d->ht_used[table]--;
+(rr) #0  0x0000557b14305d33 in dictGenericDelete (d=0x557b4cbbd100, 
+    key=<optimized out>, nofree=nofree@entry=0) at dict.c:428
+#1  0x0000557b14305dab in dictDelete (ht=<optimized out>, key=<optimized out>)
+    at dict.c:442
+#2  0x0000557b1436a66c in unwatchAllKeys (c=0x557b4cc4ad40) at multi.c:330
+#3  0x0000557b1436ad70 in touchAllWatchedKeysInDb (emptied=0x557b4cbbcaa0, 
+    replaced_with=replaced_with@entry=0x0) at multi.c:443
+#4  0x0000557b14331243 in signalFlushedDb (dbid=dbid@entry=-1, 
+    async=async@entry=0) at db.c:572
+#5  0x0000557b143312e4 in emptyData (dbnum=dbnum@entry=-1, 
+    flags=<optimized out>, callback=callback@entry=0x0) at db.c:467
+#6  0x0000557b14331452 in flushAllDataAndResetRDB (flags=<optimized out>)
+    at db.c:612
+#7  0x0000557b14331523 in flushallCommand (c=0x557b4cc4ad40) at db.c:661
+(More stack frames follow...)
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 21
+[Inferior 1 (process 21) detached]
+== bug 2 with rr
+set off at 22:32:35.007 | seen at 22:32:35.021 10 scripts refused: -OOM allow-oom flag is not set on the script, can not run it when used memory > 'maxmemory'
+13 MB of trace
+rr answered in 25178 ms
+    k=k@entry=0x7ffcbf30e8f0 "f_cb70127618f0b0be70c53cf6bfcfa54a29d9b0c0")
+    at lapi.c:552
+552	  api_incr_top(L);
+(rr) #0  lua_getfield (L=L@entry=0x55e2bc9df050, idx=idx@entry=-10002, 
+    k=k@entry=0x7ffcbf30e8f0 "f_cb70127618f0b0be70c53cf6bfcfa54a29d9b0c0")
+    at lapi.c:552
+#1  0x000055e27e6c139c in evalGenericCommand (c=0x55e2bca6e560, 
+    evalsha=<optimized out>) at eval.c:482
+#2  0x000055e27e64f71b in call (c=c@entry=0x55e2bca6e560, flags=flags@entry=15)
+    at server.c:3238
+#3  0x000055e27e652203 in processCommand (c=c@entry=0x55e2bca6e560)
+    at server.c:3833
+#4  0x000055e27e66980c in processCommandAndResetClient (c=0x55e2bca6e560)
+    at networking.c:2409
+#5  processInputBuffer (c=c@entry=0x55e2bca6e560) at networking.c:2504
+#6  0x000055e27e66ca18 in readQueryFromClient (conn=<optimized out>)
+    at networking.c:2616
+#7  0x000055e27e70f852 in callHandler (conn=0x55e2bca6e510, 
+    handler=<optimized out>) at /root/bugs/redis-7.0-rc2/src/connhelpers.h:79
+(More stack frames follow...)
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 129
+[Inferior 1 (process 129) detached]
+== bug 3 with rr
+set off at 22:33:25.775 | seen at 22:33:36.278 {'$SYS/broker/clients/total': '4', '$SYS/broker/clients/inactive': '0', '$SYS/broker/clients/disconnected': '0', '$SYS/broker/clients/active': '4', '$SYS/broker/clients/connected': '4', '$SYS/broker/clients/expired': '0', '$SYS/broker/clients/maximum': '4'}
+6 MB of trace
+rr answered in 6213 ms
+1798065196: New client connected from 10.255.255.249:36454 as guest150 (p2, c1, k60).
+1798065196: Client guest150 disconnected.
+1798065196: New connection from 10.255.255.249:36458 on port 1883.
+1798065196: New client connected from 10.255.255.249:36458 as guest200 (p2, c1, k60).
+1798065196: Client guest200 disconnected.
+
+Hardware watchpoint 1: -location *$p
+
+Old value = 0
+New value = -1
+net__socket_close (mosq=mosq@entry=0x560a777ed0a0) at ../lib/net_mosq.c:256
+256		return rc;
+(rr) #0  net__socket_close (mosq=mosq@entry=0x560a777ed0a0) at ../lib/net_mosq.c:256
+#1  0x0000560a3807d08a in context__cleanup (context=0x560a777ed0a0, 
+    force_free=true) at context.c:134
+#2  0x0000560a3807d244 in context__free_disused () at context.c:278
+#3  0x0000560a38084dbd in mosquitto_main_loop (listensock=0x560a777e2810, 
+    listensock_count=1) at loop.c:192
+#4  0x0000560a38074650 in main (argc=<optimized out>, argv=<optimized out>)
+    at mosquitto.c:562
+(rr) Detaching from program: /root/traces/mosquitto-0/mmap_hardlink_4_mosquitto, process 251
+[Inferior 1 (process 251) detached]
+== bug 4 with rr
+set off at 22:33:58.062 | seen at 22:33:58.069 rdb_changes_since_last_save:2477, then rdb_changes_since_last_save:1002481
+11 MB of trace
+rr answered in 19564 ms
+
+Old value = 2480
+New value = 1002480
+spopWithCountCommand (c=0x5590a4f4f830) at t_set.c:437
+437	    if (count >= size) {
+(rr) #0  spopWithCountCommand (c=0x5590a4f4f830) at t_set.c:437
+#1  0x000055907252c51f in call (c=c@entry=0x5590a4f4f830, flags=flags@entry=15)
+    at server.c:3354
+#2  0x000055907252d094 in processCommand (c=c@entry=0x5590a4f4f830)
+    at server.c:3783
+#3  0x0000559072540b3c in processCommandAndResetClient (c=0x5590a4f4f830)
+    at networking.c:1857
+#4  processInputBuffer (c=0x5590a4f4f830) at networking.c:1940
+#5  0x00005590725c4282 in callHandler (conn=0x5590a4ef4730, 
+    handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
+#6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, 
+    clientData=0x5590a4ef4730, mask=<optimized out>) at connection.c:296
+#7  0x00005590725251b0 in aeProcessEvents (
+    eventLoop=eventLoop@entry=0x5590a4e2fd80, flags=flags@entry=27) at ae.c:479
+(More stack frames follow...)
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 297
+[Inferior 1 (process 297) detached]
+== bug 5 with rr
+set off at 22:34:43.199 | seen at 22:34:43.204 ['+OK\r\n', '*2\r\n$7\r\ntimeout\r\n$1\r\n1\r\n']
+10 MB of trace
+rr answered in 26531 ms
+
+Thread 3 hit Hardware watchpoint 1: -location *$p
+
+Old value = 1
+New value = 0
+0x00005635e58712e8 in configSetCommand (c=0x5636062bc5f8) at config.c:1059
+1059	    } config_set_numerical_field(
+(rr) #0  0x00005635e58712e8 in configSetCommand (c=0x5636062bc5f8) at config.c:1059
+#1  0x00005635e583a063 in call (c=c@entry=0x5636062bc5f8, flags=flags@entry=15)
+    at server.c:2229
+#2  0x00005635e583a8f3 in processCommand (c=0x5636062bc5f8) at server.c:2510
+#3  0x00005635e584b7e5 in processInputBuffer (c=0x5636062bc5f8)
+    at networking.c:1354
+#4  0x00005635e5833901 in aeProcessEvents (
+    eventLoop=eventLoop@entry=0x5636061eac88, flags=flags@entry=11) at ae.c:443
+#5  0x00005635e583446b in aeProcessEvents (eventLoop=0x5636061eac88, flags=11)
+    at ae.c:363
+#6  aeMain (eventLoop=0x5636061eac88) at ae.c:501
+#7  0x00005635e5830ddc in main (argc=<optimized out>, argv=0x7ffe59984d88)
+    at server.c:3894
+(rr) Detaching from program: /root/traces/redis-server-0/mmap_hardlink_4_redis-server, process 355
+[Inferior 1 (process 355) detached]
+== bug 6 with rr
+set off at 22:35:35.321 | seen at 22:35:45.825 {'$SYS/broker/clients/total': '4', '$SYS/broker/clients/inactive': '-7', '$SYS/broker/clients/disconnected': '-7', '$SYS/broker/clients/active': '11', '$SYS/broker/clients/connected': '11', '$SYS/broker/clients/expired': '0', '$SYS/broker/clients/maximum': '4'}
+6 MB of trace
+rr answered in 10020 ms
+
+Hardware watchpoint 1: -location *$p
+
+Old value = 0
+New value = 4294967289
+sys_tree__update_clients (db=0x558a530b55c0 <int_db>, 
+    buf=0x7ffe82449c40 "14 seconds") at sys_tree.c:85
+85			snprintf(buf, BUFLEN, "%d", disconnected_count);
+(rr) #0  sys_tree__update_clients (db=0x558a530b55c0 <int_db>, 
+    buf=0x7ffe82449c40 "14 seconds") at sys_tree.c:85
+#1  sys_tree__update (db=db@entry=0x558a530b55c0 <int_db>, 
+    interval=<optimized out>, start_time=start_time@entry=235)
+    at sys_tree.c:216
+#2  0x0000558a5309d101 in mosquitto_main_loop (
+    db=db@entry=0x558a530b55c0 <int_db>, 
+    listensock=listensock@entry=0x558a679c8eb0, 
+    listensock_count=listensock_count@entry=1, 
+    listener_max=listener_max@entry=4) at loop.c:201
+#3  0x0000558a530913af in main (argc=<optimized out>, argv=<optimized out>)
+    at mosquitto.c:373
+(rr) Detaching from program: /root/traces/mosquitto-0/mmap_hardlink_4_mosquitto, process 453
+[Inferior 1 (process 453) detached]

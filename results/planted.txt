@@ -1,0 +1,83 @@
+=== planted; whodunit 1e4f0a7c4543; 2026-12-24 00:30:06 UTC
+-- set off after 5.3 s
+{"requests": 28000, "reconnects": 587, "wrong_quota": {"17": "=16961"}, "sent_at": 1798072215.348515}
+recording mch_b0f846c7ae1bfb9a7bfe: the server is at 10.9.0.2, a point every 1s
+32 points; 30972 packets in, 29250 out, 8.4 MB of log
+the server heard nothing for 62 ms at a point (median), 130 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x557124bf83a8) at the last point, 00:30:40.879
+it was 16961 from some moment between 00:30:09.862 and 00:30:40.180 on (3 forks, 1.8 s)
+replay 1: rename_session at victim.c:15; 30972 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+replay 2: rename_session at victim.c:15; 30972 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.7 s; 3.6 MB of memory, 0 words differ
+replay 3: rename_session at victim.c:15; 30972 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.7 s; 3.6 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at victim.c:15
+    #0  0x00007f5fafa4e799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x0000557124bf5797 in rename_session (id=<optimized out>, name=0x7fffc18e14e0 'x' <repeats 32 times>, "AB") at victim.c:15
+    #2  handle (line=0x55712541a338 "N 17 ", 'x' <repeats 32 times>, "AB", out=0x7fffc18e18e0 "=\n") at victim.c:22
+    #3  main () at victim.c:39
+the newest packet the server had then: 5868, sent at 00:30:15.348: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:35326
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 16.1 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  5040 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 234 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 3 words differed there in all
+-- set off after 12.8 s
+{"requests": 27911, "reconnects": 553, "wrong_quota": {"17": "=16961"}, "sent_at": 1798072273.0970545}
+recording mch_b0f846c7ae1bfb9a7bfe: the server is at 10.9.0.2, a point every 1s
+32 points; 30758 packets in, 29101 out, 8.3 MB of log
+the server heard nothing for 66 ms at a point (median), 136 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x561d1ba9b3a8) at the last point, 00:31:31.157
+it was 16961 from some moment between 00:31:00.142 and 00:31:30.472 on (3 forks, 1.6 s)
+replay 1: rename_session at victim.c:15; 30758 packets, 561 new connections, 0 forced, replies 194541 of 194541 bytes the same, 3.5 s; 3.6 MB of memory, 0 words differ
+replay 2: rename_session at victim.c:15; 30758 packets, 561 new connections, 0 forced, replies 194541 of 194541 bytes the same, 3.8 s; 3.6 MB of memory, 0 words differ
+replay 3: rename_session at victim.c:15; 30758 packets, 561 new connections, 0 forced, replies 194541 of 194541 bytes the same, 3.5 s; 3.6 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at victim.c:15
+    #0  0x00007fa7a0116799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x0000561d1ba98797 in rename_session (id=<optimized out>, name=0x7ffe3895a440 'x' <repeats 32 times>, "AB") at victim.c:15
+    #2  handle (line=0x561d27e1f2d8 "N 17 ", 'x' <repeats 32 times>, "AB", out=0x7ffe3895a840 "+OK\n") at victim.c:22
+    #3  main () at victim.c:39
+the newest packet the server had then: 14033, sent at 00:31:13.096: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:36066
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 15.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  4880 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 233 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+-- set off after 24.6 s
+{"requests": 27960, "reconnects": 596, "wrong_quota": {"17": "=16961"}, "sent_at": 1798072334.8349774}
+recording mch_b0f846c7ae1bfb9a7bfe: the server is at 10.9.0.2, a point every 1s
+32 points; 31000 packets in, 29235 out, 8.4 MB of log
+the server heard nothing for 72 ms at a point (median), 125 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x5589ad45a3a8) at the last point, 00:32:21.101
+it was 16961 from some moment between 00:31:50.082 and 00:32:20.440 on (3 forks, 1.7 s)
+replay 1: rename_session at victim.c:15; 31000 packets, 604 new connections, 0 forced, replies 196125 of 196125 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+replay 2: rename_session at victim.c:15; 31000 packets, 604 new connections, 0 forced, replies 196125 of 196125 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+replay 3: rename_session at victim.c:15; 31000 packets, 604 new connections, 0 forced, replies 196125 of 196125 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at victim.c:15
+    #0  0x00007fc2a99c2799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x00005589ad457797 in rename_session (id=<optimized out>, name=0x7fff45758610 'x' <repeats 32 times>, "AB") at victim.c:15
+    #2  handle (line=0x5589e085b2e8 "N 17 ", 'x' <repeats 32 times>, "AB", out=0x7fff45758a10 "+OK\n") at victim.c:22
+    #3  main () at victim.c:39
+the newest packet the server had then: 27197, sent at 00:32:14.834: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:58694
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 15.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  5344 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 222 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 1 words differed there in all
+=== planted_rr; whodunit 1e4f0a7c4543; 2026-12-24 00:32:37 UTC
+{"requests": 28000, "reconnects": 557, "wrong_quota": {"17": "=16961"}, "sent_at": 1798072374.286236}
+5 MB of trace
+rr answered in 25793 ms
+(rr) #0  0x00007f175ecd578e in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x000055d3309f2797 in rename_session (id=<optimized out>, 
+    name=0x7ffdcc535430 'x' <repeats 32 times>, "AB") at victim.c:15
+#2  handle (line=0x55d3399672b8 "N 17 ", 'x' <repeats 32 times>, "AB", 
+    out=0x7ffdcc535830 "+OK\n") at victim.c:22
+#3  main () at victim.c:39
+(rr) Detaching from program: /root/traces/victim-0/mmap_hardlink_4_victim, process 98
+[Inferior 1 (process 98) detached]
+=== end 00:33:37

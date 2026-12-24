@@ -1,0 +1,48 @@
+=== agent 23:31:22
+1: killed; the server answers
+   3 s later the server answers
+   record ended with 0
+      1    7 points; 44840 packets in, 43625 out, 27.8 MB of log
+      1    recording mch_b0426df1345c1471ebd0: the server is at 10.9.0.2, a point every 1s
+      1    the server heard nothing for 110 ms at a point (median), 132 ms at worst
+     14    whodunit: no point this time: the agent does not answer at 10.64.0.3:7000
+      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+   whodunit: two points are needed to look between, and 1 are there (22 parts of the log are left)
+2: killed; the server answers
+   3 s later the server answers
+   record ended with 0
+      1    9 points; 58389 packets in, 56780 out, 35.3 MB of log
+      1    recording mch_b0426df1345c1471ebd0: the server is at 10.9.0.2, a point every 1s
+      1    the server heard nothing for 107 ms at a point (median), 116 ms at worst
+     11    whodunit: no point this time: the agent does not answer at 10.64.0.3:7000
+      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+   whodunit: two points are needed to look between, and 1 are there (21 parts of the log are left)
+3: killed; the server answers
+   3 s later the server answers
+   record ended with 0
+      1    6 points; 40899 packets in, 39834 out, 25.5 MB of log
+      1    recording mch_b0426df1345c1471ebd0: the server is at 10.9.0.2, a point every 1s
+      1    the server heard nothing for 113 ms at a point (median), 507 ms at worst
+     14    whodunit: no point this time: the agent does not answer at 10.64.0.3:7000
+      1    whodunit: no point this time: virtax took it too late, the server did not wait for it
+      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+   whodunit: two points are needed to look between, and 1 are there (22 parts of the log are left)
+4: killed; the server answers
+   3 s later the server answers
+   record ended with 0
+      1    7 points; 42852 packets in, 41704 out, 26.9 MB of log
+      1    recording mch_b0426df1345c1471ebd0: the server is at 10.9.0.2, a point every 1s
+      1    the server heard nothing for 107 ms at a point (median), 129 ms at worst
+     16    whodunit: no point this time: the agent does not answer at 10.64.0.3:7000
+      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+   whodunit: two points are needed to look between, and 1 are there (24 parts of the log are left)
+5: killed; the server answers
+   3 s later the server answers
+   record ended with 0
+      1    6 points; 39320 packets in, 38302 out, 24.9 MB of log
+      1    recording mch_b0426df1345c1471ebd0: the server is at 10.9.0.2, a point every 1s
+      1    the server heard nothing for 115 ms at a point (median), 509 ms at worst
+     15    whodunit: no point this time: the agent does not answer at 10.64.0.3:7000
+      1    whodunit: no point this time: virtax took it too late, the server did not wait for it
+      1    whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+   whodunit: two points are needed to look between, and 1 are there (23 parts of the log are left)

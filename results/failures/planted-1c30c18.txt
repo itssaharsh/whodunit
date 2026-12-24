@@ -1,0 +1,38 @@
+=== planted; whodunit 1c30c185dc49; 2026-12-23 22:21:27 UTC
+-- set off after 5.3 s
+{"requests": 28000, "reconnects": 587, "wrong_quota": {"17": "=16961"}, "sent_at": 1798064495.3217535}
+recording mch_8c8c5b8223bc30b52b92: the server is at 10.9.0.2, a point every 1s
+32 points; 30990 packets in, 29256 out, 8.4 MB of log
+the server heard nothing for 82 ms at a point (median), 216 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x5566c4e863a8) at the last point, 22:22:00.804
+it was 16961 from some moment between 22:21:29.788 and 22:22:00.180 on (3 forks, 1.9 s)
+whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.6 MB of memory, 1 words differ, 0x7f212bb2e218: 0xb070a49118606823 not 0x2adeba8077b77dc2 (30990 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.6 s)
+-- set off after 12.8 s
+{"requests": 28000, "reconnects": 557, "wrong_quota": {"17": "=16961"}, "sent_at": 1798064544.058084}
+recording mch_8c8c5b8223bc30b52b92: the server is at 10.9.0.2, a point every 1s
+32 points; 30898 packets in, 29202 out, 8.4 MB of log
+the server heard nothing for 82 ms at a point (median), 183 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x55bc0d6273a8) at the last point, 22:22:41.977
+it was 16961 from some moment between 22:22:10.966 and 22:22:41.356 on (3 forks, 1.9 s)
+whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.6 MB of memory, 1 words differ, 0x7fd37fc4c218: 0xf31c83dfc0168a19 not 0x3c677838e1af3d80 (30898 packets, 565 new connections, 0 forced, replies 195379 of 195379 bytes the same, 3.5 s)
+-- set off after 24.6 s
+{"requests": 28000, "reconnects": 596, "wrong_quota": {"17": "=16961"}, "sent_at": 1798064597.295398}
+recording mch_8c8c5b8223bc30b52b92: the server is at 10.9.0.2, a point every 1s
+32 points; 31052 packets in, 29274 out, 8.4 MB of log
+the server heard nothing for 82 ms at a point (median), 210 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x55e16d4963a8) at the last point, 22:23:23.461
+it was 16961 from some moment between 22:22:52.443 and 22:23:22.844 on (3 forks, 1.9 s)
+whodunit: not proven: replay 1 of 3: the replay's memory is not the real machine's: 3.6 MB of memory, 1 words differ, 0x7f669420b218: 0x66943491d3e0aff5 not 0x49de8f4249785612 (31052 packets, 604 new connections, 0 forced, replies 196649 of 196649 bytes the same, 3.6 s)
+=== planted_rr; whodunit 1c30c185dc49; 2026-12-23 22:23:31 UTC
+{"requests": 28000, "reconnects": 557, "wrong_quota": {"17": "=16961"}, "sent_at": 1798064627.9287932}
+5 MB of trace
+rr answered in 25726 ms
+(rr) #0  0x00007f7ca381378e in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x000055570fdac797 in rename_session (id=<optimized out>, 
+    name=0x7ffd6811ddf0 'x' <repeats 32 times>, "AB") at victim.c:15
+#2  handle (line=0x555743de82b8 "N 17 ", 'x' <repeats 32 times>, "AB", 
+    out=0x7ffd6811e1f0 "+OK\n") at victim.c:22
+#3  main () at victim.c:39
+(rr) Detaching from program: /root/traces/victim-0/mmap_hardlink_4_victim, process 230
+[Inferior 1 (process 230) detached]
+=== end 22:24:31

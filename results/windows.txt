@@ -1,0 +1,191 @@
+=== windows; whodunit 1e4f0a7c4543; 2026-12-24 00:33:39 UTC
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_4d0219363c8481dcd982: the server is at 10.9.0.2, a point every 1s
+60 points; 317775 packets in, 307465 out, 224.1 MB of log
+the server heard nothing for 68 ms at a point (median), 177 ms at worst
+ 0 ->  1: 166494 packets, 1451 new connections, 0 forced, replies 7009377 of 7009377 bytes the same, 15.1 s; SAME, 12.4 MB of memory, 0 words differ
+ 1 ->  2: 2915 packets, 30 new connections, 0 forced, replies 178196 of 178196 bytes the same, 0.4 s; SAME, 12.5 MB of memory, 0 words differ
+ 2 ->  3: 6346 packets, 69 new connections, 0 forced, replies 391021 of 391021 bytes the same, 0.8 s; SAME, 12.6 MB of memory, 0 words differ
+ 3 ->  4: 5082 packets, 53 new connections, 0 forced, replies 323953 of 323953 bytes the same, 0.8 s; SAME, 12.7 MB of memory, 0 words differ
+ 4 ->  5: 5095 packets, 57 new connections, 0 forced, replies 314797 of 314797 bytes the same, 0.8 s; SAME, 12.7 MB of memory, 0 words differ
+ 5 ->  6: 5119 packets, 55 new connections, 0 forced, replies 315187 of 315187 bytes the same, 0.8 s; SAME, 12.7 MB of memory, 0 words differ
+ 6 ->  7: 5057 packets, 46 new connections, 0 forced, replies 356512 of 356512 bytes the same, 0.8 s; SAME, 12.8 MB of memory, 0 words differ
+ 7 ->  8: 5092 packets, 53 new connections, 0 forced, replies 321503 of 321503 bytes the same, 0.8 s; SAME, 12.8 MB of memory, 0 words differ
+ 8 ->  9: 5062 packets, 48 new connections, 0 forced, replies 348058 of 348058 bytes the same, 0.8 s; SAME, 12.9 MB of memory, 0 words differ
+ 9 -> 10: 5055 packets, 44 new connections, 0 forced, replies 333073 of 333073 bytes the same, 0.8 s; SAME, 13.0 MB of memory, 0 words differ
+10 -> 11: 5089 packets, 52 new connections, 0 forced, replies 343989 of 343989 bytes the same, 0.8 s; SAME, 13.0 MB of memory, 0 words differ
+11 -> 12: 5074 packets, 49 new connections, 0 forced, replies 337340 of 337340 bytes the same, 0.8 s; SAME, 13.1 MB of memory, 0 words differ
+12 -> 13: 5050 packets, 46 new connections, 0 forced, replies 346450 of 346450 bytes the same, 0.8 s; SAME, 13.1 MB of memory, 0 words differ
+13 -> 14: 5045 packets, 43 new connections, 0 forced, replies 327286 of 327286 bytes the same, 0.8 s; SAME, 13.1 MB of memory, 0 words differ
+14 -> 15: 5098 packets, 55 new connections, 0 forced, replies 343232 of 343232 bytes the same, 0.8 s; SAME, 13.2 MB of memory, 0 words differ
+15 -> 16: 5043 packets, 40 new connections, 0 forced, replies 342036 of 342036 bytes the same, 0.8 s; SAME, 13.3 MB of memory, 0 words differ
+16 -> 17: 5091 packets, 52 new connections, 0 forced, replies 348331 of 348331 bytes the same, 0.8 s; SAME, 13.3 MB of memory, 0 words differ
+17 -> 18: 5084 packets, 50 new connections, 0 forced, replies 359171 of 359171 bytes the same, 0.8 s; SAME, 13.4 MB of memory, 0 words differ
+18 -> 19: 5061 packets, 41 new connections, 0 forced, replies 347779 of 347779 bytes the same, 0.8 s; SAME, 13.4 MB of memory, 0 words differ
+19 -> 20: 5106 packets, 56 new connections, 0 forced, replies 348415 of 348415 bytes the same, 0.9 s; SAME, 13.4 MB of memory, 0 words differ
+20 -> 21: 5115 packets, 56 new connections, 0 forced, replies 322020 of 322020 bytes the same, 0.8 s; SAME, 13.4 MB of memory, 0 words differ
+21 -> 22: 5090 packets, 56 new connections, 0 forced, replies 354229 of 354229 bytes the same, 0.8 s; SAME, 13.4 MB of memory, 0 words differ
+22 -> 23: 5049 packets, 43 new connections, 0 forced, replies 345955 of 345955 bytes the same, 0.8 s; SAME, 13.4 MB of memory, 0 words differ
+23 -> 24: 5092 packets, 50 new connections, 0 forced, replies 345001 of 345001 bytes the same, 0.9 s; SAME, 13.4 MB of memory, 0 words differ
+24 -> 25: 5125 packets, 58 new connections, 0 forced, replies 334918 of 334918 bytes the same, 0.8 s; SAME, 13.4 MB of memory, 0 words differ
+25 -> 26: 5054 packets, 44 new connections, 0 forced, replies 353663 of 353663 bytes the same, 0.8 s; SAME, 13.5 MB of memory, 0 words differ
+26 -> 27: 5112 packets, 47 new connections, 0 forced, replies 359970 of 359970 bytes the same, 0.8 s; SAME, 13.5 MB of memory, 0 words differ
+27 -> 28: 5113 packets, 62 new connections, 0 forced, replies 345299 of 345299 bytes the same, 0.9 s; SAME, 13.5 MB of memory, 0 words differ
+28 -> 29: 5100 packets, 52 new connections, 0 forced, replies 341236 of 341236 bytes the same, 0.8 s; SAME, 13.5 MB of memory, 0 words differ
+29 -> 30: 5071 packets, 48 new connections, 0 forced, replies 361498 of 361498 bytes the same, 0.9 s; SAME, 13.5 MB of memory, 0 words differ
+30 of 30 windows the same
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  21616 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 1584 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 30 words differed there in all
+-- one byte changed in each
+changed packet 85530 from "*3\r\n$3\r\nSET\r\n$6\r\ns10621\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:60322 to "*3\r\n$3\r\nSET\r\n$6\r\ns10621\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:60322
+ 0 ->  1: 166494 packets, 1451 new connections, 0 forced, replies 7009376 of 7009377 bytes the same, 15.3 s; DIFFERENT: the replay's replies are not the real machine's
+changed packet 168113 from "*3\r\n$3\r\nSET\r\n$6\r\ns14087\r\n$898\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:51394 to "*3\r\n$3\r\nSET\r\n$6\r\ns14087\r\n$898\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:51394
+ 1 ->  2: 2915 packets, 30 new connections, 0 forced, replies 178196 of 178196 bytes the same, 0.4 s; DIFFERENT: the replay's memory is not the real machine's: 12.5 MB of memory, 1 words differ, [heap]0x56355a34c740: 0x77767676767676 not 0x76767676767676
+changed packet 175114 from "*3\r\n$3\r\nSET\r\n$6\r\ns18707\r\n$896\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52278 to "*3\r\n$3\r\nSET\r\n$6\r\ns18707\r\n$896\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52278
+ 2 ->  3: 6346 packets, 69 new connections, 0 forced, replies 391021 of 391021 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.6 MB of memory, 2 words differ, [heap]0x5635598919c0: 0xd000a0d77767600 not 0xd000a0d76767600, [heap]0x563559f3fb30: 0x7776767676 not 0x7676767676
+changed packet 179566 from "*3\r\n$3\r\nSET\r\n$6\r\ns18960\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52670 to "*3\r\n$3\r\nSET\r\n$6\r\ns18960\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52670
+ 3 ->  4: 5082 packets, 53 new connections, 0 forced, replies 323953 of 323953 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.7 MB of memory, 1 words differ, [heap]0x563559ee83c0: 0x7776767676767676 not 0x7676767676767676
+changed packet 183660 from "*3\r\n$3\r\nSET\r\n$6\r\ns15265\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53116 to "*3\r\n$3\r\nSET\r\n$6\r\ns15265\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53116
+ 4 ->  5: 5095 packets, 57 new connections, 0 forced, replies 314797 of 314797 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.7 MB of memory, 1 words differ, [heap]0x5635598a6ff0: 0x7776767676767676 not 0x7676767676767676
+changed packet 189597 from "*3\r\n$3\r\nSET\r\n$5\r\ns1010\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53424 to "*3\r\n$3\r\nSET\r\n$5\r\ns1010\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53424
+ 5 ->  6: 5119 packets, 55 new connections, 0 forced, replies 315187 of 315187 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.7 MB of memory, 1 words differ, [heap]0x563559e7ac60: 0x7776767676767676 not 0x7676767676767676
+changed packet 195309 from "*3\r\n$3\r\nSET\r\n$6\r\ns19438\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53662 to "*3\r\n$3\r\nSET\r\n$6\r\ns19438\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53662
+ 6 ->  7: 5057 packets, 46 new connections, 0 forced, replies 356512 of 356512 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.8 MB of memory, 1 words differ, [heap]0x563559d0a4f0: 0x777676767676 not 0x767676767676
+changed packet 199691 from "*3\r\n$3\r\nSET\r\n$6\r\ns14986\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:49526 to "*3\r\n$3\r\nSET\r\n$6\r\ns14986\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:49526
+ 7 ->  8: 5092 packets, 53 new connections, 0 forced, replies 321503 of 321503 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.8 MB of memory, 1 words differ, [heap]0x563559f93b40: 0x7776767676767676 not 0x7676767676767676
+changed packet 205423 from "*3\r\n$3\r\nSET\r\n$5\r\ns2170\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:50044 to "*3\r\n$3\r\nSET\r\n$5\r\ns2170\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:50044
+ 8 ->  9: 5062 packets, 48 new connections, 0 forced, replies 348058 of 348058 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 12.9 MB of memory, 1 words differ, [heap]0x56355a049470: 0x7776767676767676 not 0x7676767676767676
+changed packet 209316 from "*3\r\n$3\r\nSET\r\n$6\r\ns17699\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:50088 to "*3\r\n$3\r\nSET\r\n$6\r\ns17699\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:50088
+ 9 -> 10: 5055 packets, 44 new connections, 0 forced, replies 333073 of 333073 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.0 MB of memory, 1 words differ, [heap]0x563559edb050: 0x7776767676767676 not 0x7676767676767676
+changed packet 215245 from "*3\r\n$3\r\nSET\r\n$6\r\ns19116\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:50240 to "*3\r\n$3\r\nSET\r\n$6\r\ns19116\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:50240
+10 -> 11: 5089 packets, 52 new connections, 0 forced, replies 343989 of 343989 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.0 MB of memory, 2 words differ, [heap]0x5635598919c0: 0xa0d7776000a00 not 0xa0d7676000a00, [heap]0x56355a383750: 0x777676767676 not 0x767676767676
+changed packet 220140 from "*3\r\n$3\r\nSET\r\n$6\r\ns16842\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:51028 to "*3\r\n$3\r\nSET\r\n$6\r\ns16842\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:51028
+11 -> 12: 5074 packets, 49 new connections, 0 forced, replies 337340 of 337340 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.1 MB of memory, 1 words differ, [heap]0x56355a21e230: 0x7776767676767676 not 0x7676767676767676
+changed packet 225153 from "*3\r\n$3\r\nSET\r\n$6\r\ns12943\r\n$896\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:51346 to "*3\r\n$3\r\nSET\r\n$6\r\ns12943\r\n$896\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:51346
+12 -> 13: 5050 packets, 46 new connections, 0 forced, replies 346450 of 346450 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.1 MB of memory, 1 words differ, [heap]0x563559dd0270: 0x7776767676 not 0x7676767676
+changed packet 230823 from "*3\r\n$3\r\nSET\r\n$5\r\ns2761\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52102 to "*3\r\n$3\r\nSET\r\n$5\r\ns2761\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52102
+13 -> 14: 5045 packets, 43 new connections, 0 forced, replies 327286 of 327286 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.1 MB of memory, 2 words differ, [heap]0x5635598919c0: 0xd000a0d77767676 not 0xd000a0d76767676, [heap]0x563559fde810: 0x777676767676 not 0x767676767676
+changed packet 234659 from "*3\r\n$3\r\nSET\r\n$5\r\ns4016\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52442 to "*3\r\n$3\r\nSET\r\n$5\r\ns4016\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:52442
+14 -> 15: 5098 packets, 55 new connections, 0 forced, replies 343232 of 343232 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.2 MB of memory, 1 words differ, [heap]0x563559f93b40: 0x7776767676767676 not 0x7676767676767676
+changed packet 241601 from "*3\r\n$3\r\nSET\r\n$5\r\ns9175\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53232 to "*3\r\n$3\r\nSET\r\n$5\r\ns9175\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53232
+15 -> 16: 5043 packets, 40 new connections, 0 forced, replies 342036 of 342036 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.3 MB of memory, 2 words differ, [heap]0x5635598919c0: 0xa0d777676767676 not 0xa0d767676767676, [heap]0x56355a049aa0: 0x7776767676767676 not 0x7676767676767676
+changed packet 245688 from "*3\r\n$3\r\nSET\r\n$5\r\ns3656\r\n$898\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53204 to "*3\r\n$3\r\nSET\r\n$5\r\ns3656\r\n$898\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:53204
+16 -> 17: 5091 packets, 52 new connections, 0 forced, replies 348331 of 348331 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.3 MB of memory, 1 words differ, [heap]0x56355a0052b0: 0x77767676767676 not 0x76767676767676
+changed packet 250348 from "*3\r\n$3\r\nSET\r\n$6\r\ns10881\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:57836 to "*3\r\n$3\r\nSET\r\n$6\r\ns10881\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:57836
+17 -> 18: 5084 packets, 50 new connections, 0 forced, replies 359171 of 359171 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x56355a3af1e0: 0x7600777676767676 not 0x7600767676767676
+changed packet 255065 from "*3\r\n$3\r\nSET\r\n$6\r\ns14205\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:58086 to "*3\r\n$3\r\nSET\r\n$6\r\ns14205\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:58086
+18 -> 19: 5061 packets, 41 new connections, 0 forced, replies 347779 of 347779 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x563559e281d0: 0x7776767676767676 not 0x7676767676767676
+changed packet 260300 from "*3\r\n$3\r\nSET\r\n$6\r\ns10335\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:58880 to "*3\r\n$3\r\nSET\r\n$6\r\ns10335\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:58880
+19 -> 20: 5106 packets, 56 new connections, 0 forced, replies 348415 of 348415 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x56355a180410: 0x777676767676 not 0x767676767676
+changed packet 265280 from "*3\r\n$3\r\nSET\r\n$6\r\ns17742\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:59522 to "*3\r\n$3\r\nSET\r\n$6\r\ns17742\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:59522
+20 -> 21: 5115 packets, 56 new connections, 0 forced, replies 322020 of 322020 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x563559dfe740: 0x7776767676767676 not 0x7676767676767676
+changed packet 270538 from "*3\r\n$3\r\nSET\r\n$6\r\ns13789\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:59818 to "*3\r\n$3\r\nSET\r\n$6\r\ns13789\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:59818
+21 -> 22: 5090 packets, 56 new connections, 0 forced, replies 354229 of 354229 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x563559c3ebe0: 0x7776767676767676 not 0x7676767676767676
+changed packet 277203 from "*3\r\n$3\r\nSET\r\n$6\r\ns19963\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:60380 to "*3\r\n$3\r\nSET\r\n$6\r\ns19963\r\n$897\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:60380
+22 -> 23: 5049 packets, 43 new connections, 0 forced, replies 345955 of 345955 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 2 words differ, [heap]0x5635598919c0: 0xa0d7776767676 not 0xa0d7676767676, [heap]0x56355a077e80: 0x777676767676 not 0x767676767676
+changed packet 280861 from "*3\r\n$3\r\nSET\r\n$6\r\ns12096\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:60020 to "*3\r\n$3\r\nSET\r\n$6\r\ns12096\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:60020
+23 -> 24: 5092 packets, 50 new connections, 0 forced, replies 345001 of 345001 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x563559c4c7e0: 0x7776767676767676 not 0x7676767676767676
+changed packet 284991 from "*3\r\n$3\r\nSET\r\n$6\r\ns10128\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:32824 to "*3\r\n$3\r\nSET\r\n$6\r\ns10128\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:32824
+24 -> 25: 5125 packets, 58 new connections, 0 forced, replies 334918 of 334918 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.4 MB of memory, 1 words differ, [heap]0x563559ef1a80: 0x7776767676767676 not 0x7676767676767676
+changed packet 290328 from "*3\r\n$3\r\nSET\r\n$6\r\ns11070\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:33614 to "*3\r\n$3\r\nSET\r\n$6\r\ns11070\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:33614
+25 -> 26: 5054 packets, 44 new connections, 0 forced, replies 353663 of 353663 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.5 MB of memory, 1 words differ, [heap]0x56355a049aa0: 0x7776767676767676 not 0x7676767676767676
+changed packet 295304 from "*3\r\n$3\r\nSET\r\n$5\r\ns9397\r\n$896\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:33692 to "*3\r\n$3\r\nSET\r\n$5\r\ns9397\r\n$896\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:33692
+26 -> 27: 5112 packets, 47 new connections, 0 forced, replies 359970 of 359970 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.5 MB of memory, 1 words differ, [heap]0x56355a288dd0: 0x7776767676 not 0x7676767676
+changed packet 300398 from "*3\r\n$3\r\nSET\r\n$6\r\ns13057\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:38852 to "*3\r\n$3\r\nSET\r\n$6\r\ns13057\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:38852
+27 -> 28: 5113 packets, 62 new connections, 0 forced, replies 345299 of 345299 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.5 MB of memory, 1 words differ, [heap]0x56355a1dc540: 0x7776767676767676 not 0x7676767676767676
+changed packet 306027 from "*3\r\n$3\r\nSET\r\n$5\r\ns6195\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:39612 to "*3\r\n$3\r\nSET\r\n$5\r\ns6195\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:39612
+28 -> 29: 5100 packets, 52 new connections, 0 forced, replies 341236 of 341236 bytes the same, 0.8 s; DIFFERENT: the replay's memory is not the real machine's: 13.5 MB of memory, 1 words differ, [heap]0x563559e7ac60: 0x7776767676767676 not 0x7676767676767676
+changed packet 312057 from "*3\r\n$3\r\nSET\r\n$4\r\ns711\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:40346 to "*3\r\n$3\r\nSET\r\n$4\r\ns711\r\n$899\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv" from 10.9.0.1:40346
+29 -> 30: 5071 packets, 48 new connections, 0 forced, replies 361498 of 361498 bytes the same, 0.9 s; DIFFERENT: the replay's memory is not the real machine's: 13.5 MB of memory, 1 words differ, [heap]0x56355a3844d0: 0x7776767676767676 not 0x7676767676767676
+0 of 30 windows the same
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+noticed: 30 ; of these the key was SET again later in 0
+=== expiring; whodunit 1e4f0a7c4543; 2026-12-24 00:37:31 UTC
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_4d0219363c8481dcd982: the server is at 10.9.0.2, a point every 1s
+30 points; 165567 packets in, 160520 out, 113.9 MB of log
+the server heard nothing for 75 ms at a point (median), 92 ms at worst
+ 0 ->  1: 16954 packets, 32 new connections, 0 forced, replies 84430 of 84430 bytes the same, 0.8 s; SAME, 3.6 MB of memory, 0 words differ
+ 1 ->  2: 6527 packets, 37 new connections, 0 forced, replies 63412 of 63412 bytes the same, 0.6 s; SAME, 4.5 MB of memory, 0 words differ
+ 2 ->  3: 5068 packets, 51 new connections, 0 forced, replies 90308 of 90308 bytes the same, 0.5 s; SAME, 5.2 MB of memory, 0 words differ
+ 3 ->  4: 5105 packets, 53 new connections, 0 forced, replies 118077 of 118077 bytes the same, 0.5 s; SAME, 5.8 MB of memory, 0 words differ
+ 4 ->  5: 5130 packets, 57 new connections, 0 forced, replies 115524 of 115524 bytes the same, 0.6 s; SAME, 6.3 MB of memory, 0 words differ
+ 5 ->  6: 5058 packets, 51 new connections, 0 forced, replies 140061 of 140061 bytes the same, 0.5 s; SAME, 6.8 MB of memory, 0 words differ
+ 6 ->  7: 5095 packets, 50 new connections, 0 forced, replies 134738 of 134738 bytes the same, 0.6 s; SAME, 7.3 MB of memory, 0 words differ
+ 7 ->  8: 5034 packets, 49 new connections, 0 forced, replies 161585 of 161585 bytes the same, 0.6 s; SAME, 7.7 MB of memory, 0 words differ
+ 8 ->  9: 5136 packets, 59 new connections, 0 forced, replies 153154 of 153154 bytes the same, 0.6 s; SAME, 8.1 MB of memory, 0 words differ
+ 9 -> 10: 5078 packets, 47 new connections, 0 forced, replies 148213 of 148213 bytes the same, 0.6 s; SAME, 8.4 MB of memory, 0 words differ
+10 -> 11: 5034 packets, 41 new connections, 0 forced, replies 169275 of 169275 bytes the same, 0.6 s; SAME, 8.7 MB of memory, 0 words differ
+11 -> 12: 5012 packets, 35 new connections, 0 forced, replies 183291 of 183291 bytes the same, 0.6 s; SAME, 9.0 MB of memory, 0 words differ
+12 -> 13: 5051 packets, 45 new connections, 0 forced, replies 189084 of 189084 bytes the same, 0.6 s; SAME, 9.3 MB of memory, 0 words differ
+13 -> 14: 5061 packets, 47 new connections, 0 forced, replies 189621 of 189621 bytes the same, 0.7 s; SAME, 9.6 MB of memory, 0 words differ
+14 -> 15: 5074 packets, 51 new connections, 0 forced, replies 195296 of 195296 bytes the same, 0.6 s; SAME, 9.9 MB of memory, 0 words differ
+15 -> 16: 5090 packets, 50 new connections, 0 forced, replies 197853 of 197853 bytes the same, 0.7 s; SAME, 10.2 MB of memory, 0 words differ
+16 -> 17: 5079 packets, 48 new connections, 0 forced, replies 219724 of 219724 bytes the same, 0.6 s; SAME, 10.4 MB of memory, 0 words differ
+17 -> 18: 5104 packets, 56 new connections, 0 forced, replies 203011 of 203011 bytes the same, 0.6 s; SAME, 10.9 MB of memory, 0 words differ
+18 -> 19: 5095 packets, 55 new connections, 0 forced, replies 231924 of 231924 bytes the same, 0.7 s; SAME, 10.9 MB of memory, 0 words differ
+19 -> 20: 5130 packets, 60 new connections, 0 forced, replies 227758 of 227758 bytes the same, 0.7 s; SAME, 11.1 MB of memory, 0 words differ
+20 -> 21: 5057 packets, 44 new connections, 0 forced, replies 234572 of 234572 bytes the same, 0.7 s; SAME, 11.3 MB of memory, 0 words differ
+21 -> 22: 5048 packets, 47 new connections, 0 forced, replies 217171 of 217171 bytes the same, 0.7 s; SAME, 11.4 MB of memory, 0 words differ
+22 -> 23: 5100 packets, 56 new connections, 0 forced, replies 237080 of 237080 bytes the same, 0.7 s; SAME, 11.6 MB of memory, 0 words differ
+23 -> 24: 5052 packets, 47 new connections, 0 forced, replies 223049 of 223049 bytes the same, 0.7 s; SAME, 11.7 MB of memory, 0 words differ
+24 -> 25: 5163 packets, 61 new connections, 0 forced, replies 243571 of 243571 bytes the same, 0.7 s; SAME, 11.8 MB of memory, 0 words differ
+25 -> 26: 5050 packets, 44 new connections, 0 forced, replies 233295 of 233295 bytes the same, 0.7 s; SAME, 11.9 MB of memory, 0 words differ
+26 -> 27: 5071 packets, 48 new connections, 0 forced, replies 252286 of 252286 bytes the same, 0.7 s; SAME, 12.1 MB of memory, 0 words differ
+27 -> 28: 5115 packets, 56 new connections, 0 forced, replies 217742 of 217742 bytes the same, 0.7 s; SAME, 12.2 MB of memory, 0 words differ
+28 -> 29: 5031 packets, 38 new connections, 0 forced, replies 269236 of 269236 bytes the same, 0.7 s; SAME, 12.3 MB of memory, 0 words differ
+29 of 29 windows the same
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  19840 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 1485 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 28 words differed there in all
+keys that expired: 4112
+=== chapters; whodunit 1e4f0a7c4543; 2026-12-24 00:39:02 UTC
+whodunit: the server can call pthread_rwlock_rdlock, select, getaddrinfo, pthread_rwlock_wrlock, arc4random. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_4d0219363c8481dcd982: the server is at 10.9.0.2, a point every 1s
+150 points; 760967 packets in, 734644 out, 499.3 MB of log
+the server heard nothing for 82 ms at a point (median), 234 ms at worst
+ 0 ->  1: 166824 packets, 1453 new connections, 0 forced, replies 7024162 of 7024162 bytes the same, 12.6 s; SAME, 12.5 MB of memory, 0 words differ
+ 1 ->  2: 152165 packets, 1500 new connections, 0 forced, replies 10186823 of 10186823 bytes the same, 14.5 s; SAME, 13.6 MB of memory, 0 words differ
+ 2 ->  3: 152961 packets, 1473 new connections, 0 forced, replies 10518609 of 10518609 bytes the same, 18.1 s; SAME, 14.0 MB of memory, 0 words differ
+ 3 ->  4: 152310 packets, 1442 new connections, 0 forced, replies 10512152 of 10512152 bytes the same, 19.3 s; SAME, 14.0 MB of memory, 0 words differ
+ 4 ->  5: 1589 packets, 8 new connections, 0 forced, replies 115707 of 115707 bytes the same, 0.4 s; SAME, 14.0 MB of memory, 0 words differ
+ 5 ->  6: 7800 packets, 83 new connections, 0 forced, replies 537835 of 537835 bytes the same, 1.2 s; SAME, 14.1 MB of memory, 0 words differ
+ 6 ->  7: 5080 packets, 50 new connections, 0 forced, replies 345724 of 345724 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+ 7 ->  8: 5112 packets, 55 new connections, 0 forced, replies 350637 of 350637 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+ 8 ->  9: 5077 packets, 56 new connections, 0 forced, replies 350600 of 350600 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+ 9 -> 10: 5119 packets, 52 new connections, 0 forced, replies 350397 of 350397 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+10 -> 11: 5011 packets, 36 new connections, 0 forced, replies 340908 of 340908 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+11 -> 12: 5095 packets, 51 new connections, 0 forced, replies 351942 of 351942 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+12 -> 13: 5054 packets, 43 new connections, 0 forced, replies 339586 of 339586 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+13 -> 14: 5037 packets, 44 new connections, 0 forced, replies 365146 of 365146 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+14 -> 15: 5081 packets, 51 new connections, 0 forced, replies 317272 of 317272 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+15 -> 16: 5121 packets, 59 new connections, 0 forced, replies 346168 of 346168 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+16 -> 17: 5074 packets, 49 new connections, 0 forced, replies 330550 of 330550 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+17 -> 18: 5099 packets, 52 new connections, 0 forced, replies 349783 of 349783 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+18 -> 19: 5123 packets, 62 new connections, 0 forced, replies 339957 of 339957 bytes the same, 1.0 s; SAME, 14.1 MB of memory, 0 words differ
+19 -> 20: 5121 packets, 56 new connections, 0 forced, replies 354881 of 354881 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+20 -> 21: 5095 packets, 50 new connections, 0 forced, replies 332858 of 332858 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+21 -> 22: 5059 packets, 42 new connections, 0 forced, replies 343827 of 343827 bytes the same, 1.0 s; SAME, 14.1 MB of memory, 0 words differ
+22 -> 23: 5079 packets, 46 new connections, 0 forced, replies 348287 of 348287 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+23 -> 24: 5073 packets, 47 new connections, 0 forced, replies 344036 of 344036 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+24 -> 25: 5088 packets, 52 new connections, 0 forced, replies 319331 of 319331 bytes the same, 1.0 s; SAME, 14.1 MB of memory, 0 words differ
+25 -> 26: 5108 packets, 54 new connections, 0 forced, replies 370190 of 370190 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+26 -> 27: 5137 packets, 62 new connections, 0 forced, replies 379322 of 379322 bytes the same, 1.0 s; SAME, 14.1 MB of memory, 0 words differ
+27 -> 28: 5060 packets, 46 new connections, 0 forced, replies 353834 of 353834 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+28 -> 29: 5110 packets, 54 new connections, 0 forced, replies 344380 of 344380 bytes the same, 1.0 s; SAME, 14.1 MB of memory, 0 words differ
+29 -> 30: 5033 packets, 40 new connections, 0 forced, replies 338348 of 338348 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+30 -> 31: 5047 packets, 40 new connections, 0 forced, replies 325567 of 325567 bytes the same, 0.9 s; SAME, 14.1 MB of memory, 0 words differ
+31 -> 32: 225 packets, 0 new connections, 0 forced, replies 6952 of 6952 bytes the same, 0.1 s; SAME, 14.1 MB of memory, 0 words differ
+32 -> 33: 0 packets, 0 new connections, 0 forced, replies 0 of 0 bytes the same, 0.0 s; SAME, 14.1 MB of memory, 0 words differ
+33 of 33 windows the same
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  22256 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 1716 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 34 words differed there in all
+=== end 00:44:07

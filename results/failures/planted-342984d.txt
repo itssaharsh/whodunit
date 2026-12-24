@@ -1,0 +1,97 @@
+=== planted; whodunit 342984dba057; 2026-12-23 22:37:35 UTC
+-- set off after 5.3 s
+{"requests": 28000, "reconnects": 587, "wrong_quota": {"17": "=16961"}, "sent_at": 1798065462.9899251}
+recording mch_113228d6621176d463d7: the server is at 10.9.0.2, a point every 1s
+32 points; 30974 packets in, 29254 out, 8.4 MB of log
+the server heard nothing for 80 ms at a point (median), 168 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x55564a0003a8) at the last point, 22:38:08.471
+it was 16961 from some moment between 22:37:37.455 and 22:38:07.835 on (3 forks, 1.8 s)
+replay 1: rename_session at victim.c:15; 30974 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.5 s; 3.6 MB of memory, 0 words differ
+replay 2: rename_session at victim.c:15; 30974 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+replay 3: rename_session at victim.c:15; 30974 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.7 s; 3.6 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at victim.c:15
+    #0  0x00007f47122a0799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x0000555649ffd797 in rename_session (id=<optimized out>, name=0x7ffcda69b110 'x' <repeats 32 times>, "AB") at victim.c:15
+    #2  handle (line=0x555664452338 "N 17 ", 'x' <repeats 32 times>, "AB", out=0x7ffcda69b510 "=\n") at victim.c:22
+    #3  main () at victim.c:39
+the newest packet the server had then: 5870, sent at 22:37:42.989: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:39472
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 16.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  4064 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 235 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 0 words differed there in all
+-- set off after 12.8 s
+{"requests": 28000, "reconnects": 557, "wrong_quota": {"17": "=16961"}, "sent_at": 1798065521.444321}
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+recording mch_113228d6621176d463d7: the server is at 10.9.0.2, a point every 1s
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+whodunit: no point this time: virtax took it too late, the server did not wait for it
+0 points; 31382 packets in, 29641 out, 8.5 MB of log
+the server heard nothing for 504 ms at a point (median), 508 ms at worst
+whodunit: two points are needed to look between, and 0 are there (32 parts of the log are left)
+-- set off after 24.6 s
+{"requests": 28000, "reconnects": 596, "wrong_quota": {"17": "=16961"}, "sent_at": 1798065569.6980147}
+recording mch_113228d6621176d463d7: the server is at 10.9.0.2, a point every 1s
+32 points; 31053 packets in, 29272 out, 8.4 MB of log
+the server heard nothing for 87 ms at a point (median), 328 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x560d445303a8) at the last point, 22:39:35.593
+it was 16961 from some moment between 22:39:04.584 and 22:39:35.007 on (3 forks, 1.8 s)
+replay 1: rename_session at victim.c:15; 31053 packets, 604 new connections, 0 forced, replies 196649 of 196649 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+replay 2: rename_session at victim.c:15; 31053 packets, 604 new connections, 0 forced, replies 196649 of 196649 bytes the same, 3.8 s; 3.6 MB of memory, 0 words differ
+replay 3: rename_session at victim.c:15; 31053 packets, 604 new connections, 0 forced, replies 196649 of 196649 bytes the same, 3.5 s; 3.6 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at victim.c:15
+    #0  0x00007fe99c54d799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x0000560d4452d797 in rename_session (id=<optimized out>, name=0x7fff85056190 'x' <repeats 32 times>, "AB") at victim.c:15
+    #2  handle (line=0x560d56d11328 "N 17 ", 'x' <repeats 32 times>, "AB", out=0x7fff85056590 "=\n") at victim.c:22
+    #3  main () at victim.c:39
+the newest packet the server had then: 27167, sent at 22:39:29.697: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:32844
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 16.2 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  4192 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 234 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 0 words differed there in all
+=== planted_rr; whodunit 342984dba057; 2026-12-23 22:39:52 UTC
+{"requests": 28000, "reconnects": 557, "wrong_quota": {"17": "=16961"}, "sent_at": 1798065609.1200519}
+5 MB of trace
+rr answered in 25618 ms
+(rr) #0  0x00007f7f1c51e78e in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x000056319d607797 in rename_session (id=<optimized out>, 
+    name=0x7ffebcd58410 'x' <repeats 32 times>, "AB") at victim.c:15
+#2  handle (line=0x5631d7bc02b8 "N 17 ", 'x' <repeats 32 times>, "AB", 
+    out=0x7ffebcd58810 "+OK\n") at victim.c:22
+#3  main () at victim.c:39
+(rr) Detaching from program: /root/traces/victim-0/mmap_hardlink_4_victim, process 196
+[Inferior 1 (process 196) detached]
+=== end 22:40:52

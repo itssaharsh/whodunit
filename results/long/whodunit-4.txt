@@ -1,0 +1,39 @@
+whodunit 1e4f0a7c4543, seed 8, 600 s, set off after 95 s; 00:53:20
+set off at 00:54:59.941: CONFIG SET timeout 4294967297, CONFIG GET timeout
++OK
+*2
+$7
+timeout
+$1
+1
+12000000 requests, 20000 a second; answers took 930µs (median), 15.15ms (99%), 438.42ms at worst
+the load ended at 01:03:25.353
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_428a6fea2477b402cc91: the server is at 10.9.0.2, a point every 1s
+604 points; 12063589 packets in, 12066162 out, 5995.6 MB of log
+the server heard nothing for 100 ms at a point (median), 369 ms at worst
+5720 MB of recording; Pool: 73.1 GiB of 160 GiB in use
+$ whodunit ask server.maxidletime
+server.maxidletime is 1 (4 bytes at 0x55b60dba0004) at the last point, 01:03:27.297
+it was 1 from some moment between 00:54:54.205 and 00:55:24.281 on (7 forks, 7.2 s)
+replay 1: configSetCommand at config.c:1059; 604731 packets, 625 new connections, 0 forced, replies 32568154 of 32568154 bytes the same, 24.2 s; 14.5 MB of memory, 0 words differ
+replay 2: configSetCommand at config.c:1059; 604731 packets, 625 new connections, 0 forced, replies 32568154 of 32568154 bytes the same, 23.4 s; 14.5 MB of memory, 0 words differ
+replay 3: configSetCommand at config.c:1059; 604731 packets, 625 new connections, 0 forced, replies 32568154 of 32568154 bytes the same, 23.5 s; 14.5 MB of memory, 0 words differ
+
+server.maxidletime was set to 1 by configSetCommand at config.c:1059
+    #0  configSetCommand (c=0x55b646158db8) at config.c:1059
+    #1  0x000055b60daa3063 in call (c=c@entry=0x55b646158db8, flags=flags@entry=15) at server.c:2229
+    #2  0x000055b60daa38f3 in processCommand (c=0x55b646158db8) at server.c:2510
+    #3  0x000055b60dab47e5 in processInputBuffer (c=0x55b646158db8) at networking.c:1354
+    #4  0x000055b60da9c901 in aeProcessEvents (eventLoop=eventLoop@entry=0x55b645292968, flags=flags@entry=11) at ae.c:443
+    #5  0x000055b60da9d46b in aeProcessEvents (eventLoop=0x55b645292968, flags=11) at ae.c:363
+    #6  aeMain (eventLoop=0x55b645292968) at ae.c:501
+    #7  0x000055b60da99ddc in main (argc=<optimized out>, argv=0x7ffe12404ce8) at server.c:3894
+the newest packet the server had then: 1905730, sent at 00:54:59.100: "*2\r\n$4\r\nINCR\r\n$3\r\nc95\r\n" from 10.9.0.1:55626
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 88.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  21824 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  66068480 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 303 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+01:04:55
