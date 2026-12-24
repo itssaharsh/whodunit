@@ -57,7 +57,7 @@ setting: `CONFIG SET timeout 4294967297` is answered OK, and the timeout is 1 se
 | requests Redis answered, a second | 19,988 to 20,000 | 1,391 |
 | the line it named | `configSetCommand`, config.c:1059; right in 6 of 6 | the same |
 | the answer came after | 88 to 162 s | 26 minutes backwards from the end, 129 s forwards from the start |
-| size of the recording | 5.7 GB, and the snapshots | 75 MB |
+| size of the recording | 6.0 GB, and about 44 GiB of snapshots | 75 MB |
 
 The answer takes that long because the second lies almost nine minutes back. In none of the recordings did a word of memory differ.
 [rr](https://rr-project.org), the well-known recorder for one program, does well here too: the same line, a tiny recording, and just as fast
@@ -86,7 +86,10 @@ vx machine fs write $MACHINE /root/server --mode 755 --input ./server   # yours
 - `whodunit prove` replays every window of a recording and compares it, without a question. Try it first: it says whether your
   server can be replayed at all.
 - You can ask while the recording runs, but it thins out its older points, and a question can meet one that is just gone. Then ask again.
-- `whodunit forget` removes a recording. The server runs on when `record` ends; stop it before you record again.
+- `whodunit forget` removes a recording. The server runs on when `record` ends; stop it before you record
+  again (`vx machine exec $MACHINE -- pkill server`).
+- The machine is Debian 13. A server built on a newer system may ask for a newer C library than it has; then build it in the machine.
+- To remove the machine: `vx machine stop $MACHINE --force --wait && vx machine remove $MACHINE --disks boot`.
 - No server at hand? `examples/` has a small one with a planted bug, and [docs/measurements.md](docs/measurements.md) the commands.
 
 **Before you use it**
@@ -134,7 +137,8 @@ unchanged kernel and an unchanged C library. The snapshots that virtax takes any
   tried that with five points a second: the step was 168 seconds long, with 323,520 packets, and the right line came after 36 seconds.
 - **How long it can record.** Each point keeps about 64 MiB of virtax's storage until the machine is replaced. Of a pool of 160 GiB
   virtax keeps 64 GiB in reserve; 96 GiB / 64 MiB = 1,536 points, so 25 minutes at one a second. Then points stop, and the server
-  runs on. `-every 10s` makes that about four hours; we have not tried it that long.
+  runs on. `-every 10s` makes that about four hours; we have not tried it that long. The packets are kept up to 4 GB, and then
+  the oldest go; the ten minutes above needed 6 GB, so there we gave `-log 14`.
 - **Not recorded:** `select`, `ppoll`, `recvfrom`, `recvmsg`, `readv`, `io_uring`, read-write locks, semaphores, spin locks, atomics, and system
   calls made without the C library. `record` says which of these calls your server can make. Where one matters, a copy ends
   differently and no line is named. An event of an edge-triggered `epoll` that comes too early in a copy is lost, with the same end.
