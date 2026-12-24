@@ -3,9 +3,6 @@
 name: demo on virtax
 on:
   workflow_dispatch:
-  push:
-    branches: [public-run]
-    paths: [.github/workflows/demo.yml, examples/**, failures/spoil.py]
 permissions:
   contents: read
 defaults:
