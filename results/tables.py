@@ -89,7 +89,19 @@ def unseen():
 def current():
     """All ten with the current version: the newest output of each list."""
     newest = lambda where, *outputs: next(filter(None, (cases(where, output) for output in outputs)))
-    return newest("unseen", "unseen/fifth.txt", "unseen/fourth.txt") + newest("fresh", "fresh/fourth.txt", "fresh/third.txt")
+    return newest("unseen", "unseen/sixth.txt", "unseen/fifth.txt") + newest("fresh", "fresh/fifth.txt", "fresh/fourth.txt")
+
+def often():
+    """The ten again with a snapshot every 200 ms: those around the mistake are gone when the question comes."""
+    rows = []
+    for before, (where, output) in zip((current()[:6], current()[6:]), (("unseen", "unseen/often.txt"), ("fresh", "fresh/often.txt"))):
+        texts = [text for _, text in parts(read(output), r"^== case (\d+): .*$")]
+        for (_, _, was, _, _), (c, _, line, said, took), text in zip(before, cases(where, output), texts):
+            whole, stops = re.search(r"^a copy that stopped (\d+) times in between .*?: (\d+) packets", text, re.M), "no shorter step is found" in text
+            packets = re.search(r"^replay 1: .*?; (\d+) packets", text, re.M)
+            how = "the whole step: the value came back in it" if stops else "one step of %s in %s" % (number(packets[1]), number(whole[2])) if whole else "a step of 0.2 s, not thinned yet"
+            rows.append((c["server"], line, said, "yes" if line == was else "**no**", how, seconds(took)))
+    table("The ten with a snapshot every 200 ms", ("server", "the line whodunit named", "the request it named", "the same line as above", "what was replayed three times, in packets", "answer after"), rows)
 
 def ten():
     table("The ten with the current version, one run each", ("server", "the mistake", "the line whodunit named", "the public fix changed", "the same function", "answer after"),
@@ -101,7 +113,8 @@ FIXED = {"1": "touchAllWatchedKeysInDb", "2": "evalGenericCommand", "3": "net__s
 
 def fixes():
     known = {c["id"]: c for where in ("unseen", "fresh") for c in json.load(open(os.path.join(top, where, "list.json")))}
-    for title, name in (("Does the fix help? The first run, the one that counts: each build started once", "fixes/run.txt"), ("The same again, each build started three times", "fixes/second.txt")):
+    for title, name in (("Does the fix help? The first run, the one that counts: each build started once", "fixes/run.txt"), ("The same again, each build started three times", "fixes/second.txt"),
+                        ("The same with the current version", "fixes/third.txt")):
         if not os.path.exists(os.path.join(here, name)):
             continue
         rows, tally = [], {}
@@ -141,7 +154,7 @@ def six():
 def long():
     rows = []
     for name in sorted(glob.glob(os.path.join(here, "long/spop-*.txt")), key=lambda n: int(re.search(r"(\d+)\.txt", n)[1])):
-        text = read(name)
+        text = read(name).partition("\n== asked again")[0]
         load = re.search(r"^(\d+) requests, (\d+) a second", text, re.M)
         _, line, took = verdict(text, ["spopWithCountCommand"])
         said, port = request(text) or "", re.search(r"^set off at \S+ from port (\S+)$", text, re.M)[1]
@@ -152,6 +165,16 @@ def long():
                      re.search(r"the load ended at (\S+)", text)[1], line, plain(said) + (", right" if right else ", **wrong**"), number(less[1]) if less else "-", max(differ, default="-"), seconds(took)))
     table("Ten minutes at 20,000 requests a second", ("run", "build", "requests", "a second", "snapshots", "the last one", "the load ended", "the line whodunit named", "the request it named",
           "the number without that client", "words different", "answer after"), rows)
+    rows = []
+    for name in sorted(glob.glob(os.path.join(here, "long/spop-*.txt"))):
+        new, again, old = read(name).partition("\n== asked again")
+        if not again:
+            continue
+        step, whole = (re.search(what, new, re.M) for what in (r"^replay 1: .*?; (\d+) packets", r"^a copy that stopped \d+ times in between .*?: (\d+) packets"))
+        sides = [(verdict(text, ["spopWithCountCommand"])[1:], request(text), max(map(int, re.findall(r"of memory, (\d+) words differ", text)), default="-")) for text in (new, old)]
+        same = sides[0][0][0] == sides[1][0][0] != "none" and sides[0][1] == sides[1][1] is not None
+        rows.append((re.search(r"(\d+)\.txt", name)[1], number(whole[1]) if whole else "-", number(step[1]) if step else "-", "yes" if same else "**no**", sides[0][2], sides[1][2], seconds(sides[0][0][1]), seconds(sides[1][0][1])))
+    table("The same recording asked by both programs", ("run", "packets in the half minute", "in the second that is replayed three times", "both name the same line and request", "words different", "with build 573b8b4", "answer after", "with build 573b8b4"), rows)
     text = read("long/rr-spop.txt")
     load, size, line = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"(\d+) MB of trace", text), re.search(r"^(?:\(rr\) )*#0 .*?(\w+) \(.* at (\S+:\d+)", text, re.M)
     table("The same with rr", ("requests it let through", "a second", "trace", "the line rr named", "answer after, asked from the start"),
@@ -159,7 +182,7 @@ def long():
 
 def windows():
     rows = []
-    text = read("windows-47c109a.txt")
+    text = read("windows-c911ee2.txt")
     for m, part in parts(text, r"^(?:=== (windows|expiring|chapters);|-- (one byte changed)).*$"):
         same = re.search(r"^(\d+) of (\d+) windows the same", part, re.M)
         none = re.search(r"^(\d+) of these had no request", part, re.M)
@@ -191,7 +214,7 @@ def speed():
     table("The planted bug", ("build", "whodunit, right line", "answers after", "rr, one run"), rows)
 
 def main():
-    for make in (unseen, ten, fixes, long, six, windows, speed):
+    for make in (unseen, ten, often, fixes, long, six, windows, speed):
         make()
 
 if sys.argv[1:] == ["check"]:

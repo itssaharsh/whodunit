@@ -1,0 +1,65 @@
+whodunit c911ee25c75a, 2026-12-24 22:39:34 UTC
+make: Entering directory '/home/ubuntu/fast/repo-c911ee25c75a'
+bash examples/demo.sh
+making a machine; its messages are in /tmp/tmp.S16FurcOLI/machine.log
+Wrote 3 KiB to /root/victim.c.
+Wrote 3 KiB to /root/victim-fixed.c.
+Saved 25.7 KiB of /root/victim-fixed in the machine mch_701ee86328a38beacec9 to victim-fixed.
+eight clients for 26 seconds; every session has a quota of 100, and one request will spoil that of session 17
+{"requests": 26000, "reconnects": 534, "wrong_quota": {"17": "=16961"}, "sent_at": 1798152006.4328396}
+recording mch_701ee86328a38beacec9: the server is at 10.9.0.2, a snapshot every 1s
+30 snapshots; 28752 packets in, 27143 out, 7.9 MB of log
+the server heard nothing for 39 ms at a snapshot (median), 46 ms at worst
+victim-fixed is the same server with one line changed: it copies no more of a name than there is room for
+$ whodunit ask -without -try ./victim-fixed 'sessions[17].quota'
+sessions[17].quota is 16961 (4 bytes at 0x557dc982e3a8) at the last snapshot, 22:40:24.172
+it was 16961 from some moment between 22:40:06.160 and 22:40:07.161 (9 copies, 3.8 s)
+replay 1: rename_session at /root/victim.c:25; 1113 packets, 22 new connections, 0 forced, replies 6572 of 6572 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+replay 2: rename_session at /root/victim.c:25; 1113 packets, 22 new connections, 0 forced, replies 6572 of 6572 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+replay 3: rename_session at /root/victim.c:25; 1113 packets, 22 new connections, 0 forced, replies 6572 of 6572 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+    #0  0x00007fc5230dc799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x0000557dc982b631 in rename_session (id=<optimized out>, name=0x7ffc901791d0 'x' <repeats 32 times>, "AB") at /root/victim.c:25
+    #2  handle (line=<optimized out>, out=0x7ffc901795d0 "+OK\n") at /root/victim.c:41
+    #3  serve (c=c@entry=0x557deb79f2f0) at /root/victim.c:61
+    #4  0x0000557dc982b909 in main () at /root/victim.c:91
+that thread was working on: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:49362, sent at 22:40:06.432
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  7696 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 174 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 3 words differed there in all
+one more copy got the same packets without the 51 of 10.9.0.1:49362 and ran by itself: at its end sessions[17].quota is 100
+so without that client it is not so
+for each of 3 runs two more copies start the server anew at 22:39:57.158 and get all 10783 packets up to 22:40:07.161, at the pace of then
+run 1: with the old build it is 16961
+run 1: with ./victim-fixed it is 100
+run 2: with the old build it is 16961
+run 2: with ./victim-fixed it is 100
+run 3: with the old build it is 16961
+run 3: with ./victim-fixed it is 100
+so with ./victim-fixed it is not so
+
+now we change one byte of the recording: the last letter of the name that was too long, which the server wrote into the quota
+byte: packet 9980, b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n' is now b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAC\n'
+$ whodunit ask 'sessions[17].quota'
+sessions[17].quota is 16961 (4 bytes at 0x557dc982e3a8) at the last snapshot, 22:40:24.172
+it was 16961 from some moment between 22:40:06.160 and 22:40:07.161 (9 copies, 4.0 s)
+whodunit: not proven: replay 1 of 3: the replay left 17217, the real machine 16961 (1113 packets, 22 new connections, 0 forced, replies 6572 of 6572 bytes the same, 0.2 s)
+the replay does not end as the real server did, so whodunit names no line
+│ Stopping machine mch_701ee86328a38beacec9
+Removed the machine mch_701ee86328a38beacec9.
+Removed its disks dsk_8e435a41dfff3cf5f781.
+Removed the network net_8bb0fa487405824aeec0.
+make: Leaving directory '/home/ubuntu/fast/repo-c911ee25c75a'
+
+real	2m37.964s
+user	0m4.929s
+sys	0m5.611s
+ID                        NAME  KIND  PHASE    CPUS  MEMORY  WORKER
+mch_295e266c223710e83b1e  base  oci   running  2     1 GiB   worker-0
+ID                        NAME           CONNECTED  LEARNED
+net_5ed22290db22b4620e8e  lab
+net_efd727362ee5a32bc3ea  whodunit-past

@@ -32,7 +32,7 @@ we had expected a pass. There the value was 0 at the first snapshot, went up, an
 only for a change that lasted. `-at` with a moment in between is made for that; we did not try it, because each case has one
 run. **This run is the result.**
 
-**Four more runs, after changes of the tool.** They are not unseen any more. [docs/measurements.md](../docs/measurements.md#ten-old-mistakes-in-released-servers) has them.
+**More runs, after changes of the tool.** They are not unseen any more. [docs/measurements.md](../docs/measurements.md#ten-old-mistakes-in-released-servers) has them.
 
 - 24 December, 06:12 UTC, build of commit 0a04e53, which names the request and looks for a value that went away and came back at the snapshots in
   between: 8 pass, 7 and 14 writer only, 10, 11 and 12 not named ([output](../results/unseen/second.txt)). In 10 and 11 the value was gone for less than a second,
@@ -41,6 +41,8 @@ run. **This run is the result.**
   8, 10, 11 and 12 pass, 7 and 14 writer only ([output](../results/unseen/third.txt)).
 - 24 December, 14:22 UTC, build of commit 07abb88, after a code review: the same as before ([output](../results/unseen/fourth.txt)).
 - 24 December, 19:45 UTC, build of commit 38d0532, which has `ask -try`: the same as before ([output](../results/unseen/fifth.txt)).
+- 24 December, 22:42 UTC, build of commit 25bc80f, which answers faster about a moment long ago: the same as before ([output](../results/unseen/sixth.txt)). Then once more with
+  a snapshot every 200 ms (`EVERY=200ms`), so that the snapshots around the mistake are gone when the question comes: the same lines ([output](../results/unseen/often.txt)).
 
 The questions are in `list.json`. Some are long, because gdb has to be told the way to a key's value through Redis' tables.
 11: the fix of 3 December 2026 is in the project's public repository and in no release yet. It is not our find.
