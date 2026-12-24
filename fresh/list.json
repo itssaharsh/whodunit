@@ -1,0 +1,68 @@
+[
+ {
+  "id": 15,
+  "server": "memcached 1.4.33",
+  "mistake": "cache_memlimit 5000 is answered OK, and the limit is 904 MB",
+  "command": "memcached-1.4.33/memcached -l 0.0.0.0 -p 11211 -U 0 -t 1 -u root",
+  "port": 11211,
+  "seed": 15077,
+  "question": "settings.maxbytes",
+  "fixed": [
+   "process_memlimit_command"
+  ],
+  "writer": "do_slabs_adjust_mem_limit",
+  "expect": "writer only",
+  "fix": "https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e",
+  "why": "The number of megabytes is multiplied in 32 bits and passed on; the setting is written two calls further down."
+ },
+ {
+  "id": 16,
+  "server": "Redis 7.2.4",
+  "mistake": "a client that waits at most 5 seconds for news waits 8, because a message that is not for it starts its time anew",
+  "command": "redis-7.2.4/src/redis-server --port 6379 --bind 0.0.0.0 --protected-mode no --appendonly no --save",
+  "port": 6379,
+  "seed": 16088,
+  "question": "((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout",
+  "fixed": [
+   "blockForKeys",
+   "moduleBlockClient",
+   "call"
+  ],
+  "writer": "blockForKeys",
+  "expect": "pass",
+  "fix": "https://github.com/redis/redis/pull/13004",
+  "why": "The command runs again when the key changes, and the time of its end is written again."
+ },
+ {
+  "id": 17,
+  "server": "Redis 4.0.14",
+  "mistake": "after one EXEC with two commands in it, INFO says that EXEC was called three times",
+  "command": "redis-4.0.14/src/redis-server --port 6379 --bind 0.0.0.0 --protected-mode no --appendonly no --save",
+  "port": 6379,
+  "seed": 17099,
+  "question": "server.execCommand->calls > 1",
+  "fixed": [
+   "call"
+  ],
+  "writer": "call",
+  "expect": "pass",
+  "fix": "https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4",
+  "why": "Each command inside is counted for the last command that the client sent, which is EXEC."
+ },
+ {
+  "id": 18,
+  "server": "Mosquitto 2.0.16",
+  "mistake": "the broker tells a client that it may have 20 unfinished messages, and keeps a limit of 1",
+  "command": "mosquitto-2.0.16/src/mosquitto -c mosquitto.conf",
+  "port": 1883,
+  "seed": 18110,
+  "question": "((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum",
+  "fixed": [
+   "context__init"
+  ],
+  "writer": "context__init",
+  "expect": "pass",
+  "fix": "https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828",
+  "why": "The limit for a new client is written as 1 and not taken from the configuration."
+ }
+]

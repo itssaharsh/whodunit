@@ -286,20 +286,26 @@ def steady(case, i, rnd, until, ready):
 
 BUGS = {7: decrby, 8: stream_lag, 10: function_memory, 11: send_quota, 12: rejected, 14: ttr}
 
-if __name__ == "__main__":
+def main(script, bugs, like={}):
+    """like: which of the cases above has the same protocol, for the steady clients."""
+    global PORT
     number, seconds = int(sys.argv[1]), float(sys.argv[2])
-    case = next(c for c in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "list.json"))) if c["id"] == number)
+    case = next(c for c in json.load(open(os.path.join(os.path.dirname(os.path.abspath(script)), "list.json"))) if c["id"] == number)
     PORT = case["port"]
     ready, began = threading.Event(), time.time()
-    clients = [threading.Thread(target=steady, args=(number, i, random.Random(case["seed"] * 10 + i), began + seconds, ready)) for i in range(4)]
+    clients = [threading.Thread(target=steady, args=(like.get(number, number), i, random.Random(case["seed"] * 10 + i), began + seconds, ready)) for i in range(4)]
     for c in clients:
         c.start()
         time.sleep(.05)
     ready.set()
     time.sleep(max(0, began + seconds / 2 - time.time()))
     print("set off at", time.strftime("%H:%M:%S"), flush=True)
-    BUGS[number]()
+    bugs[number]()
     sys.stdout.flush()
     for c in clients:
         c.join()
     time.sleep(6)  # everybody stays until the recording is over
+
+
+if __name__ == "__main__":
+    main(__file__, BUGS)

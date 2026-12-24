@@ -2,7 +2,8 @@
 # Runs on the virtax worker, next to whodunit and vx: MACHINE=mch_... bash run.sh [ID...]. For each case of list.json it
 # records the server for 24 s, sets the mistake off in the middle, and asks once. With "check" as the first word it runs
 # the server without whodunit instead, and has gdb print the question, to see that the mistake shows and the question is one.
-here=$(dirname "$0"); [ "$1" = check ] && { check=yes; shift; }
+# CASES=../fresh takes the list and the traffic of that directory.
+here=${CASES:-$(dirname "$0")}; [ "$1" = check ] && { check=yes; shift; }
 of() { jq -r ".[] | select(.id == $1) | .$2" $here/list.json; }
 in_() { vx machine exec $MACHINE -- "$@"; }
 for id in ${*:-7 8 10 11 12 14}; do
