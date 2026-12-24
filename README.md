@@ -4,7 +4,9 @@
 went wrong and shows you the line of code that wrote it, and the request that line was working on.**
 
 You start a C or C++ server under whodunit, on Linux, and let it work. When something looks wrong, you ask.
-[Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q)
+[Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q), or
+[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/51637970877): it names the line and the request, and after one byte of the recording
+was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own server.
 
 ## Ten minutes under load
 
@@ -97,8 +99,11 @@ git, Go 1.26, gcc, make, jq and python3.
 git clone https://github.com/itssaharsh/whodunit && cd whodunit && make demo
 ```
 
-This makes a machine, records a small server with a planted bug for half a minute, asks, and removes the machine again. It takes about
-a minute, and longer the first time. With your own server:
+This makes a machine, records a small server with a planted bug for half a minute, asks, asks again after one byte of the recording was
+changed, and removes the machine again. It takes about a minute, and longer the first time. Without a server: fork this repository, enable its
+workflows under Actions, choose "demo on virtax" and press "Run workflow". That puts virtax on GitHub's runner and does the same, in about four minutes.
+
+With your own server:
 
 ```
 sudo setcap cap_net_admin+ep whodunit

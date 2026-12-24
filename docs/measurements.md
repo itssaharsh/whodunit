@@ -188,7 +188,9 @@ moments.
 | ae76895 | 3 of 3 | 16.5 s, 16.5 s, 16.5 s | 25.6 s |
 | 47c109a | 1 of 1 | 16.9 s | - |
 
-`make demo` does this once and removes everything again ([output](../results/demo-47c109a.txt), 68 seconds with the machine).
+`make demo` does this once and removes everything again ([output](../results/demo-47c109a.txt), 68 seconds with the machine). Since then it also changes one byte
+of the recording at the end and asks again. So it ran on GitHub's free runners, with virtax on the runner itself, on four kinds of Intel and AMD processors: the right line, the
+right request and then `not proven`, each of the eight times that whodunit ran there ([output of the last one](../results/public-run.txt), [workflow](../.github/workflows/demo.yml)).
 
 ## rr and Undo
 
