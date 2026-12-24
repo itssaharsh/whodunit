@@ -5,7 +5,7 @@
 # redis-8.0.2 with MALLOC=libc and asan with SANITIZER=address. rr_outside runs Redis and rr on the worker itself.
 here=$(cd "$(dirname "$0")" && pwd); cd "$(mktemp -d)" || exit
 in_() { vx machine exec $MACHINE -- "$@"; }
-off() { in_ sh -c 'pkill whodunit; pkill -INT redis-server; sleep 1; pkill -9 rr; pkill -9 redis-server; pkill victim; sleep .3; true'; whodunit forget 2>/dev/null; rm -rf recording; }
+off() { in_ sh -c 'pkill whodunit; pkill -INT redis-server; sleep 1; pkill -9 rr; pkill -9 redis-server; pkill victim; sleep .3; true'; whodunit forget 2>/dev/null; }
 redis="/root/redis-8.0.2/src/redis-server --bind 0.0.0.0 --protected-mode no --appendonly no --unixsocket /tmp/r.sock --save"
 record() { off; : > said; whodunit record -machine $MACHINE "$@" > said 2>&1 & recorder=$!; until grep -q ^recording said || ! kill -0 $recorder 2>/dev/null; do sleep .1; done; }
 clients() { for seed in 11 12 13 14; do python3 $here/../examples/redis_load.py $seed $1 1200 $2 > /dev/null 2>&1 & done; wait $recorder; cat said; pkill -f redis_load; wait; }

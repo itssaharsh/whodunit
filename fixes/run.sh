@@ -9,7 +9,7 @@ in_() { vx machine exec $MACHINE -- "$@"; }
 for id in ${*:-7 8 10 11 12 14 15 16 17 18}; do
   [ $id -lt 15 ] && here=$top/unseen || here=$top/fresh
   in_ sh -c 'pkill whodunit; pkill redis-server; pkill valkey-server; pkill mosquitto; pkill memcached; pkill beanstalkd; sleep .5; true'
-  whodunit forget 2>/dev/null; rm -rf recording
+  whodunit forget 2>/dev/null
   echo "== case $id: $(of $id server), seed $(of $id seed)"
   set -- $(of $id command); old=/root/unseen/$1; fixed=/root/unseen/${1%%/*}-fixed/${1#*/}; shift; [ "${!#}" = --save ] && set -- "$@" '' # no snapshots: that would start another process
   [ "$2" = mosquitto.conf ] && set -- -c /root/unseen/mosquitto.conf
@@ -25,6 +25,6 @@ for id in ${*:-7 8 10 11 12 14 15 16 17 18}; do
   python3 $here/traffic.py $id 20 > seen & wait $recorder; cat seen said
   # The time in case 16 is another one in each copy, by some milliseconds, so there the question is whether it is too late: more than 7 seconds after the client began to wait for 5.
   [ $id = 16 ] && question="$question > $(($(date -d "$(grep -oP '^set off at \K\S+' seen)" +%s) + 7))000"
-  rm -f with-the-fix without-it; vx machine fs read $MACHINE $fixed --output with-the-fix > /dev/null; vx machine fs read $MACHINE $old --output without-it > /dev/null
+  vx machine fs read $MACHINE $fixed > with-the-fix; vx machine fs read $MACHINE $old > without-it
   for build in with-the-fix without-it; do echo "\$ whodunit ask -try ./$build '$question'"; whodunit ask -try ./$build "$question" 2>&1; done; wait
 done

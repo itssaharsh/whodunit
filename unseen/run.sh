@@ -8,7 +8,7 @@ of() { jq -r ".[] | select(.id == $1) | .$2" $here/list.json; }
 in_() { vx machine exec $MACHINE -- "$@"; }
 for id in ${*:-7 8 10 11 12 14}; do
   in_ sh -c 'pkill whodunit; pkill redis-server; pkill valkey-server; pkill mosquitto; pkill memcached; pkill beanstalkd; sleep .5; true'
-  whodunit forget 2>/dev/null; rm -rf recording
+  whodunit forget 2>/dev/null
   echo "== case $id: $(of $id server), seed $(of $id seed)"
   set -- $(of $id command); server=/root/unseen/$1; shift; [ "${!#}" = --save ] && set -- "$@" '' # no snapshots: that would start another process
   [ -n "$2" ] && [ "$2" = mosquitto.conf ] && set -- -c /root/unseen/mosquitto.conf
@@ -18,7 +18,7 @@ for id in ${*:-7 8 10 11 12 14}; do
     in_ gdb -p "$(in_ pgrep -nx "$(basename $server)")" -batch -ex 'set debuginfod enabled off' -ex "print $(of $id question)" -ex "print &($(of $id question))" 2>&1 | grep -E '^\$|rror|No symbol|annot'
     wait; continue
   fi
-  : > said; whodunit record -machine $MACHINE -for 24s -- $server "$@" > said 2>&1 & recorder=$!
+  : > said; whodunit record -machine $MACHINE ${EVERY:+-every $EVERY} -for 24s -- $server "$@" > said 2>&1 & recorder=$!
   until grep -q ^recording said || ! kill -0 $recorder 2>/dev/null; do sleep .2; done
   python3 $here/traffic.py $id 20 > seen & wait $recorder; cat seen said
   echo "\$ whodunit ask '$(of $id question)'"; whodunit ask "$(of $id question)" 2>&1; wait
