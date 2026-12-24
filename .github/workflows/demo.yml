@@ -71,10 +71,10 @@ jobs:
             echo 'This is a small run; the numbers in the README come from our own server.'
             echo '```'; cat demo.txt; echo '```'
           } >> $GITHUB_STEP_SUMMARY
-          # GitHub shows the log and the text above only to who is signed in, and these three lines to everybody
-          echo "::notice title=The line that wrote the wrong number::$(grep 'was set to' demo.txt)"
-          echo "::notice title=The request it was working on::$(grep 'working on' demo.txt)"
+          # GitHub shows the log and the text above only to who is signed in, and these three lines to everybody, the last one first
           echo "::notice title=The same question after one byte of the recording was changed::$(grep 'not proven' demo.txt)"
+          echo "::notice title=The request it was working on::$(grep 'working on' demo.txt)"
+          echo "::notice title=The line that wrote the wrong number::$(grep 'was set to' demo.txt)"
 
       - name: What virtax said
         if: failure()
