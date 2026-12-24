@@ -5,8 +5,8 @@ went wrong and shows you the line of code that wrote it, and the request that li
 
 You start a C or C++ server under whodunit, on Linux, and let it work. When something looks wrong, you ask.
 [Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q), or
-[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/51637970877): it names the line and the request, and after one byte of the recording
-was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own server.
+[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/51649420829): it names the line and the request, shows that a one-line fix helps,
+and after one byte of the recording was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own server.
 
 ## Ten minutes under load
 
@@ -16,17 +16,17 @@ help: 85 lines in 19 files write that number, and here they do it about 18,000 t
 
 ```
 $ whodunit ask -without 'server.dirty > 1000000000'
-server.dirty is 1010745623 (8 bytes at 0x...) at the last snapshot, 15:45:22.191
-server.dirty > 1000000000 was true from some moment between 15:36:49.229 and 15:37:19.284 (10 copies, 32.3 s)
+server.dirty is 1010743384 (8 bytes at 0x...) at the last snapshot, 21:24:07.984
+server.dirty > 1000000000 was true from some moment between 21:15:35.025 and 21:16:05.065 (10 copies, 45.5 s)
 ...
-server.dirty was set to 1001691827 by spopWithCountCommand at t_set.c:432
+server.dirty was set to 1001691028 by spopWithCountCommand at t_set.c:432
     #0  spopWithCountCommand (c=...) at t_set.c:432
     #1  0x... in call (c=...) at server.c:3354
     ...
-that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:34932, sent at 15:36:54.036
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 357.4 s in all
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:33568, sent at 21:15:39.837
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 379.4 s in all
 ...
-one more copy got the same packets without the 7 of 10.9.0.1:34932 and ran by itself: at its end server.dirty is 2143506
+one more copy got the same packets without the 7 of 10.9.0.1:33568 and ran by itself: at its end server.dirty is 2142509
 so without that client it is not so
 ```
 
@@ -37,9 +37,9 @@ The line, the command, the client. (`...` marks where we shortened the output.) 
 | the right line, `spopWithCountCommand`, t_set.c:432 | **5 of 5** |
 | the right request of the right client | **5 of 5** |
 | words of memory in which a copy differed from the real server | **0** |
-| `server.dirty` in a copy without that client | 2,141,118 to 2,144,677, and not above 1,000,000,000 |
-| requests Redis answered while it was recorded | 19,997 to 20,000 a second |
-| the answer came after | 335 to 357 s |
+| `server.dirty` in a copy without that client | 2,137,323 to 2,144,732, and not above 1,000,000,000 |
+| requests Redis answered while it was recorded | 19,988 to 20,000 a second |
+| the answer came after | 362 to 381 s |
 
 The last copy is the counter-check: it got the same packets without that client's, and there the number does not jump. This is
 [a real mistake](https://github.com/redis/redis/pull/8140), long fixed, and one of the six that we built whodunit on.
@@ -74,6 +74,31 @@ In the other three the function that the fix changed is in the call chain, which
 seconds. whodunit has learned from some of these since it first met them; every run, the first tries too, is in
 [docs/measurements.md](docs/measurements.md#ten-old-mistakes-in-released-servers).
 
+## Does the fix help?
+
+With the line and the request in hand you write a fix. `-try` gives your build the very packets that spoiled the number. Here it is Redis 6.0.9 with
+[the public fix](https://github.com/redis/redis/pull/8140) put in, after one of the ten-minute recordings above:
+
+```
+$ whodunit ask -without -try ./redis-fixed 'server.dirty > 1000000000'
+...
+for each of 3 runs two more copies start the server anew at 19:52:25.314 and get all 2407294 packets up to 19:54:25.775, at the pace of then
+run 1: with the old build it is 1002137334
+run 1: with ./redis-fixed it is 2137342
+...
+so with ./redis-fixed it is not so
+```
+
+The old build, started in the same way, is the control: if it does not go wrong again in each of three runs, whodunit says that nothing can be said. We asked this
+about the ten mistakes above, with their public fixes and with the old build given as if it were one. The list and the rule were [committed before the first run](fixes/README.md):
+
+| ten recordings, two questions each | right | wrong | cannot tell |
+|---|---|---|---|
+| the build with the public fix, current version, each build started three times | 10 | 0 | 0 |
+| the old build given as a fix, current version, each build started three times | 9 | 0 | 1 |
+| the build with the public fix, the very first run, each build started once | 9 | 0 | 1 |
+| the old build given as a fix, the very first run, each build started once | 10 | 0 | 0 |
+
 ## Speed
 
 | | SETs a second | GETs a second |
@@ -99,9 +124,9 @@ git, Go 1.26, gcc, make, jq and python3.
 git clone https://github.com/itssaharsh/whodunit && cd whodunit && make demo
 ```
 
-This makes a machine, records a small server with a planted bug for half a minute, asks, asks again after one byte of the recording was
-changed, and removes the machine again. It takes about a minute, and longer the first time. Without a server: fork this repository, enable its
-workflows under Actions, choose "demo on virtax" and press "Run workflow". That puts virtax on GitHub's runner and does the same, in about four minutes.
+This makes a machine, records a small server with a planted bug for half a minute, asks, tries a build in which one line is fixed, asks again after
+one byte of the recording was changed, and removes the machine again. It takes about three minutes, and longer the first time. Without a server: fork this repository, enable its
+workflows under Actions, choose "demo on virtax" and press "Run workflow". That puts virtax on GitHub's runner and does the same, in about five minutes.
 
 With your own server:
 
@@ -115,6 +140,7 @@ vx machine fs write $MACHINE /root/server --mode 755 --input ./server   # yours,
 ```
 
 - Without a condition the question is "who gave it the value it has?". `-at 14:43:31` asks about a moment and not about the end.
+- `-without` runs one more copy without the client that did it. `-try ./server-fixed` gives your fixed build, also built with `-g`, the same packets.
 - `./machine.sh libevent-2.1-7t64` installs Debian packages that your server needs. `CPUS=4 MEMORY=4G` make the machine larger.
 - `whodunit forget` removes a recording. The server runs on when `record` ends; stop it before you record again
   (`vx machine exec $MACHINE -- pkill server`).
@@ -136,7 +162,10 @@ both, and [Undo](https://undo.io) sells a recorder and a debugger whose [`last`]
 the last change of a variable. For whole virtual machines King, Dunlap and Chen did it
 [in 2005](https://www.usenix.org/legacy/events/usenix05/tech/general/king/king.pdf), and [Rewind VM](https://github.com/fzakaria/rewindvm) does it this year, with
 one processor and a guest kernel of its own that make each run repeatable. [Respec](https://www3.cs.stonybrook.edu/~dongyoon/papers/ASPLOS-10-Respec.pdf)
-(2010) already compared the memory of a replay with that of the recorded run.
+(2010) already compared the memory of a replay with that of the recorded run. Nor is it new to give recorded input to a changed program:
+[Dora](https://www.cs.columbia.edu/~nieh/pubs/asplos2013_dora.pdf) replayed recordings of Apache and MySQL with patched versions in 2013, and
+[TCPCopy](https://github.com/session-replay-tools/tcpcopy) and [GoReplay](https://github.com/probelabs/goreplay) send the traffic of one server to another version of it. `-try` asks both builds
+for the variable inside.
 
 What we have not seen elsewhere: whodunit does not need a machine that is repeatable. The server runs at speed on two processors of an ordinary
 hypervisor, which can promise nothing about a replay. A real snapshot, taken during the run, proves the replay or throws it away.

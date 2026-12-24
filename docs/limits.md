@@ -40,7 +40,7 @@
 ## How long an answer takes
 
 - The newest 30 snapshots are a second apart. In that half minute an answer took 5 to 10 seconds with about 500 requests a second, 17 with 1,000.
-- Older snapshots are half a minute apart. At 20,000 requests a second such an answer took 335 to 357 seconds, about 600,000 packets replayed three times.
+- Older snapshots are half a minute apart. At 20,000 requests a second such an answer took 362 to 381 seconds, about 600,000 packets replayed three times.
 - `-try` adds six times the time from the first snapshot to the wrong number, because the copies run at the pace of then, and keeps those packets in memory. `-times 1`
   makes it one run of each build, and one replay.
 - After about 11 minutes at a snapshot a second everything older is one step. We filled virtax's storage with five snapshots a second: a question into the oldest
