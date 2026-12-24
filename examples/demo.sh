@@ -1,6 +1,7 @@
 #!/bin/bash
-# make demo: records the small server with the planted bug for half a minute, asks who wrote the wrong number, and removes what it
-# made. Needs virtax with vx, jq and python3. Takes about a minute, and longer the first time, when virtax gets Debian.
+# make demo: records the small server with the planted bug for half a minute, asks who wrote the wrong number, asks again after one
+# byte of the recording was changed, and removes what it made. Needs virtax with vx, jq and python3. Takes about a minute, and longer
+# the first time, when virtax gets Debian.
 set -e -o pipefail
 here=$(cd "$(dirname "$0")" && pwd); PATH=$here/..:$PATH
 getcap "$here/../whodunit" | grep -q cap_net_admin || sudo setcap cap_net_admin+ep "$here/../whodunit"
@@ -18,3 +19,9 @@ python3 "$here/victim_load.py" 7 26 9
 wait $!; cat said
 echo "$ whodunit ask -without 'sessions[17].quota'"
 whodunit ask -without 'sessions[17].quota'
+
+echo; echo "now we change one byte of the recording: the last letter of the name that was too long, which the server wrote into the quota"
+python3 "$here/../failures/spoil.py" recording byte 0 00:00:00.000 23:59:59.999 xAB
+echo "$ whodunit ask 'sessions[17].quota'"
+whodunit ask 'sessions[17].quota' > changed 2>&1 || true; cat changed
+grep -q 'not proven' changed && echo "the replay does not end as the real server did, so whodunit names no line"

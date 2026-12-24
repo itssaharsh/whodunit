@@ -1,5 +1,6 @@
-# Changes a recording by hand: python3 spoil.py RECORDING WHAT SEED FROM TO, with FROM and TO as HH:MM:SS.mmm.
-# byte: one byte of what one client sent; answer: one byte of the answers the server got from outside its memory;
+# Changes a recording by hand: python3 spoil.py RECORDING WHAT SEED FROM TO [TEXT], with FROM and TO as HH:MM:SS.mmm.
+# byte: one byte of what one client sent, and with TEXT the last byte of TEXT where it was sent first;
+# answer: one byte of the answers the server got from outside its memory;
 # swap: two packets of different clients trade places; cut: one packet is taken out. Always between FROM and TO.
 import datetime, glob, random, struct, sys
 
@@ -33,6 +34,10 @@ sent = [x for x in inside if x[1] == b"I" and len(x[5]) > payload(x[5]) + 3]
 if what == "byte":
     x = rnd.choice(sent)
     i = rnd.randrange(payload(x[5]), len(x[5]) - 1)
+    if sys.argv[6:]:
+        text = sys.argv[6].encode()
+        x = next(x for x in sent if text in x[5])
+        i = x[5].index(text) + len(text) - 1
     was, x[5][i] = bytes(x[5][payload(x[5]):]), x[5][i] ^ 1
     checksum(x[5])
     print("byte: packet %d, %r is now %r" % (x[3], was, bytes(x[5][payload(x[5]):])))

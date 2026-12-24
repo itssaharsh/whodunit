@@ -1,0 +1,71 @@
+# Installs virtax on the runner itself, runs "make demo" there, and shows its output on the page of the run.
+# In a fork: Actions, "demo on virtax", "Run workflow".name: demo on virtax
+on:
+  workflow_dispatch:
+  push:
+    branches: [public-run]
+    paths: [.github/workflows/demo.yml, examples/**, failures/spoil.py]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  VIRTAX_VERSION: 0.1.19
+jobs:
+  demo:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: What this runner has
+        run: |
+          uname -r; lscpu | grep -E 'Model name|^CPU\(s\)|Hypervisor|Virtualization'; free -g | head -2; df -h /; ls -l /dev/kvm
+          ip -4 -br addr; sudo iptables -S FORWARD || true; systemctl is-active ssh docker || true; ls -ld ~
+
+      - name: Install virtax as docs.virtax.dev/setup/one-server says
+        run: |
+          # virtax-install reaches its server over SSH, also when that is the computer it runs on: with a key made now, for this runner only
+          command -v sshd || dpkg -s openssh-server > /dev/null 2>&1 || { sudo apt-get update -q && sudo apt-get install -y -q openssh-server; }
+          sudo systemctl start ssh
+          mkdir -p -m 700 ~/.ssh && ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+          printf 'Host *\n  StrictHostKeyChecking accept-new\n' >> ~/.ssh/config
+
+          mkdir ~/cluster && cd ~/cluster
+          curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/$VIRTAX_VERSION/virtax-install-linux-x86_64
+          echo '9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4  virtax-install-linux-x86_64' | sha256sum -c
+          chmod +x virtax-install-linux-x86_64 && ./virtax-install-linux-x86_64 init --example single-node
+
+          card=$(ip -4 route show default | grep -oP 'dev \K\S+' | head -1)
+          address=$(ip -4 -br addr show $card | awk '{print $3}' | cut -d/ -f1)
+          sed -i "s/ubuntu@192.0.2.10/$(id -un)@$address/; s/192\.0\.2\.10/$address/; s/^outside = .*/outside = \"$card\"/; s/^version = .*/version = \"$VIRTAX_VERSION\"/" cluster.toml
+          grep -vE '^ *(#|$)' cluster.toml
+          ./virtax-install-linux-x86_64 up cluster.toml
+
+          curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
+          echo ~/.local/bin >> $GITHUB_PATH
+          echo "::add-mask::$(cat .virtax-state/api-key)" # the key of this runner's virtax, gone with the runner
+          { echo "VIRTAX_API=$address"; echo "VIRTAX_API_KEY=$(cat .virtax-state/api-key)"; } >> $GITHUB_ENV
+
+      - name: make demo
+        run: |
+          vx node list
+          make demo 2>&1 | tee demo.txt
+
+      - name: The output on the page of the run
+        if: always()
+        run: |
+          { echo '```'; cat demo.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+
+      - name: What went wrong
+        if: failure()
+        run: |
+          sudo iptables -S FORWARD; df -h /; ls -l /dev/kvm; lsmod | grep -E 'kvm|virtax'
+          systemctl --no-pager list-units 'virtax*'; sudo journalctl --no-pager -u 'virtax*' | tail -80
+          sudo dmesg | tail -30; tail -n 30 /tmp/tmp.*/machine.log
