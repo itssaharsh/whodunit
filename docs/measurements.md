@@ -11,7 +11,8 @@ The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each outpu
 | 0e5f52d | 0a04e53 | the six unseen mistakes, the second run; recordings of ten minutes 1 to 5 |
 | 5898ebc | c98cd43 | the four fresh mistakes, both runs |
 | ae76895 | f79a79a | recordings of ten minutes 6 to 10, the six unseen mistakes for the third time, the six bugs, windows at higher rates, planted bug, failures, full storage; rr's runs do not use whodunit |
-| 47c109a | 07abb88, the current version | recordings of ten minutes 11 to 15, the ten old mistakes, one more planted bug, `make demo`, two recordings in one machine, windows, speed |
+| 47c109a | 07abb88 | recordings of ten minutes 11 to 15, the ten old mistakes, one more planted bug, `make demo`, two recordings in one machine, windows, speed |
+| 438e5bf | 2ab729b | the ten public fixes, the first run |
 
 In between came fixes and new parts: ask names the request, looks for a value that went away and came back, notices when two threads write at the
 same moment, and can leave a client out. The last one, `ask -without`, is all that the program of f79a79a has more than that of c98cd43. 07abb88
@@ -119,6 +120,33 @@ The four, listed after those changes:
 
 In the first run of these four the storage pool of our machine was full of about thirty trial recordings, so the snapshots
 stopped before the mistake (16, 17) or never began (18); whodunit said so each time. The second run is the same program on a machine with room.
+
+## Does the fix help?
+
+`ask -try` and the ten mistakes above. [fixes/](../fixes/README.md) has the list, the rule, and how each build was made; list and rule were committed before the first run. There are
+two questions about each recording: with the release that has the public fix, where "it is not so" is right, and with the old release given as if it had one, where "it is the
+same" is right. **The first run**, 24 December, build 438e5bf, which started each build once (`results/fixes/run.txt`):
+
+|  | server and fix | the old build's number | with the public fix | answer | the old build's number, asked again | the old build, given as a fix | answer |
+|---|---|---|---|---|---|---|---|
+| 7 | [Redis 6.2.6](https://github.com/redis/redis/pull/9577) | -9223372036854675808 | 100000 | right | -9223372036854675808 | -9223372036854675808 | right |
+| 8 | [Redis 7.2.6](https://github.com/redis/redis/pull/13338) | 2 | -1 | right | 2 | 2 | right |
+| 10 | [Valkey 8.0.1](https://github.com/valkey-io/valkey/pull/1255) | 0 | 240 | right | 0 | 0 | right |
+| 11 | [Mosquitto 2.1.4](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706) | 0 | 19 | right | 0 | 0 | right |
+| 12 | [memcached 1.5.22](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb) | 15 | 0 | right | 15 | 15 | right |
+| 14 | [beanstalkd 1.4.6](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c) | 60000000 | - | cannot tell | 1 | 1 | right |
+| 15 | [memcached 1.4.33](https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e) | 947912704 | 5242880000 | right | 947912704 | 947912704 | right |
+| 16 | [Redis 7.2.4](https://github.com/redis/redis/pull/13004) | 1798138635378 | 1798138632378 | right | 1798138635377 | 1798138635377 | right |
+| 17 | [Redis 4.0.14](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | 3 | 1 | right | 3 | 3 | right |
+| 18 | [Mosquitto 2.0.16](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | 1 | 20 | right | 1 | 1 | right |
+
+With the fix: right: 9, wrong: 0, cannot tell: 1; with no fix: right: 10, wrong: 0, cannot tell: 0. In 14 the old build did not go wrong again in its copy, so whodunit said nothing about the fix: two clients can be served in another order than
+in the real server. Since then each build is started three times, and all runs must agree.
+
+
+
+The numbers: in 8, -1 is how Redis marks "not known", and XINFO then shows none instead of a wrong one. 14 counts microseconds, and the fix, written for a later version, gives the job 1,000
+seconds. 16 is a time of day in milliseconds, with the fix 3 seconds earlier; there the question was whether it is more than 7 seconds after the client began to wait for 5.
 
 ## The six bugs it was built on
 
