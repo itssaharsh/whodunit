@@ -977,6 +977,16 @@ func since(all []write, holds func(uint64) bool) int {
 	return i
 }
 
+// onset is the last step in which a condition begins to hold, as finer comes by its stops one after the other.
+type onset struct{ gone, open bool } // it did not hold at some stop; the stop where it holds after that is still to come
+
+// counts says whether a stop is a new beginning of that step, or its end.
+func (s *onset) counts(holds bool) bool {
+	was := *s
+	s.gone, s.open = s.gone || !holds, !holds
+	return !holds || was.open
+}
+
 // finer looks into a long step, whose points in between are gone. It replays the step in one copy, without watching the variable, and stops at
 // each place where a point was. There it reads the variable, and virtax takes a point of the copy: of the last place where the condition does
 // not hold, and of the next one. These two are what ask goes on with. They are worth what the copy is worth, so the copy goes on to the
@@ -990,6 +1000,22 @@ func finer(rec recording, w *window, stops []place, network string, v variable, 
 		return from, to, "", drop, err
 	}
 	defer f.drop()
+	memory, err := memoryOf(f.id)
+	if err != nil {
+		return from, to, "", drop, err
+	}
+	so := func() (bool, error) {
+		value, err := f.peek(v)
+		if err == errNowhere {
+			return false, nil
+		}
+		return t.holds(value), err
+	}
+	holds, err := so() // it can have gone away and come back between two stops
+	if err != nil {
+		return from, to, "", drop, err
+	}
+	s := onset{gone: !holds, open: !holds}
 	began, here, all := time.Now(), w.from, outcome{}
 	here.copied = &copied{w.from.e, w.sides}
 	for _, next := range append(stops, w.to) {
@@ -1005,12 +1031,17 @@ func finer(rec recording, w *window, stops []place, network string, v variable, 
 		if next.ID == w.to.ID {
 			break
 		}
-		value, err := f.peek(v)
-		if err != nil && err != errNowhere {
+		holds, err := so()
+		if err != nil {
 			return from, to, "", drop, err
 		}
 		next.copied = &o.left
-		if holds := err == nil && t.holds(value); !holds || to.ID == w.to.ID {
+		if s.counts(holds) {
+			if why, err := tight(room(memory)); err != nil {
+				return from, to, "", drop, err
+			} else if why != "" {
+				return from, to, "", drop, errors.New(why)
+			}
 			if !holds { // the ones before are of no use any more, and virtax holds only so many layers of a machine's memory
 				removePoints(points)
 				points = nil
@@ -1026,6 +1057,9 @@ func finer(rec recording, w *window, stops []place, network string, v variable, 
 			}
 		}
 		here = next
+	}
+	if !s.gone {
+		return from, to, "", drop, errors.New("it went away and came back between two stops")
 	}
 	m, err := f.against(end, all, rec.Token)
 	if err != nil {

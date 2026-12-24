@@ -440,6 +440,23 @@ int main(int argc, char **argv) {
 	}
 }
 
+// Which stops finer has virtax take a point of: . does not hold, x holds; the first letter is the beginning of the step.
+func TestOnset(t *testing.T) {
+	for held, want := range map[string]string{".x": "+", "..xx": "++-", ".xx.x": "+-++", "xx.x": "-++", "xxx": "--", "x..": "++"} {
+		s, got := onset{held[0] == '.', held[0] == '.'}, ""
+		for _, c := range held[1:] {
+			if s.counts(c == 'x') {
+				got += "+"
+			} else {
+				got += "-"
+			}
+		}
+		if got != want || s.gone != strings.Contains(held, ".") {
+			t.Errorf("%s: %s, not %s; gone %v", held, got, want, s.gone)
+		}
+	}
+}
+
 // The debugger's word on a variable, with a pretend vx that runs in this machine what is for the other. A number with a fraction is refused.
 func TestFind(t *testing.T) {
 	if _, err := exec.LookPath("gdb"); err != nil {
