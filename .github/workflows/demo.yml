@@ -60,7 +60,7 @@ jobs:
           echo "VIRTAX_API=$address" >> $GITHUB_ENV
           echo "VIRTAX_API_KEY=$(cat .virtax-state/api-key)" >> $GITHUB_ENV
 
-      - name: "make demo: who wrote the wrong number? And again, with one byte of the recording changed"
+      - name: make demo, which ends with one changed byte
         run: make demo 2>&1 | tee demo.txt
 
       - name: Show it on the page of the run
@@ -71,7 +71,10 @@ jobs:
             echo 'This is a small run; the numbers in the README come from our own server.'
             echo '```'; cat demo.txt; echo '```'
           } >> $GITHUB_STEP_SUMMARY
-          echo "::notice title=What whodunit said::$(grep -E 'was set to|working on|^checked|^byte|not proven' demo.txt | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')"
+          # GitHub shows the log and the text above only to who is signed in, and these three lines to everybody
+          echo "::notice title=The line that wrote the wrong number::$(grep 'was set to' demo.txt)"
+          echo "::notice title=The request it was working on::$(grep 'working on' demo.txt)"
+          echo "::notice title=The same question after one byte of the recording was changed::$(grep 'not proven' demo.txt)"
 
       - name: What virtax said
         if: failure()
