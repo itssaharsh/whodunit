@@ -1,7 +1,8 @@
 # What we did to break it, and how the server is protected
 
 `failures/run.sh` does all of this, and [results/failures/](../results/failures/) has its output (in `failures.txt` we put
-`this-host` for the private address of our host). The table is from the final code; the three files there that carry a build in their name are from older ones.
+`this-host` for the private address of our host). The table is from build ae76895, and its last row from the current version (`second-record-47c109a.txt`); the other three files there that carry a build
+in their name are from older ones.
 whodunit never named a wrong line. When a copy did not end as the real server did, there was an error or "not proven", and no line.
 
 | what we did | what whodunit did |
@@ -18,6 +19,7 @@ whodunit never named a wrong line. When a copy did not end as the real server di
 | started virtax's worker again while recording | the server kept answering, one snapshot was thrown away, 9 of 9 windows the same, right line |
 | removed the recorded machine, then asked | right line |
 | looked at what leaves the host while copies run | nothing of theirs; a copy reaches neither the internet nor the recorded machine |
+| recorded a second server in the machine in which the first one still ran | refused while the first one's agent runs; after that was killed, recorded, right line. The first server answered throughout |
 
 A window is the time between two snapshots. It is the same if every reply and every word of the server's writable memory are.
 

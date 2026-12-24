@@ -1,0 +1,27 @@
+=== planted; whodunit 47c109ac6eb3; 2026-12-24 14:20:27 UTC
+Wrote 3 KiB to /root/victim.c.
+-- set off after 12.8 s
+{"requests": 28000, "reconnects": 587, "wrong_quota": {"17": "=16961"}, "sent_at": 1798122049.1029465}
+recording mch_94a61d8d987f1d1f496a: the server is at 10.9.0.2, a snapshot every 1s
+32 snapshots; 30994 packets in, 29256 out, 8.4 MB of log
+the server heard nothing for 56 ms at a snapshot (median), 123 ms at worst
+sessions[17].quota is 16961 (4 bytes at 0x55b52e9333a8) at the last snapshot, 14:21:07.162
+it was 16961 from some moment between 14:20:36.149 and 14:21:06.429 (3 copies, 2.5 s)
+replay 1: rename_session at /root/victim.c:25; 30994 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+replay 2: rename_session at /root/victim.c:25; 30994 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.9 s; 3.6 MB of memory, 0 words differ
+replay 3: rename_session at /root/victim.c:25; 30994 packets, 595 new connections, 0 forced, replies 193650 of 193650 bytes the same, 3.6 s; 3.6 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+    #0  0x00007f3499091799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x000055b52e930631 in rename_session (id=<optimized out>, name=0x7ffe5b5cf700 'x' <repeats 32 times>, "AB") at /root/victim.c:25
+    #2  handle (line=<optimized out>, out=0x7ffe5b5cfb00 "+18\n") at /root/victim.c:41
+    #3  serve (c=c@entry=0x55b550eed2d0) at /root/victim.c:61
+    #4  0x000055b52e930909 in main () at /root/victim.c:91
+that thread was working on: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:40928, sent at 14:20:49.102
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 16.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  9024 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 225 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+=== end 14:21:26

@@ -29,4 +29,4 @@ began too late, so the count was below zero at its first snapshot (3, fifth and 
 memory in use for a machine's first snapshot, then because the first kept snapshot came a second after the start). In the first
 try our own traffic script also failed to set off bug 4.
 
-[measurements.md](measurements.md#the-six-bugs-it-was-built-on) has the ten rounds on the code as it is now.
+[measurements.md](measurements.md#the-six-bugs-it-was-built-on) has the ten rounds of 24 December.

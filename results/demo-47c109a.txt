@@ -1,0 +1,44 @@
+whodunit 47c109ac6eb3, 2026-12-24 14:19:13 UTC
+bash examples/demo.sh
+making a machine; its messages are in /tmp/tmp.QlykPvmaRa/machine.log
+Wrote 3 KiB to /root/victim.c.
+eight clients for 26 seconds; every session has a quota of 100, and one request will spoil that of session 17
+{"requests": 26000, "reconnects": 534, "wrong_quota": {"17": "=16961"}, "sent_at": 1798121985.823105}
+recording mch_f66e3df539ec35194f4f: the server is at 10.9.0.2, a snapshot every 1s
+30 snapshots; 28754 packets in, 27142 out, 7.8 MB of log
+the server heard nothing for 38 ms at a snapshot (median), 45 ms at worst
+$ whodunit ask -without 'sessions[17].quota'
+sessions[17].quota is 16961 (4 bytes at 0x55cd635233a8) at the last snapshot, 14:20:05.573
+it was 16961 from some moment between 14:19:45.559 and 14:19:46.559 (10 copies, 4.1 s)
+replay 1: rename_session at /root/victim.c:25; 1109 packets, 21 new connections, 0 forced, replies 6600 of 6600 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+replay 2: rename_session at /root/victim.c:25; 1109 packets, 21 new connections, 0 forced, replies 6600 of 6600 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+replay 3: rename_session at /root/victim.c:25; 1109 packets, 21 new connections, 0 forced, replies 6600 of 6600 bytes the same, 0.2 s; 3.5 MB of memory, 0 words differ
+
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+    #0  0x00007f9acb933799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x000055cd63520631 in rename_session (id=<optimized out>, name=0x7ffe93640650 'x' <repeats 32 times>, "AB") at /root/victim.c:25
+    #2  handle (line=<optimized out>, out=0x7ffe93640a50 "+OK\n") at /root/victim.c:41
+    #3  serve (c=c@entry=0x55cd9026c2f0) at /root/victim.c:61
+    #4  0x000055cd63520909 in main () at /root/victim.c:91
+that thread was working on: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:43946, sent at 14:19:45.822
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.3 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  8848 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 177 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 3 words differed there in all
+one more copy got the same packets without the 49 of 10.9.0.1:43946 and ran by itself: at its end sessions[17].quota is 100
+so without that client it is not so
+│ Stopping machine mch_f66e3df539ec35194f4f
+Removed the machine mch_f66e3df539ec35194f4f.
+Removed its disks dsk_ae377347bc0ace4dc953.
+Removed the network net_ed056a7ecedbca860f10.
+
+real	1m8.603s
+user	0m1.566s
+sys	0m2.002s
+ID                        NAME  KIND  PHASE    CPUS  MEMORY  WORKER
+mch_6297057e73bad40ec57e  base  oci   running  2     1 GiB   worker-0
+ID                        NAME           CONNECTED  LEARNED
+net_5ed22290db22b4620e8e  lab
+net_efd727362ee5a32bc3ea  whodunit-past

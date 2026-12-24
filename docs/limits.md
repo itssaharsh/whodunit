@@ -35,13 +35,13 @@
 ## How long an answer takes
 
 - The newest 30 snapshots are a second apart. In that half minute an answer took 5 to 10 seconds with about 500 requests a second, 17 with 1,000.
-- Older snapshots are half a minute apart. At 20,000 requests a second such an answer took 365 to 382 seconds, about 600,000 packets replayed three times.
+- Older snapshots are half a minute apart. At 20,000 requests a second such an answer took 335 to 357 seconds, about 600,000 packets replayed three times.
 - After about 11 minutes at a snapshot a second everything older is one step. We filled virtax's storage with five snapshots a second: a question into the oldest
   165 seconds got the right line and request after 160 ([output](../results/storage.txt)).
 
 ## How long it can record
 
-- Measured: ten minutes of Redis at 20,000 requests a second, ten times. A recording had 603 or 604 snapshots, about 75 MiB of virtax's storage each (44 GiB in
+- Measured: ten minutes of Redis at 20,000 requests a second, fifteen times. A recording had 603 or 604 snapshots, about 75 MiB of virtax's storage each (44 GiB in
   all), and 6 GB of packets (`-log 14`; without it the newest 4 GB are kept).
 - Calculated from that, for a pool of 160 GiB of which virtax keeps 64 GiB in reserve: about 1,300 snapshots, so 21 minutes at one a second, or three and
   a half hours with `-every 10s`. Then the snapshots stop and the server runs on.

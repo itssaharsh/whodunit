@@ -13,17 +13,17 @@ help: 85 lines in 19 files write that number, and here they do it about 18,000 t
 
 ```
 $ whodunit ask -without 'server.dirty > 1000000000'
-server.dirty is 1010741185 (8 bytes at 0x...) at the last snapshot, 08:57:50.453
-server.dirty > 1000000000 was true from some moment between 08:49:17.059 and 08:49:47.119 on (7 copies, 43.0 s)
+server.dirty is 1010745623 (8 bytes at 0x...) at the last snapshot, 15:45:22.191
+server.dirty > 1000000000 was true from some moment between 15:36:49.229 and 15:37:19.284 (10 copies, 32.3 s)
 ...
-server.dirty was set to 1001690538 by spopWithCountCommand at t_set.c:432
+server.dirty was set to 1001691827 by spopWithCountCommand at t_set.c:432
     #0  spopWithCountCommand (c=...) at t_set.c:432
     #1  0x... in call (c=...) at server.c:3354
     ...
-that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:33640, sent at 08:49:22.107
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 381.9 s in all
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:34932, sent at 15:36:54.036
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 357.4 s in all
 ...
-one more copy got the same packets without the 7 of 10.9.0.1:33640 and ran by itself: at its end server.dirty is 2139144
+one more copy got the same packets without the 7 of 10.9.0.1:34932 and ran by itself: at its end server.dirty is 2143506
 so without that client it is not so
 ```
 
@@ -34,9 +34,9 @@ The line, the command, the client. (`...` marks where we shortened the output.) 
 | the right line, `spopWithCountCommand`, t_set.c:432 | **5 of 5** |
 | the right request of the right client | **5 of 5** |
 | words of memory in which a copy differed from the real server | **0** |
-| `server.dirty` in a copy without that client | 2,139,056 to 2,145,440, and not above 1,000,000,000 |
-| requests Redis answered while it was recorded | 19,989 to 20,000 a second |
-| the answer came after | 365 to 382 s |
+| `server.dirty` in a copy without that client | 2,141,118 to 2,144,677, and not above 1,000,000,000 |
+| requests Redis answered while it was recorded | 19,997 to 20,000 a second |
+| the answer came after | 335 to 357 s |
 
 The last copy is the counter-check: it got the same packets without that client's, and there the number does not jump. This is
 [a real mistake](https://github.com/redis/redis/pull/8140), long fixed, and one of the six that we built whodunit on.
@@ -56,8 +56,7 @@ second: 92 of 92 stretches between two snapshots ended the same, up to 166,370 p
 ## Ten old mistakes in released servers
 
 A Redis client that should wait 5 seconds waits 8. memcached counts each connection that it accepted as rejected. Ten such mistakes, all
-public and all with a public fix, each recorded for 24 seconds and asked about once with the current version (four of them just before
-`ask -without` was added):
+public and all with a public fix, each recorded for 24 seconds and asked about once, all with the current version:
 
 | servers | mistakes | named the line that wrote the wrong value | the public fix changed that very function |
 |---|---|---|---|
@@ -68,7 +67,7 @@ public and all with a public fix, each recorded for 24 seconds and asked about o
 | beanstalkd 1.4.6 | 1 | 1 | 0 |
 | **together** | **10** | **10** | **7** |
 
-In the other three the function that the fix changed is in the call chain, which whodunit prints with the line. An answer came after 7 to 34
+In the other three the function that the fix changed is in the call chain, which whodunit prints with the line. An answer came after 8 to 32
 seconds. whodunit has learned from some of these since it first met them; every run, the first tries too, is in
 [docs/measurements.md](docs/measurements.md#ten-old-mistakes-in-released-servers).
 
@@ -115,7 +114,7 @@ vx machine fs write $MACHINE /root/server --mode 755 --input ./server   # yours,
   (`vx machine exec $MACHINE -- pkill server`).
 - To remove the machine and its network: `NET=$(vx machine get $MACHINE --json | grep -om1 'net_[a-z0-9]*')`, then
   `vx machine stop $MACHINE --force --wait && vx machine remove $MACHINE --disks boot && vx network remove $NET`. The network
-  `whodunit-past`, where the copies live, stays for the next question; `vx network remove whodunit-past` removes it.
+  `whodunit-past`, where the copies live, stays for the next question; `vx network list` has its id.
 
 ## What it needs
 

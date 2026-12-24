@@ -32,13 +32,14 @@ we had expected a pass. There the value was 0 at the first snapshot, went up, an
 only for a change that lasted. `-at` with a moment in between is made for that; we did not try it, because each case has one
 run. **This run is the result.**
 
-**Two more runs, after changes of the tool.** They are not unseen any more. [The table](../docs/measurements.md#every-run-of-these-ten-first-tries-too) has all three.
+**Three more runs, after changes of the tool.** They are not unseen any more. [docs/measurements.md](../docs/measurements.md#ten-old-mistakes-in-released-servers) has all four.
 
 - 24 December, 06:12 UTC, build of commit 0a04e53, which names the request and looks for a value that went away and came back at the snapshots in
   between: 8 pass, 7 and 14 writer only, 10, 11 and 12 not named ([output](../results/unseen/second.txt)). In 10 and 11 the value was gone for less than a second,
   so no snapshot shows it. 12 had passed before: a thread that is woken by another could stop a copy, which depends on chance.
-- 24 December, 09:04 UTC, final code (commit f79a79a), which replays the time between the snapshots too and has the fault of 12 mended:
+- 24 December, 09:04 UTC, build of commit f79a79a, which replays the time between the snapshots too and has the fault of 12 mended:
   8, 10, 11 and 12 pass, 7 and 14 writer only ([output](../results/unseen/third.txt)).
+- 24 December, 14:22 UTC, build of commit 07abb88, after a code review: the same as before ([output](../results/unseen/fourth.txt)).
 
 The questions are in `list.json`. Some are long, because gdb has to be told the way to a key's value through Redis' tables.
 11: the fix of 3 December 2026 is in the project's public repository and in no release yet. It is not our find.

@@ -1,0 +1,16 @@
+whodunit 47c109ac6eb3, 2026-12-24 14:21:28 UTC
+Wrote 3 KiB to /root/victim.c.
+=== second 14:21:29
+the first recording has ended; its server answers
+   whodunit: the server did not start: whodunit: port 7000: address already in use: does the server of an earlier recording still run here? Stop it first
+   
+asked for a second recording while the first agent runs: the first server answers
+the first agent killed: the first server answers
+"wrong_quota": {"17": "=16961"}, "sent_at": 1798122120.0246334}
+   recording mch_b67be3354bc23e9146a9: the server is at 10.9.0.2, a snapshot every 1s
+   20 snapshots; 17704 packets in, 16717 out, 4.8 MB of log
+   the server heard nothing for 59 ms at a snapshot (median), 75 ms at worst
+a second recording made: the first server answers
+sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 8.2 s in all
+=== end 14:22:19
