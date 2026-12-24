@@ -69,6 +69,24 @@ hundreds of thousands of later writes; we did not try that:
 name is wrong in all six:** it is the newest packet that the server had been given, and not the CONFIG SET. The outputs stay as they are. There rr
 let 1,391 requests a second through, and named the same line after 1,557 seconds backwards from the end or 129 forwards from the start.
 
+## Faster answers about a moment long ago
+
+whodunit thins out old snapshots to one for every half minute, so a question about a moment long ago means half a minute of traffic. Up to
+build 573b8b4 that half minute was replayed three times with the variable watched, which takes five to six minutes at 20,000 requests a second.
+Now it is replayed once, without watching, in a copy that stops wherever a snapshot was. There virtax takes a snapshot of the copy before and
+after the change, the copy goes on to the end and must be what the real machine was, and only that second is replayed three times with the variable watched.
+
+**The aim and the rule, written before the first counted run.** The aim: after ten minutes at 20,000 requests a second the answer comes within two
+minutes, with the same line and the same request as before.
+
+- Five new recordings of ten minutes, 21 to 25, with the load, the mistake and the question of the runs before. Each is asked by the new program first
+  and then by build 573b8b4, so both times are of the same recording. A run is right if it names `spopWithCountCommand`, t_set.c:432, and the SPOP of the client that sent it,
+  and if no word of memory and no byte of the replies differs in any copy that is compared. The time is the one that whodunit prints.
+- The ten old mistakes twice, one run each: with a snapshot every second as before, and with one every 200 ms, so that the snapshots around the mistake are gone when the question comes.
+  The lines must be the ten lines of before. In 10 and 11 the wrong value was there before, went away and came back in a moment, so there we expect that whodunit says so and replays the whole step.
+- The ten public fixes, the windows between two snapshots, `make demo` and the public run once more, because the replay was changed.
+- Every run is in `results/` and below, whatever it shows. If the program has to be changed after a counted run, that run stays here and all of them are done again.
+
 ## Ten old mistakes in released servers
 
 **The current version**, one run each: the six of [unseen/](../unseen/README.md) (`results/unseen/fifth.txt`) and the four of
