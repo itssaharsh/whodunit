@@ -66,11 +66,13 @@ int main(void) { struct timespec t; if (!mallinfo2().arena) return 1; for (;;) {
 	}
 }
 
-// pretendVx has a server, a fork and a disk of the point pnt_1, and things of others. What else it is told it writes down in "did".
+// pretendVx has a server, a fork and a disk of the point pnt_1, a point of that fork with a fork of its own, and things of others. What
+// else it is told it writes down in "did".
 func pretendVx(t *testing.T, dir string) {
 	os.WriteFile(filepath.Join(dir, "vx"), []byte(`#!/bin/sh
 case "$*" in
-"machine list --json") echo '{"machines":[{"id":"server","name":"base","labels":{}},{"id":"fork","labels":{"whodunit":"pnt_1"}},{"id":"other","labels":{"whodunit":"pnt_9"}}]}' ;;
+"machine list --json") echo '{"machines":[{"id":"server","name":"base","labels":{}},{"id":"fork","labels":{"whodunit":"pnt_1"}},{"id":"second","labels":{"whodunit":"pnt_f"}},{"id":"other","labels":{"whodunit":"pnt_9"}}]}' ;;
+"point list --json") echo '{"points":[{"id":"pnt_1","labels":{"whodunit":"mine"}},{"id":"pnt_f","labels":{"whodunit":"pnt_1"}},{"id":"pnt_9","labels":{"whodunit":"theirs"}}]}' ;;
 "disk list --json") echo '{"disks":[{"id":"half","labels":{"whodunit":"pnt_1"}},{"id":"theirs"}]}' ;;
 "point list --label whodunit=mine --json") echo '{"points":[{"id":"pnt_1"},{"id":"pnt_2"}]}' ;;
 *) echo "$*" >> "${0%/*}/did" ;;
@@ -142,7 +144,7 @@ func TestHangup(t *testing.T) {
 	c.Process.Signal(syscall.SIGHUP)
 	c.Wait()
 	did, _ := os.ReadFile(filepath.Join(dir, "did"))
-	if want := "machine stop fork --force --wait\nmachine remove fork --disks boot\ndisk remove half\n"; string(did) != want {
+	if want := "machine stop fork --force --wait\nmachine remove fork --disks boot\nmachine stop second --force --wait\nmachine remove second --disks boot\ndisk remove half\npoint remove pnt_f\n"; string(did) != want {
 		t.Errorf("it did %q, not %q", did, want)
 	}
 }
@@ -163,7 +165,7 @@ func TestForgetTakesAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	did, _ := os.ReadFile(filepath.Join(dir, "did"))
-	want := []string{"machine stop fork --force --wait", "machine remove fork --disks boot", "disk remove half", "point remove pnt_1", "point remove pnt_2"}
+	want := []string{"machine stop fork --force --wait", "machine remove fork --disks boot", "machine stop second --force --wait", "machine remove second --disks boot", "disk remove half", "point remove pnt_f", "point remove pnt_1", "point remove pnt_2"}
 	if got := strings.Split(strings.TrimSpace(string(did)), "\n"); !slices.Equal(got, want) {
 		t.Errorf("forget did %q, not %q", got, want)
 	}

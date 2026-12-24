@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"net"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -139,14 +141,54 @@ func TestPlay(t *testing.T) {
 	}
 }
 
-func each(log []entry) func(func(entry)) error {
-	return func(do func(entry)) error {
-		for _, x := range log {
-			do(x)
-		}
-		return nil
+// A copy that is stopped on the way goes on from there, with the numbers its own kernel picked. It can have said a thing already that the
+// real server said only after the stop: the handshake's answer, or a reply.
+func TestPlayInSteps(t *testing.T) {
+	token := []byte("12345678")
+	log := []entry{
+		{'I', 0, 1, 0, packet(syn, 100, 0, "")},
+		{'E', 1, 1, 1, reply(syn|ack, 1000, 101, "")},
+		{'I', 2, 2, 0, packet(ack, 101, 1001, "")},
+		{'I', 3, 3, 0, packet(ack, 101, 1001, "PING")},
+		{'E', 4, 3, 2, reply(ack, 1001, 105, "PONG")},
+		{'I', 5, 4, 0, packet(ack, 105, 1005, "")},
+	}
+	for _, c := range []struct {
+		stop place
+		said uint64 // by the copy at the stop
+		same int    // after it
+	}{{place{n: 1}, 1, 4}, {place{n: 1, e: 1}, 1, 4}, {place{n: 2, e: 1}, 1, 4}, {place{n: 3, e: 1}, 2, 0}, {place{n: 3, e: 2}, 2, 0}} {
+		t.Run(fmt.Sprintf("at %d, %d", c.stop.n, c.stop.e), func(t *testing.T) {
+			acks := fakeFork(t, token, "PONG", "")
+			here, all := place{copied: &copied{}}, outcome{}
+			c.stop.at = int64(100 * time.Millisecond) // by then the copy has said what it has to say
+			for _, next := range []place{c.stop, {n: 4, e: 2}} {
+				w, err := between(each(log), here, next)
+				if err != nil {
+					t.Fatal(err)
+				}
+				o, err := play(&fork{"test", "127.0.0.1"}, token, w, 1)
+				if err != nil || !o.faithful() {
+					t.Fatal(o, err)
+				}
+				if all.add(o); next.n == 4 && o.Same != c.same || next.n != 4 && o.left.e != c.said {
+					t.Fatalf("%+v", o)
+				}
+				here, here.copied = next, &o.left
+			}
+			if all.Packets != 4 {
+				t.Fatal(all)
+			}
+			for _, want := range []uint32{0, 5001, 5001, 5005} {
+				if got := <-acks; got != want {
+					t.Fatalf("the fork was told %d, not %d", got, want)
+				}
+			}
+		})
 	}
 }
+
+func each(log []entry) func(func(entry) bool) error { return (&window{log: log}).each }
 
 func TestBetween(t *testing.T) {
 	log := []entry{
@@ -222,14 +264,53 @@ func TestLog(t *testing.T) {
 		}
 	}
 	n := 0
-	log := func(do func(entry)) error {
+	log := func(do func(entry) bool) error {
 		return readLog(bytes.NewReader(b.Bytes()[:b.Len()-1]), do) // cut short, as by a crash
 	}
-	if err := log(func(entry) { n++ }); err != nil || n != 3 {
+	if err := log(func(entry) bool { n++; return false }); err != nil || n != 3 {
 		t.Fatal(n, err)
 	}
 	if p, err := places(log); err != nil || len(p) != 1 || p[0].ID != "pnt_1" || p[0].n != 1 || p[0].at != 6 || p[0].resumed != 9 || !p[0].Still || p[0].At[0] != 7 {
 		t.Fatalf("%+v", p)
+	}
+}
+
+// To find the points and to read a step, no more of the log is read than needed: here the rest of two parts is damaged.
+func TestReadNoMore(t *testing.T) {
+	rec := recording{dir: t.TempDir()}
+	damaged := bytes.Repeat([]byte{0xff}, 1<<18)
+	for i, part := range [][]entry{
+		{{'P', 10, 0, 0, []byte(`{"id":"a"}`)}, {'O', 11, 0, 0, nil}, {'I', 12, 1, 0, []byte("one")}},
+		{{'O', 21, 1, 0, nil}, {'P', 20, 1, 0, []byte(`{"id":"b"}`)}},
+		{{'P', 30, 1, 0, []byte(`{"id":"c"}`)}, {'O', 31, 1, 0, nil}, {'I', 32, 2, 0, []byte("two")}},
+		{{'P', 40, 2, 0, []byte(`{"id":"d"}`)}, {'O', 41, 2, 0, nil}},
+	} {
+		var b bytes.Buffer
+		for _, x := range part {
+			x.write(&b)
+		}
+		if i%2 == 1 {
+			b.Write(damaged)
+		}
+		if err := os.WriteFile(rec.part(i+1), b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := places(rec.each)
+	if err != nil || len(all) != 4 {
+		t.Fatal(all, err)
+	}
+	for i, resumed := range []int64{11, 21, 31, 41} { // b and c are at the same place, and each has its own moment
+		if all[i].resumed != resumed {
+			t.Errorf("%s went on at %d, not %d", all[i].ID, all[i].resumed, resumed)
+		}
+	}
+	if w, err := between(rec.each, all[2], all[3]); err == nil || !strings.Contains(err.Error(), "damaged") {
+		t.Error("a damaged part was read as whole:", w, err)
+	}
+	os.WriteFile(rec.part(2), nil, 0o600)
+	if w, err := between(rec.each, all[0], place{n: 1}); err != nil || len(w.log) != 1 {
+		t.Error("the part after the step was read to its end:", w, err)
 	}
 }
 

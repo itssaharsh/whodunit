@@ -341,7 +341,9 @@ func (a *agent) heard(m message, from unix.Sockaddr) {
 			a.shut, a.held = true, m.a
 			if !a.fork {
 				a.still = a.shim.hold()
-				a.at, a.turn = a.shim.positions(), atomic.LoadUint64(&a.shim.turn)
+			}
+			a.at, a.turn = a.shim.positions(), atomic.LoadUint64(&a.shim.turn)
+			if !a.fork {
 				a.host, _ = os.Hostname()
 				a.shim.drain(a.say)
 			}

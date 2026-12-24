@@ -273,10 +273,9 @@ func (s *shim) load(path string) error {
 	}
 	defer f.Close()
 	var bad error
-	err = readLog(f, func(x entry) {
-		if err := s.give(int(x.n), x.e, x.body); err != nil && bad == nil {
-			bad = err
-		}
+	err = readLog(f, func(x entry) bool {
+		bad = s.give(int(x.n), x.e, x.body)
+		return bad != nil
 	})
 	return errors.Join(err, bad)
 }

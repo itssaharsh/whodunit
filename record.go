@@ -384,7 +384,7 @@ func warm(rec recording) error {
 	if why, err := tight(room(memory)); err != nil || why != "" {
 		return nil // captures says so, and the server is recorded without points
 	}
-	id, err := takePoint(rec)
+	id, err := takePoint(rec.Machine, rec.ID)
 	if err == nil {
 		removePoints([]string{id})
 	}
@@ -394,9 +394,10 @@ func warm(rec recording) error {
 // room is what must be free in the pool before a point is taken: enough for two.
 func room(memory uint64) int64 { return int64(2*memory + 2<<30) }
 
-func takePoint(rec recording) (id string, err error) {
+// takePoint has virtax take a point. What it is of, a recording or the point that a copy began at, is on its label.
+func takePoint(machine, of string) (id string, err error) {
 	var p named
-	if err := vxJSON(&p, "machine", "capture", rec.Machine, "--name", "whodunit", "--label", label+"="+rec.ID); err != nil {
+	if err := vxJSON(&p, "machine", "capture", machine, "--name", "whodunit", "--label", label+"="+of); err != nil {
 		return "", err
 	}
 	if _, err := vx(nil, "point", "wait", p.ID); err != nil {
@@ -500,7 +501,7 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 		return "", err
 	}
 	at := time.Now().UnixNano()
-	if id, err = takePoint(r.rec); err != nil {
+	if id, err = takePoint(r.rec.Machine, r.rec.ID); err != nil {
 		r.failed++
 		return "", err
 	}

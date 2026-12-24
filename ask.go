@@ -529,12 +529,13 @@ func askMain(args []string) error {
 		}
 	}
 	began := time.Now()
-	rec, all, err := openRecording(*dir)
+	rec, every, err := openRecording(*dir)
 	if err != nil {
 		return err
 	}
-	sweepWhenStopped(all)
-	if all, err = usable(all); err != nil {
+	sweepWhenStopped(every)
+	all, err := usable(every)
+	if err != nil {
 		return err
 	}
 	when, covered, parts := "the last snapshot", "the recording", rec.parts()
@@ -667,6 +668,29 @@ func askMain(args []string) error {
 	if err != nil {
 		return err
 	}
+	ended := "the real machine did"
+	if stops := slices.DeleteFunc(slices.Clone(every), func(p place) bool { return !p.Still || p.Astray != "" || p.at <= from.at || p.at >= to.at }); len(stops) > 0 {
+		a, b, said, drop, err := finer(rec, window, stops, network, v, t, truth)
+		defer drop()
+		if err != nil {
+			fmt.Printf("no shorter step is found, so all of this one is replayed with the variable watched: %v\n", err)
+		} else {
+			fmt.Println(said)
+			if from, to = a, b; to.copied != nil {
+				ended = "that copy stood there"
+				if truth, err = answerSheet(rec, to, network, *check); err != nil {
+					return err
+				}
+				if bad, err = valueAt(to); err != nil {
+					return err
+				}
+			}
+			if window, err = between(window.each, from, to); err != nil {
+				return err
+			}
+			fmt.Printf("%s from some moment between %s and %s\n", what, clockTime(from.at), clockTime(to.at))
+		}
+	}
 	var found []write
 	left := leftOut{}
 	for i := 1; i <= *times; i++ {
@@ -706,7 +730,7 @@ func askMain(args []string) error {
 	if *check != "" {
 		against = "the same replies, the same writable memory, word for word, and the same answer to the check"
 	}
-	fmt.Printf("checked: %d of %d replays ended as the real machine did: %s; %.1f s in all\n", *times, *times, against, time.Since(began).Seconds())
+	fmt.Printf("checked: %d of %d replays ended as %s: %s; %.1f s in all\n", *times, *times, ended, against, time.Since(began).Seconds())
 	fmt.Print(left)
 	if *without && (w.input == nil || !w.input.ip) {
 		fmt.Println("no copy without a client: no client is named")
@@ -735,7 +759,7 @@ func askMain(args []string) error {
 			q, err := nv.test(asked[2], asked[3])
 			return err == nil && q.holds(value), err
 		}
-		if low > 0 {
+		if from.ID != all[0].ID {
 			if window, err = between(rec.each, all[0], to); err != nil {
 				return err
 			}
@@ -951,6 +975,64 @@ func since(all []write, holds func(uint64) bool) int {
 		i--
 	}
 	return i
+}
+
+// finer looks into a long step, whose points in between are gone. It replays the step in one copy, without watching the variable, and stops at
+// each place where a point was. There it reads the variable, and virtax takes a point of the copy: of the last place where the condition does
+// not hold, and of the next one. These two are what ask goes on with. They are worth what the copy is worth, so the copy goes on to the
+// end of the step and must be there what the real machine was.
+func finer(rec recording, w *window, stops []place, network string, v variable, t test, end truth) (from, to place, said string, drop func(), err error) {
+	from, to = w.from, w.to
+	var points []string
+	drop = func() { removePoints(points) }
+	f, err := newFork(w.from.ID, network)
+	if err != nil {
+		return from, to, "", drop, err
+	}
+	defer f.drop()
+	began, here, all := time.Now(), w.from, outcome{}
+	here.copied = &copied{w.from.e, w.sides}
+	for _, next := range append(stops, w.to) {
+		step, err := between(w.each, here, next)
+		if err != nil {
+			return from, to, "", drop, err
+		}
+		o, err := play(f, rec.Token, step, 1)
+		all.add(o)
+		if err != nil {
+			return from, to, "", drop, fmt.Errorf("the copy that stops at %s: %w (%s)", clockTime(next.at), err, o)
+		}
+		if next.ID == w.to.ID {
+			break
+		}
+		value, err := f.peek(v)
+		if err != nil && err != errNowhere {
+			return from, to, "", drop, err
+		}
+		next.copied = &o.left
+		if holds := err == nil && t.holds(value); !holds || to.ID == w.to.ID {
+			if !holds { // the ones before are of no use any more, and virtax holds only so many layers of a machine's memory
+				removePoints(points)
+				points = nil
+			}
+			if next.ID, err = takePoint(f.id, w.from.ID); err != nil {
+				return from, to, "", drop, err
+			}
+			points = append(points, next.ID)
+			if holds {
+				to = next
+			} else {
+				from, to = next, w.to
+			}
+		}
+		here = next
+	}
+	m, err := f.against(end, all, rec.Token)
+	if err != nil {
+		return from, to, "", drop, err
+	}
+	all.Took = time.Since(began)
+	return from, to, fmt.Sprintf("a copy that stopped %d times in between ended as the real machine did: %s; %s", len(stops), all, m), drop, nil
 }
 
 // usable leaves out points that are gone, and those where the server did not stand still.

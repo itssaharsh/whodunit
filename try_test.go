@@ -47,6 +47,16 @@ func TestTryBuilds(t *testing.T) {
 	}
 }
 
+// When the gate of a copy is shut, the agent keeps how far the server's threads are: a copy of that copy begins there.
+func TestCopyOfCopy(t *testing.T) {
+	a := &agent{udp: -1, fork: true, at: []uint64{3}, turn: 1, shim: &shim{shimShared: &shimShared{used: 1, turn: 5}}}
+	a.shim.slot[0].pos = 9
+	a.heard(message{kind: 'H'}, &unix.SockaddrInet4{})
+	if len(a.at) != 1 || a.at[0] != 9 || a.turn != 5 {
+		t.Fatal(a.at, a.turn)
+	}
+}
+
 // In a copy, and only there, the agent ends the server once and starts its command again: with the file that is there by then, and
 // without the shim. It answers when the new server waits for clients and the snapshot's time has come.
 func TestStartAnew(t *testing.T) {

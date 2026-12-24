@@ -29,6 +29,7 @@ type side struct {
 	passed  int       // connections the recording has opened so far
 	need    uint32
 	waiting bool
+	early   bool // the fork has opened a connection that the recording opens only after the window
 }
 
 // A stream is what the real server said on one connection in the window, to hold the fork's words against.
@@ -81,6 +82,13 @@ type outcome struct {
 	Missing int           // bytes the real server said and the fork did not
 	Took    time.Duration //
 	Ended   uint64        // the last packet the fork was given
+	left    copied        // how the fork stands then
+}
+
+// add takes in the replay of the next step.
+func (o *outcome) add(next outcome) {
+	o.Packets, o.Opened, o.Forced = o.Packets+next.Packets, o.Opened+next.Opened, o.Forced+next.Forced
+	o.Same, o.Other, o.Missing, o.Took = o.Same+next.Same, o.Other+next.Other, o.Missing+next.Missing, o.Took+next.Took
 }
 
 func (o outcome) faithful() bool { return o.Forced == 0 && o.Other == 0 && o.Missing == 0 }
@@ -134,16 +142,20 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
+	said := from.e
+	if from.copied != nil {
+		said = from.copied.e
+	}
 	if hello.c != 1 {
 		return outcome{}, fmt.Errorf("%s is not a copy: nothing is replayed into a live machine", f.id)
 	}
-	if hello.a != from.n || hello.b != from.e {
-		return outcome{}, fmt.Errorf("the copy is at %d in, %d out; the recording has its snapshot at %d, %d", hello.a, hello.b, from.n, from.e)
+	if hello.a != from.n || hello.b != said {
+		return outcome{}, fmt.Errorf("the copy is at %d in, %d out; the recording has its snapshot at %d, %d", hello.a, hello.b, from.n, said)
 	}
 	if to.Astray != "" {
 		return outcome{}, errors.New("this window cannot be replayed: " + to.Astray)
 	}
-	p := &player{c: c, token: token, in: make(chan message, 1<<16), sides: map[conn]*side{}, start: from.n, heard: from.e}
+	p := &player{c: c, token: token, in: make(chan message, 1<<16), sides: map[conn]*side{}, start: from.n, heard: said}
 	for c, s := range w.sides {
 		s.streams = []*stream{{}}
 		p.sides[c] = &s
@@ -245,7 +257,14 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 			p.listen(time.Now().Add(50*time.Millisecond), nil)
 		}
 	}
-	p.out.Took = time.Since(began)
+	for end := time.Now().Add(time.Second); p.heard < p.out.left.e && time.Now().Before(end); { // its last words
+		p.missing(p.out.left.e)
+		p.listen(time.Now().Add(5*time.Millisecond), func() bool { return p.heard >= p.out.left.e })
+	}
+	p.out.Took, p.out.left.sides = time.Since(began), map[conn]side{}
+	for c, s := range p.sides {
+		p.out.left.sides[c] = side{said: s.said, sent: s.sent, first: s.first, delta: s.delta, echo: s.echo, early: s.early}
+	}
 	for _, s := range p.sides {
 		for _, t := range s.streams {
 			p.out.Missing += len(t.data)
@@ -287,7 +306,12 @@ func (p *player) expect(x entry) {
 	}
 	d := p.side(s.conn)
 	if s.flags&syn != 0 {
-		if n := len(d.coming); n == 0 || d.coming[n-1] != s.seq {
+		if d.early {
+			d.delta, d.early = d.first-s.seq, false
+		}
+		if n := len(d.coming); n == 0 && d.first != 0 && d.first == s.seq+d.delta {
+			return // the fork has opened it before the window
+		} else if n == 0 || d.coming[n-1] != s.seq {
 			d.coming = append(d.coming, s.seq)
 			d.streams = append(d.streams, &stream{})
 		}
@@ -296,7 +320,7 @@ func (p *player) expect(x entry) {
 	at := s.head + int(x.body[s.head+12]>>4)*4
 	seq, body := s.seq, x.body[at:at+s.payload]
 	if len(d.streams) == 1 && d.said {
-		seq, body = unsaid(d.sent, seq, body) // said before the window and only said again in it
+		seq, body = unsaid(d.sent-d.delta, seq, body) // said before the window and only said again in it
 	}
 	d.streams[len(d.streams)-1].put(seq, body)
 }
@@ -416,7 +440,7 @@ func (p *player) hear(m message) {
 	case 'O':
 		p.open = true
 	case 'S':
-		p.out.Ended = m.a
+		p.out.Ended, p.out.left.e = m.a, m.b
 	case 'R':
 		json.Unmarshal(m.body, &p.at)
 		p.missing(m.b)
@@ -444,10 +468,10 @@ func (p *player) hear(m message) {
 			return
 		}
 		if s.flags&syn != 0 {
-			if d.opened > 0 && d.first == s.seq {
+			if d.first != 0 && d.first == s.seq {
 				return // said again
 			}
-			if d.opened < len(d.coming) {
+			if d.early = d.opened >= len(d.coming); !d.early {
 				d.delta = s.seq - d.coming[d.opened]
 			}
 			d.first, d.sent, d.said = s.seq, s.end(), true

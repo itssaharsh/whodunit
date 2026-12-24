@@ -150,15 +150,29 @@ func (f *fork) remove() {
 	}
 }
 
-// sweep removes the forks of these points, and the disks that were to be one's: what a killed question leaves behind.
+// sweep removes the forks of these points, the points taken of forks, the forks of those, and the disks that were to be one's: what a
+// killed question leaves behind.
 func sweep(points []place) {
 	of := map[string]bool{}
 	for _, p := range points {
 		of[p.ID] = true
 	}
 	var there struct {
+		Points   []named `json:"points"`
 		Machines []named `json:"machines"`
 		Disks    []named `json:"disks"`
+	}
+	if err := vxJSON(&there, "point", "list"); err != nil {
+		fmt.Fprintln(os.Stderr, "whodunit:", err)
+	}
+	var copies []string
+	for _, p := range there.Points {
+		if of[p.Labels[label]] {
+			copies = append(copies, p.ID)
+		}
+	}
+	for _, p := range copies {
+		of[p] = true
 	}
 	if err := vxJSON(&there, "machine", "list"); err != nil {
 		fmt.Fprintln(os.Stderr, "whodunit:", err)
@@ -176,6 +190,7 @@ func sweep(points []place) {
 			vx(nil, "disk", "remove", d.ID)
 		}
 	}
+	removePoints(copies)
 }
 
 // sweepWhenStopped is for Ctrl-C, kill and a terminal that is closed: they end a question, and its forks must go with it.

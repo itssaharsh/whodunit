@@ -99,9 +99,9 @@ func (x entry) write(w io.Writer) error {
 	return err
 }
 
-// readLog gives out the entries of a log, each good until the next. A last entry cut short by a crash is left out.
-func readLog(r io.Reader, do func(entry)) error {
-	in := bufio.NewReaderSize(r, 1<<20)
+// readLog gives out the entries of a log, each good until the next, until do has seen enough. A last entry cut short by a crash is left out.
+func readLog(r io.Reader, do func(entry) (enough bool)) error {
+	in := bufio.NewReaderSize(r, 1<<17)
 	body := make([]byte, 1<<16)
 	for n := 0; ; n++ {
 		var h [entryHead]byte
@@ -117,7 +117,9 @@ func readLog(r io.Reader, do func(entry)) error {
 		if _, err := io.ReadFull(in, body[:size]); err != nil {
 			return nil
 		}
-		do(entry{h[0], int64(binary.LittleEndian.Uint64(h[1:])), binary.LittleEndian.Uint64(h[9:]), binary.LittleEndian.Uint64(h[17:]), body[:size]})
+		if do(entry{h[0], int64(binary.LittleEndian.Uint64(h[1:])), binary.LittleEndian.Uint64(h[9:]), binary.LittleEndian.Uint64(h[17:]), body[:size]}) {
+			return nil
+		}
 	}
 }
 
@@ -139,8 +141,8 @@ func (r recording) parts() []string {
 	return all
 }
 
-// each gives out all entries, each good until the next.
-func (r recording) each(do func(entry)) error {
+// each gives out all entries, each good until the next, and goes on with the next part when do has seen enough of one.
+func (r recording) each(do func(entry) (enough bool)) error {
 	for _, path := range r.parts() {
 		f, err := os.Open(path)
 		if errors.Is(err, os.ErrNotExist) {
@@ -187,6 +189,14 @@ type place struct {
 	at      int64 // when the gate was shut for it
 	resumed int64 // when the live machine's gate opened again
 	stop
+	copied *copied // the point is one of a copy that was given the recording up to here
+}
+
+// A copied says how a copy stood when it had been given the recording up to a place. Its kernel picks its own numbers, and can have
+// said more than the real one had.
+type copied struct {
+	e     uint64 // the packets the copy had said
+	sides map[conn]side
 }
 
 // A stop is what is known of the server at a point.
@@ -196,26 +206,31 @@ type stop struct {
 	standing
 }
 
-// places finds the points in a log.
-func places(log func(func(entry)) error) (all []place, err error) {
-	open := map[[2]uint64]int64{}
-	err = log(func(x entry) {
+// places finds the points in a log. A part has at most one, and it is near the beginning.
+func places(log func(func(entry) bool) error) (all []place, err error) {
+	var open entry // the last O
+	err = log(func(x entry) bool {
 		switch x.kind {
 		case 'O':
-			open[[2]uint64{x.n, x.e}] = x.time
+			open = x
 		case 'P':
-			p := place{n: x.n, e: x.e, at: x.time}
+			p := place{n: x.n, e: x.e, at: x.time, resumed: x.time}
 			if json.Unmarshal(x.body, &p.stop) == nil {
 				all = append(all, p)
 			}
+		default:
+			return false
 		}
+		if len(all) == 0 {
+			return false
+		}
+		p := &all[len(all)-1]
+		known := open.n == p.n && open.e == p.e && open.time > p.at
+		if known {
+			p.resumed = open.time
+		}
+		return known
 	})
-	for i, p := range all {
-		all[i].resumed = open[[2]uint64{p.n, p.e}]
-		if all[i].resumed == 0 {
-			all[i].resumed = p.at
-		}
-	}
 	return all, err
 }
 
@@ -229,38 +244,56 @@ type window struct {
 
 // between reads a window out of a log.
 // shortcut: a window is held in memory; replay it as it is read when windows outgrow that.
-func between(log func(func(entry)) error, from, to place) (*window, error) {
+func between(log func(func(entry) bool) error, from, to place) (*window, error) {
 	w := &window{from: from, to: to, sides: map[conn]side{}}
+	if from.copied != nil {
+		w.sides = maps.Clone(from.copied.sides)
+	}
 	var ins uint64
-	err := log(func(x entry) {
+	over := false // the next point has been seen too: all that belongs to the window came before
+	err := log(func(x entry) bool {
 		switch x.kind {
+		case 'P':
+			over = over || x.n > to.n || x.n == to.n && x.e > to.e
+			return over
 		case 'I':
 			if x.n <= from.n || x.n > to.n {
-				return
+				return over
 			}
 			ins++
 		case 'E':
 			if x.e <= from.e {
-				w.before(x)
-				return
+				if from.copied == nil {
+					w.before(x)
+				}
+				return over
 			}
 			if x.e > to.e {
-				return
+				return over
 			}
 		case 'X':
 			if x.n >= uint64(len(to.At)) || x.e >= to.At[x.n] || (x.n < uint64(len(from.At)) && x.e+uint64(len(x.body)) <= from.At[x.n]) {
-				return
+				return over
 			}
 		default:
-			return
+			return over
 		}
 		x.body = bytes.Clone(x.body)
 		w.log = append(w.log, x)
+		return over
 	})
 	if err == nil && ins != to.n-from.n {
 		err = fmt.Errorf("the log has only %d of the %d packets between %s and %s", ins, to.n-from.n, clockTime(from.at), clockTime(to.at))
 	}
 	return w, err
+}
+
+// each gives out the window's entries like a log.
+func (w *window) each(do func(entry) bool) error {
+	for _, x := range w.log {
+		do(x)
+	}
+	return nil
 }
 
 // without is the window as it would have been without one client, and says how many packets that takes away. The answers that
