@@ -482,6 +482,7 @@ func askMain(args []string) error {
 	dir := fs.String("dir", "recording", "the recording")
 	times := fs.Int("times", 3, "how many replays must agree")
 	check := fs.String("check", "", "a command that prints the server's state; replay and real machine must print the same")
+	without := fs.Bool("without", false, "then run one more copy without the client whose request it was, and print the value it ends with")
 	moment := fs.String("at", "", "the moment to ask about, HH:MM:SS, if not the end of the recording")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
@@ -670,7 +671,41 @@ func askMain(args []string) error {
 	}
 	fmt.Printf("checked: %d of %d replays ended as the real machine did: %s; %.1f s in all\n", *times, *times, against, time.Since(began).Seconds())
 	fmt.Print(left)
+	if *without && (w.input == nil || !w.input.ip) {
+		fmt.Println("no copy without a client: no client is named")
+	} else if *without {
+		value, gone, err := leaveOut(rec, window, network, v, w.input.who)
+		if err != nil {
+			return fmt.Errorf("the copy without that client: %w", err)
+		}
+		who := fmt.Sprintf("%s:%d", net.IP(w.input.who[:4]), binary.BigEndian.Uint16(w.input.who[4:]))
+		fmt.Printf("one more copy got the same packets without the %d of %s and ran by itself: at its end %s is %s\n", gone, who, name, v.show(value))
+		if t.holds(value) {
+			fmt.Println("so without that client it is the same")
+		} else {
+			fmt.Println("so without that client it is not so")
+		}
+	}
 	return nil
+}
+
+// leaveOut plays a window into a copy without one client's packets, and gives the variable's value at its end. There is no real
+// machine to hold this copy against, so nothing but the value is claimed.
+func leaveOut(rec recording, window *window, network string, v variable, who [6]byte) (value, gone uint64, err error) {
+	f, err := newFork(window.from.ID, network)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer f.drop()
+	if err := f.thaw(rec.Token); err != nil { // from here on it asks its own kernel
+		return 0, 0, err
+	}
+	left, gone := window.without(who)
+	if _, err := play(f, rec.Token, left, 1); err != nil {
+		return 0, 0, err
+	}
+	value, err = f.peek(v)
+	return value, gone, err
 }
 
 // A truth is how the real server stood at a point.

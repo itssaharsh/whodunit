@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -221,6 +222,7 @@ type window struct {
 	from, to place
 	log      []entry
 	sides    map[conn]side // how far each connection was at its beginning
+	free     bool          // something was left out, so a copy need not say what the real server said
 }
 
 // between reads a window out of a log.
@@ -257,6 +259,29 @@ func between(log func(func(entry)) error, from, to place) (*window, error) {
 		err = fmt.Errorf("the log has only %d of the %d packets between %s and %s", ins, to.n-from.n, clockTime(from.at), clockTime(to.at))
 	}
 	return w, err
+}
+
+// without is the window as it would have been without one client, and says how many packets that takes away. The answers that
+// the real server had do not fit it any more, so a copy that gets it must find its own.
+func (w *window) without(who [6]byte) (*window, uint64) {
+	left, gone := &window{from: w.from, to: w.to, sides: maps.Clone(w.sides), free: true}, uint64(0)
+	left.to.At = nil
+	for _, x := range w.log {
+		if x.kind == 'X' {
+			continue
+		}
+		s, ok := parse(x.body, x.kind == 'E')
+		if ok && s.addr == [4]byte(who[:4]) && s.port == binary.BigEndian.Uint16(who[4:]) {
+			if x.kind == 'I' {
+				gone++
+			}
+			continue
+		}
+		x.n -= gone
+		left.log = append(left.log, x)
+	}
+	left.to.n -= gone
+	return left, gone
 }
 
 // before learns from what the server said up to the window how far each connection was.

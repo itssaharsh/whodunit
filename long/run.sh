@@ -2,10 +2,10 @@
 # Ten minutes at 20,000 requests a second, with one wrong request after 95 s, and the question asked when the load is over.
 # The mistake is number 4 of docs/history.md: SPOP with a count of a thousand million takes three words out of a set, and Redis 6.0.9
 # counts a thousand million changes since the last save. 85 lines in 19 files of its source write that number (server.dirty), and the
-# load makes them write it about 17,000 times a second, which comes to 11 million in ten minutes.
+# load makes them write it about 18,000 times a second, which comes to 11 million in ten minutes.
 # Runs on the virtax worker, next to whodunit, vx and load (CGO_ENABLED=0 go build ./examples/load), on a machine with what
 # bugs/build.sh builds: MACHINE=mch_... bash run.sh [SEED]. SECS, AT, RATE and EVERY change the plan. Start with a new machine each
-# time: the points of ten minutes keep about 40 GiB of the pool until the machine is gone.
+# time: the snapshots of ten minutes keep about 44 GiB of the pool until the machine is gone.
 SECS=${SECS:-600} AT=${AT:-95} RATE=${RATE:-20000} EVERY=${EVERY:-1s}
 vx machine exec $MACHINE -- sh -c 'pkill whodunit; pkill redis-server; sleep .5; true'; whodunit forget 2>/dev/null; rm -rf recording
 echo "whodunit $(sha256sum "$(which whodunit)" | cut -c1-12), seed ${1:-5}, $SECS s, set off after $AT s; $(date -u +%T)"
@@ -16,4 +16,4 @@ until grep -q ^recording said || ! kill -0 $! 2>/dev/null; do sleep .2; done
  say 'SADD colours red green blue' 1; echo "set off at $(date -u +%T.%3N) from port $(ss -Htnp state established dst 10.9.0.2:6379 | grep "pid=$BASHPID," | grep -oE '10.9.0.1:[0-9]+')"; say 'SPOP colours 1000000000' 7) &
 load ${1:-5} $SECS $RATE; echo "the load ended at $(date -u +%T.%3N)"; wait; cat said
 echo "$(du -sm recording | cut -f1) MB of recording; virtax's pool: $before GiB used before, $(used) GiB now"
-echo "\$ whodunit ask 'server.dirty > 1000000000'"; whodunit ask 'server.dirty > 1000000000' 2>&1; date -u +%T
+echo "\$ whodunit ask -without 'server.dirty > 1000000000'"; whodunit ask -without 'server.dirty > 1000000000' 2>&1; date -u +%T

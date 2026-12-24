@@ -102,6 +102,7 @@ type player struct {
 	asked time.Time // when the missing ones were asked for
 	gave  time.Time // when packets were given again
 	exact bool      // the fork's server gets its answers from the recording
+	free  bool      // it was not given all that the real one was, so its replies can be others
 	open  bool      // the fork's gate
 	at    standing  // of the fork's server
 }
@@ -159,7 +160,7 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 	}
 	// With the server's own answers at hand the clock on the wall does not matter: it goes as fast as it can.
 	exact := len(to.At) > 0
-	p.exact = exact
+	p.exact, p.free = exact, w.free
 	if exact {
 		if err := f.feed(w); err != nil {
 			return p.out, err
@@ -206,7 +207,11 @@ func play(f *fork, token []byte, w *window, speed float64) (outcome, error) {
 		body := x.body
 		if s, ok := parse(body, false); ok {
 			side := p.side(s.conn)
-			body = retarget(body, s.head, side.delta, side.echo)
+			delta := side.delta
+			if p.free && side.said && s.flags&syn == 0 { // replies longer or shorter than the recorded ones: all that came is acknowledged
+				delta = side.sent - s.ack
+			}
+			body = retarget(body, s.head, delta, side.echo)
 		}
 		p.given = append(p.given, body)
 		p.out.Packets++
@@ -305,10 +310,11 @@ func unsaid(sent, seq uint32, body []byte) (uint32, []byte) {
 	return seq, body
 }
 
-// pass moves over one thing the real server said: from here on the fork must have said it too.
+// pass moves over one thing the real server said: from here on the fork must have said it too. A free fork must only have opened
+// the connections.
 func (p *player) pass(x entry) {
 	s, ok := parse(x.body, true)
-	if !ok || s.flags&rst != 0 {
+	if !ok || s.flags&rst != 0 || p.free && s.flags&syn == 0 {
 		return
 	}
 	d := p.side(s.conn)

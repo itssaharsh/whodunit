@@ -329,6 +329,17 @@ func TestUntil(t *testing.T) {
 	}
 }
 
+func TestWithout(t *testing.T) {
+	other := packet(ack, 7, 7, "SET")
+	other[20]++ // another port
+	log := []entry{{'I', 0, 11, 0, packet(ack, 1, 1, "SPOP")}, {'E', 1, 11, 5, reply(ack, 1, 5, "+OK")}, {'I', 2, 12, 0, other}, {'X', 3, 0, 0, []byte("answer")}, {'I', 4, 13, 0, packet(ack, 5, 4, "")}, {'I', 5, 14, 0, other}}
+	s, _ := parse(log[0].body, false)
+	w, gone := (&window{from: place{n: 10}, to: place{n: 14, stop: stop{standing: standing{At: []uint64{6}}}}, log: log}).without([6]byte{s.addr[0], s.addr[1], s.addr[2], s.addr[3], byte(s.port >> 8), byte(s.port)})
+	if gone != 2 || w.to.n != 12 || len(w.to.At) != 0 || len(w.log) != 2 || w.log[0].n != 11 || w.log[1].n != 12 {
+		t.Fatalf("%d left out: %+v", gone, w)
+	}
+}
+
 func TestSpread(t *testing.T) {
 	if got := spread(9); !slices.Equal(got, []int{4, 2, 6, 1, 3, 5, 7}) {
 		t.Fatal(got)

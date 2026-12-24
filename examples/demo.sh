@@ -16,5 +16,5 @@ until grep -q ^recording said; do kill -0 $!; sleep .2; done
 echo "eight clients for 26 seconds; every session has a quota of 100, and one request will spoil that of session 17"
 python3 "$here/victim_load.py" 7 26 9
 wait $!; cat said
-echo "$ whodunit ask 'sessions[17].quota'"
-whodunit ask 'sessions[17].quota'
+echo "$ whodunit ask -without 'sessions[17].quota'"
+whodunit ask -without 'sessions[17].quota'
