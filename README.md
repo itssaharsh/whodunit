@@ -5,7 +5,7 @@ went wrong and shows you the line of code that wrote it, and the request that li
 
 You start a C or C++ server under whodunit, on Linux, and let it work. When something looks wrong, you ask.
 [Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q), or
-[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/51649420829): it names the line and the request, shows that a one-line fix helps,
+[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/51680526251): it names the line and the request, shows that a one-line fix helps,
 and after one byte of the recording was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own server.
 
 ## Ten minutes under load
@@ -16,17 +16,19 @@ help: 85 lines in 19 files write that number, and here they do it about 18,000 t
 
 ```
 $ whodunit ask -without 'server.dirty > 1000000000'
-server.dirty is 1010743384 (8 bytes at 0x...) at the last snapshot, 21:24:07.984
-server.dirty > 1000000000 was true from some moment between 21:15:35.025 and 21:16:05.065 (10 copies, 45.5 s)
+server.dirty is 1010735115 (8 bytes at 0x...) at the last snapshot, 00:27:03.098
+server.dirty > 1000000000 was true from some moment between 00:18:32.778 and 00:19:02.800 (11 copies, 8.6 s)
+a copy that stopped 29 times in between ended as the real machine did ...
+server.dirty > 1000000000 was true from some moment between 00:18:37.394 and 00:18:38.396
 ...
-server.dirty was set to 1001691028 by spopWithCountCommand at t_set.c:432
+server.dirty was set to 1001692085 by spopWithCountCommand at t_set.c:432
     #0  spopWithCountCommand (c=...) at t_set.c:432
     #1  0x... in call (c=...) at server.c:3354
     ...
-that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:33568, sent at 21:15:39.837
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 379.4 s in all
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:41586, sent at 00:18:37.554
+checked: 3 of 3 replays ended as that copy stood there: the same replies and the same writable memory, word for word; 59.2 s in all
 ...
-one more copy got the same packets without the 7 of 10.9.0.1:33568 and ran by itself: at its end server.dirty is 2142509
+one more copy got the same packets without the 7 of 10.9.0.1:41586 and ran by itself: at its end server.dirty is 1709909
 so without that client it is not so
 ```
 
@@ -37,9 +39,9 @@ The line, the command, the client. (`...` marks where we shortened the output.) 
 | the right line, `spopWithCountCommand`, t_set.c:432 | **5 of 5** |
 | the right request of the right client | **5 of 5** |
 | words of memory in which a copy differed from the real server | **0** |
-| `server.dirty` in a copy without that client | 2,137,323 to 2,144,732, and not above 1,000,000,000 |
-| requests Redis answered while it was recorded | 19,988 to 20,000 a second |
-| the answer came after | 362 to 381 s |
+| `server.dirty` in a copy without that client | 1,702,619 to 1,711,984, and not above 1,000,000,000 |
+| requests Redis answered while it was recorded | 19,988 to 19,995 a second |
+| the answer came after | 58 to 62 s |
 
 The last copy is the counter-check: it got the same packets without that client's, and there the number does not jump. This is
 [a real mistake](https://github.com/redis/redis/pull/8140), long fixed, and one of the six that we built whodunit on.
@@ -48,13 +50,13 @@ The last copy is the counter-check: it got the same packets without that client'
 
 The server runs in a small virtual machine of [virtax](https://virtax.dev). Every second whodunit has virtax take a snapshot of it
 while it works, and in between it writes down each network packet. When you ask, it starts copies from the snapshots and finds the two between which the
-number went wrong: a second apart, or half a minute if that was longer ago. It plays the same packets into a copy of the earlier one, and stops at the
-instruction that writes the number.
+number went wrong. They are a second apart; those of long ago are thinned out to one for every half minute, and there one copy first plays that half minute and
+finds the second in it. Then whodunit plays the packets of that second into a copy again, and stops at the instruction that writes the number.
 
-The later one is the answer sheet. Three copies must end with the same replies and the same writable memory as the real
-server, word for word. Only then does whodunit name a line; otherwise it says "not proven". We tested that check with Redis 8.0.2 at 4,800 requests a
-second: 92 of 92 stretches between two snapshots ended the same, up to 166,563 packets long, and when we changed one byte of one request in each of
-30, it noticed all 30. [Step by step](docs/how.md)
+The real snapshots are the answer sheet: a copy must arrive at the next one with the same replies and the same writable memory as the real
+server, word for word. And the second that counts is played three times, each time with the same end. Only then does whodunit name a
+line; otherwise it says "not proven". We tested that check with Redis 8.0.2 at 4,800 requests a second: 91 of 91 stretches between two
+snapshots ended the same, up to 166,573 packets long, and when we changed one byte of one request in each of 30, it noticed all 30. [Step by step](docs/how.md)
 
 ## Ten old mistakes in released servers
 
@@ -70,7 +72,7 @@ public and all with a public fix, each recorded for 24 seconds and asked about o
 | beanstalkd 1.4.6 | 1 | 1 | 0 |
 | **together** | **10** | **10** | **7** |
 
-In the other three the function that the fix changed is in the call chain, which whodunit prints with the line. An answer came after 8 to 32
+In the other three the function that the fix changed is in the call chain, which whodunit prints with the line. An answer came after 8 to 30
 seconds. whodunit has learned from some of these since it first met them; every run, the first tries too, is in
 [docs/measurements.md](docs/measurements.md#ten-old-mistakes-in-released-servers).
 
@@ -82,9 +84,9 @@ With the line and the request in hand you write a fix. `-try` gives your build t
 ```
 $ whodunit ask -without -try ./redis-fixed 'server.dirty > 1000000000'
 ...
-for each of 3 runs two more copies start the server anew at 19:52:25.314 and get all 2407294 packets up to 19:54:25.775, at the pace of then
-run 1: with the old build it is 1002137334
-run 1: with ./redis-fixed it is 2137342
+for each of 3 runs two more copies start the server anew at 22:56:23.403 and get all 1919328 packets up to 22:57:59.463, at the pace of then
+run 1: with the old build it is 1001702474
+run 1: with ./redis-fixed it is 1702982
 ...
 so with ./redis-fixed it is not so
 ```
@@ -92,12 +94,14 @@ so with ./redis-fixed it is not so
 The old build, started in the same way, is the control: if it does not go wrong again in each of three runs, whodunit says that nothing can be said. We asked this
 about the ten mistakes above, with their public fixes and with the old build given as if it were one. The list and the rule were [committed before the first run](fixes/README.md):
 
-| ten recordings, two questions each | right | wrong | cannot tell |
+| ten recordings in each run, two questions about each | right | wrong | cannot tell |
 |---|---|---|---|
-| the build with the public fix, current version, each build started three times | 10 | 0 | 0 |
-| the old build given as a fix, current version, each build started three times | 9 | 0 | 1 |
-| the build with the public fix, the very first run, each build started once | 9 | 0 | 1 |
-| the old build given as a fix, the very first run, each build started once | 10 | 0 | 0 |
+| the build with the public fix, first run, each build started once | 9 | 0 | 1 |
+| the build with the public fix, second run, each build started three times | 10 | 0 | 0 |
+| the build with the public fix, third run, the current version | 8 | 0 | 2 |
+| the old build given as a fix, first run, each build started once | 10 | 0 | 0 |
+| the old build given as a fix, second run, each build started three times | 9 | 0 | 1 |
+| the old build given as a fix, third run, the current version | 8 | 0 | 2 |
 
 ## Speed
 

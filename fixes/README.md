@@ -42,6 +42,16 @@ client's job. The other question about the same recording got the wrong number f
 the control, and whodunit said nothing. Had it hit only the copy with the other build, whodunit would have said that the build helps. So since then `-try` starts
 each build three times, as many as there are replays, and says something only if all agree. The list and the rule stay, and the second run is below.
 
-**The second run**, 24 December, 19:04 UTC, build of commit 38d0532, the current version, each build started three times: with the fix 10 right; with no fix 9 right, none wrong,
+**The second run**, 24 December, 19:04 UTC, build of commit 38d0532, each build started three times: with the fix 10 right; with no fix 9 right, none wrong,
 1 cannot tell ([output](../results/fixes/second.txt)). The one is 14 again, now with the other question: in the first of the three runs the old build ended with another client's
 job, and whodunit said nothing.
+
+**The third run**, 25 December, 00:45 UTC, build of commit 25bc80f, the current version, which [answers faster about a moment long ago](../docs/measurements.md#faster-answers-about-a-moment-long-ago): with the
+fix 8 right, with no fix 8 right, none wrong, 2 cannot tell in each ([output](../results/fixes/third.txt)). They are 12 and 14, each with both questions.
+
+- 14 as before: in a copy with the old build two clients were served in another order.
+- 12: the replay differed from the real server in two words, so whodunit said `not proven` and named no line, and `-try` did not begin. The two words are memcached's counts of hits in its lists of warm
+  and of cold items: one hit was counted as warm in the real server and as cold in the replay. A background thread of memcached moves items between these lists, and the thread that serves the clients reads which list an item is in after it has given
+  back the item's lock. whodunit does not record the order of that. We then recorded the same case twelve more times and asked each recording with this program and with the one before:
+  the right line in all twelve, with both ([output](../results/unseen/twelve.txt)).
+

@@ -174,7 +174,7 @@ def long():
         sides = [(verdict(text, ["spopWithCountCommand"])[1:], request(text), max(map(int, re.findall(r"of memory, (\d+) words differ", text)), default="-")) for text in (new, old)]
         same = sides[0][0][0] == sides[1][0][0] != "none" and sides[0][1] == sides[1][1] is not None
         rows.append((re.search(r"(\d+)\.txt", name)[1], number(whole[1]) if whole else "-", number(step[1]) if step else "-", "yes" if same else "**no**", sides[0][2], sides[1][2], seconds(sides[0][0][1]), seconds(sides[1][0][1])))
-    table("The same recording asked by both programs", ("run", "packets in the half minute", "in the second that is replayed three times", "both name the same line and request", "words different", "with build 573b8b4", "answer after", "with build 573b8b4"), rows)
+    table("The same recording asked by both programs", ("run", "packets in the half minute", "in the second that is replayed three times", "both name the same line and request", "words different, new program", "words different, build 573b8b4", "answer after, new program", "answer after, build 573b8b4"), rows)
     text = read("long/rr-spop.txt")
     load, size, line = re.search(r"^(\d+) requests, (\d+) a second", text, re.M), re.search(r"(\d+) MB of trace", text), re.search(r"^(?:\(rr\) )*#0 .*?(\w+) \(.* at (\S+:\d+)", text, re.M)
     table("The same with rr", ("requests it let through", "a second", "trace", "the line rr named", "answer after, asked from the start"),

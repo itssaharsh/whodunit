@@ -1,0 +1,564 @@
+=== recording 1
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:23:45
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9941 packets in, 9922 out, 9.3 MB of log
+the server heard nothing for 66 ms at a snapshot (median), 72 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x561ed2fcf410) at the last snapshot, 01:23:56.285
+it was 15 from some moment between 01:23:45.278 and 01:23:46.279 (9 copies, 6.6 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27669 of 27669 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27669 of 27669 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27669 of 27669 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000561ed2f9d559 in drive_machine (c=0x561ee0af2520) at memcached.c:6732
+    #1  0x00007f528a6eb9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f528a6ec1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000561ed2f92969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:36014, sent at 01:23:45.485
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42832 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 495 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x561ed2fcf410) at the last snapshot, 01:23:58.286
+it was 15 from some moment between 01:23:45.278 and 01:23:46.279 (9 copies, 4.6 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27669 of 27669 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27669 of 27669 bytes the same, 0.1 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27669 of 27669 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000561ed2f9d559 in drive_machine (c=0x561ee0af2520) at memcached.c:6732
+    #1  0x00007f528a6eb9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f528a6ec1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000561ed2f92969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:36014, sent at 01:23:45.485
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42832 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 495 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+=== recording 2
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:24:31
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9957 packets in, 9944 out, 9.6 MB of log
+the server heard nothing for 70 ms at a snapshot (median), 79 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x559eb8607410) at the last snapshot, 01:24:41.837
+it was 15 from some moment between 01:24:30.831 and 01:24:31.831 (9 copies, 4.7 s)
+replay 1: drive_machine at memcached.c:6732; 523 packets, 11 new connections, 0 forced, replies 27171 of 27171 bytes the same, 0.4 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 523 packets, 11 new connections, 0 forced, replies 27171 of 27171 bytes the same, 0.4 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 523 packets, 11 new connections, 0 forced, replies 27171 of 27171 bytes the same, 0.4 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000559eb85d5559 in drive_machine (c=0x559ef5357520) at memcached.c:6732
+    #1  0x00007f97170859b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f97170861bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000559eb85ca969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:33676, sent at 01:24:31.024
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42656 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 527 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 16 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x559eb8607410) at the last snapshot, 01:24:43.840
+it was 15 from some moment between 01:24:30.831 and 01:24:31.831 (9 copies, 4.7 s)
+replay 1: drive_machine at memcached.c:6732; 523 packets, 11 new connections, 0 forced, replies 27171 of 27171 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 523 packets, 11 new connections, 0 forced, replies 27171 of 27171 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 523 packets, 11 new connections, 0 forced, replies 27171 of 27171 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000559eb85d5559 in drive_machine (c=0x559ef5357520) at memcached.c:6732
+    #1  0x00007f97170859b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f97170861bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000559eb85ca969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:33676, sent at 01:24:31.024
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42656 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 527 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 18 words differed there in all
+=== recording 3
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:25:16
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9945 out, 9.4 MB of log
+the server heard nothing for 70 ms at a snapshot (median), 84 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x5588822c0410) at the last snapshot, 01:25:26.932
+it was 15 from some moment between 01:25:15.926 and 01:25:16.927 (9 copies, 4.9 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27711 of 27711 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27711 of 27711 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27711 of 27711 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055888228e559 in drive_machine (c=0x5588b0519520) at memcached.c:6732
+    #1  0x00007f87fbe359b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f87fbe361bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000558882283969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:57740, sent at 01:25:16.098
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42576 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 522 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x5588822c0410) at the last snapshot, 01:25:28.934
+it was 15 from some moment between 01:25:15.926 and 01:25:16.927 (9 copies, 5.0 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27711 of 27711 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27711 of 27711 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27711 of 27711 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055888228e559 in drive_machine (c=0x5588b0519520) at memcached.c:6732
+    #1  0x00007f87fbe359b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f87fbe361bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000558882283969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:57740, sent at 01:25:16.098
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42576 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 522 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+=== recording 4
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:26:01
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9937 out, 9.5 MB of log
+the server heard nothing for 75 ms at a snapshot (median), 84 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x558cddfe7410) at the last snapshot, 01:26:12.053
+it was 15 from some moment between 01:26:01.046 and 01:26:02.047 (9 copies, 4.9 s)
+replay 1: drive_machine at memcached.c:6732; 529 packets, 11 new connections, 0 forced, replies 28226 of 28226 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 529 packets, 11 new connections, 0 forced, replies 28226 of 28226 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 529 packets, 11 new connections, 0 forced, replies 28226 of 28226 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000558cddfb5559 in drive_machine (c=0x558cf2b9b520) at memcached.c:6732
+    #1  0x00007f6ffd3249b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f6ffd3251bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000558cddfaa969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:49922, sent at 01:26:01.192
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.6 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42864 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 16 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x558cddfe7410) at the last snapshot, 01:26:14.056
+it was 15 from some moment between 01:26:01.046 and 01:26:02.047 (9 copies, 4.9 s)
+replay 1: drive_machine at memcached.c:6732; 529 packets, 11 new connections, 0 forced, replies 28226 of 28226 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 529 packets, 11 new connections, 0 forced, replies 28226 of 28226 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 529 packets, 11 new connections, 0 forced, replies 28226 of 28226 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000558cddfb5559 in drive_machine (c=0x558cf2b9b520) at memcached.c:6732
+    #1  0x00007f6ffd3249b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f6ffd3251bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000558cddfaa969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:49922, sent at 01:26:01.192
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42864 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
+=== recording 5
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:26:46
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9946 packets in, 9927 out, 9.4 MB of log
+the server heard nothing for 73 ms at a snapshot (median), 95 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x55fa6c394410) at the last snapshot, 01:26:56.899
+it was 15 from some moment between 01:26:45.910 and 01:26:46.892 (9 copies, 5.0 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27815 of 27815 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27815 of 27815 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27815 of 27815 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055fa6c362559 in drive_machine (c=0x55fa87745520) at memcached.c:6732
+    #1  0x00007f1e14eca9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f1e14ecb1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055fa6c357969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:39432, sent at 01:26:46.044
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  45376 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 522 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x55fa6c394410) at the last snapshot, 01:26:58.900
+it was 15 from some moment between 01:26:45.910 and 01:26:46.892 (9 copies, 5.0 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27815 of 27815 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27815 of 27815 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27815 of 27815 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055fa6c362559 in drive_machine (c=0x55fa87745520) at memcached.c:6732
+    #1  0x00007f1e14eca9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f1e14ecb1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055fa6c357969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:39432, sent at 01:26:46.044
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  45376 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 522 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
+=== recording 6
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:27:30
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9939 out, 9.2 MB of log
+the server heard nothing for 76 ms at a snapshot (median), 110 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x559ee9779410) at the last snapshot, 01:27:41.640
+it was 15 from some moment between 01:27:30.630 and 01:27:31.630 (9 copies, 4.9 s)
+replay 1: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000559ee9747559 in drive_machine (c=0x559f0a2f5520) at memcached.c:6732
+    #1  0x00007facc27089b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007facc27091bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000559ee973c969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:44078, sent at 01:27:30.968
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42304 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 494 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 18 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x559ee9779410) at the last snapshot, 01:27:43.640
+it was 15 from some moment between 01:27:30.630 and 01:27:31.630 (9 copies, 5.1 s)
+replay 1: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000559ee9747559 in drive_machine (c=0x559f0a2f5520) at memcached.c:6732
+    #1  0x00007facc27089b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007facc27091bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000559ee973c969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:44078, sent at 01:27:30.968
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.8 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  42304 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 495 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 22 words differed there in all
+=== recording 7
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:28:16
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9941 out, 9.2 MB of log
+the server heard nothing for 78 ms at a snapshot (median), 89 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x558d67c6f410) at the last snapshot, 01:28:26.898
+it was 15 from some moment between 01:28:15.890 and 01:28:16.891 (9 copies, 5.2 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000558d67c3d559 in drive_machine (c=0x558d79152520) at memcached.c:6732
+    #1  0x00007f34672da9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f34672db1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000558d67c32969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:40130, sent at 01:28:16.234
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  43824 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 22 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x558d67c6f410) at the last snapshot, 01:28:28.901
+it was 15 from some moment between 01:28:15.890 and 01:28:16.891 (9 copies, 5.1 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 25930 of 25930 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000558d67c3d559 in drive_machine (c=0x558d79152520) at memcached.c:6732
+    #1  0x00007f34672da9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f34672db1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000558d67c32969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:40130, sent at 01:28:16.234
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.8 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  43824 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
+=== recording 8
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:29:01
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9943 out, 9.4 MB of log
+the server heard nothing for 82 ms at a snapshot (median), 106 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x563a3c16f410) at the last snapshot, 01:29:12.348
+it was 15 from some moment between 01:29:01.339 and 01:29:02.342 (9 copies, 5.1 s)
+replay 1: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 27888 of 27888 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 27888 of 27888 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 27888 of 27888 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000563a3c13d559 in drive_machine (c=0x563a7908b520) at memcached.c:6732
+    #1  0x00007fc996cd39b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007fc996cd41bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000563a3c132969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:47270, sent at 01:29:01.501
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  43696 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x563a3c16f410) at the last snapshot, 01:29:14.351
+it was 15 from some moment between 01:29:01.339 and 01:29:02.342 (9 copies, 5.2 s)
+replay 1: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 27888 of 27888 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 27888 of 27888 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 526 packets, 11 new connections, 0 forced, replies 27888 of 27888 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x0000563a3c13d559 in drive_machine (c=0x563a7908b520) at memcached.c:6732
+    #1  0x00007fc996cd39b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007fc996cd41bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x0000563a3c132969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:47270, sent at 01:29:01.501
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.1 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  43696 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 16 words differed there in all
+=== recording 9
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:29:47
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9937 out, 9.4 MB of log
+the server heard nothing for 84 ms at a snapshot (median), 104 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x55c3acc16410) at the last snapshot, 01:29:58.068
+it was 15 from some moment between 01:29:47.063 and 01:29:48.063 (9 copies, 5.4 s)
+replay 1: drive_machine at memcached.c:6732; 524 packets, 11 new connections, 0 forced, replies 27811 of 27811 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 524 packets, 11 new connections, 0 forced, replies 27811 of 27811 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 524 packets, 11 new connections, 0 forced, replies 27811 of 27811 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055c3acbe4559 in drive_machine (c=0x55c3b82af520) at memcached.c:6732
+    #1  0x00007f98e9df19b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f98e9df21bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055c3acbd9969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:52096, sent at 01:29:47.229
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  43920 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 497 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x55c3acc16410) at the last snapshot, 01:30:00.074
+it was 15 from some moment between 01:29:47.063 and 01:29:48.063 (9 copies, 5.6 s)
+replay 1: drive_machine at memcached.c:6732; 524 packets, 11 new connections, 0 forced, replies 27811 of 27811 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 524 packets, 11 new connections, 0 forced, replies 27811 of 27811 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 524 packets, 11 new connections, 0 forced, replies 27811 of 27811 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055c3acbe4559 in drive_machine (c=0x55c3b82af520) at memcached.c:6732
+    #1  0x00007f98e9df19b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f98e9df21bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055c3acbd9969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:52096, sent at 01:29:47.229
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.6 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  43920 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 495 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+=== recording 10
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:30:34
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9939 out, 9.2 MB of log
+the server heard nothing for 92 ms at a snapshot (median), 100 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x55924abc1410) at the last snapshot, 01:30:44.885
+it was 15 from some moment between 01:30:33.879 and 01:30:34.878 (9 copies, 5.7 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055924ab8f559 in drive_machine (c=0x55924b92b520) at memcached.c:6732
+    #1  0x00007febc2cc89b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007febc2cc91bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055924ab84969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:43950, sent at 01:30:34.191
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.8 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  45072 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 519 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x55924abc1410) at the last snapshot, 01:30:46.887
+it was 15 from some moment between 01:30:33.879 and 01:30:34.878 (9 copies, 5.5 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055924ab8f559 in drive_machine (c=0x55924b92b520) at memcached.c:6732
+    #1  0x00007febc2cc89b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007febc2cc91bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055924ab84969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:43950, sent at 01:30:34.191
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  45072 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 519 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+=== recording 11
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:31:21
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9943 out, 9.2 MB of log
+the server heard nothing for 87 ms at a snapshot (median), 108 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x5564aa0a2410) at the last snapshot, 01:31:31.950
+it was 15 from some moment between 01:31:20.943 and 01:31:21.943 (9 copies, 5.4 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x00005564aa070559 in drive_machine (c=0x5564b3973520) at memcached.c:6732
+    #1  0x00007ff1bbf279b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007ff1bbf281bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x00005564aa065969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:52836, sent at 01:31:21.253
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.4 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  41776 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 18 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x5564aa0a2410) at the last snapshot, 01:31:33.952
+it was 15 from some moment between 01:31:20.943 and 01:31:21.943 (9 copies, 5.9 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27021 of 27021 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x00005564aa070559 in drive_machine (c=0x5564b3973520) at memcached.c:6732
+    #1  0x00007ff1bbf279b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007ff1bbf281bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x00005564aa065969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:52836, sent at 01:31:21.253
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  41776 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 524 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+=== recording 12
+== case 12: memcached 1.5.22, seed 12055
+set off at 01:32:08
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_ee6172a601510a7f225d: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9956 packets in, 9949 out, 9.3 MB of log
+the server heard nothing for 93 ms at a snapshot (median), 115 ms at worst
+$ whodunit ask 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x55d296aaa410) at the last snapshot, 01:32:19.457
+it was 15 from some moment between 01:32:08.451 and 01:32:09.449 (9 copies, 5.9 s)
+replay 1: drive_machine at memcached.c:6732; 521 packets, 11 new connections, 0 forced, replies 27567 of 27567 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 521 packets, 11 new connections, 0 forced, replies 27567 of 27567 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 521 packets, 11 new connections, 0 forced, replies 27567 of 27567 bytes the same, 0.1 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055d296a78559 in drive_machine (c=0x55d2a20e4520) at memcached.c:6732
+    #1  0x00007f7ee69ed9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f7ee69ee1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055d296a6d969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:43060, sent at 01:32:08.674
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.2 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  45168 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+== asked again, of whodunit 573b8b480261
+stats.rejected_conns is 15 (8 bytes at 0x55d296aaa410) at the last snapshot, 01:32:21.460
+it was 15 from some moment between 01:32:08.451 and 01:32:09.449 (9 copies, 5.9 s)
+replay 1: drive_machine at memcached.c:6732; 521 packets, 11 new connections, 0 forced, replies 27567 of 27567 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 521 packets, 11 new connections, 0 forced, replies 27567 of 27567 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 521 packets, 11 new connections, 0 forced, replies 27567 of 27567 bytes the same, 0.2 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x000055d296a78559 in drive_machine (c=0x55d2a20e4520) at memcached.c:6732
+    #1  0x00007f7ee69ed9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f7ee69ee1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x000055d296a6d969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:43060, sent at 01:32:08.674
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  45168 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all

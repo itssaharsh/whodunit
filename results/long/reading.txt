@@ -1,0 +1,14 @@
+whodunit c911ee25c75a, 2026-12-25 01:22:36 UTC
+how long it takes to find the snapshots in a log of 1029265846 bytes (whodunit ask -at with a moment before the recording, which ends after that)
+573b8b4, the log on the disk: 7.012 s
+573b8b4, the log in memory: 0.309 s
+c911ee2, the log on the disk: 0.269 s
+c911ee2, the log in memory: 0.018 s
+573b8b4, the log on the disk: 7.951 s
+573b8b4, the log in memory: 0.307 s
+c911ee2, the log on the disk: 0.250 s
+c911ee2, the log in memory: 0.018 s
+573b8b4, the log on the disk: 7.996 s
+573b8b4, the log in memory: 0.306 s
+c911ee2, the log on the disk: 0.238 s
+c911ee2, the log in memory: 0.019 s
