@@ -1,0 +1,74 @@
+whodunit c911ee25c75a, seed 52, 600 s, set off after 95 s; 23:23:57
+SADD colours red green blue: :3
+set off at 23:25:34.449 from port 10.9.0.1:49224
+SPOP colours 1000000000: *3
+SPOP colours 1000000000: $3
+SPOP colours 1000000000: red
+SPOP colours 1000000000: $4
+SPOP colours 1000000000: blue
+SPOP colours 1000000000: $5
+SPOP colours 1000000000: green
+11993830 requests, 19989 a second; answers took 910µs (median), 14.81ms (99%), 508.74ms at worst
+the load ended at 23:34:00.648
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_95347ee69f31b7d74809: the server is at 10.9.0.2, a snapshot every 1s
+604 snapshots; 12056840 packets in, 12063894 out, 5966.0 MB of log
+the server heard nothing for 103 ms at a snapshot (median), 434 ms at worst
+5691 MB of recording; virtax's pool: 30.3 GiB used before, 74.3 GiB now
+3.5 of the 6.0 GB of the log are in the memory of this machine
+$ whodunit ask -without 'server.dirty > 1000000000'
+server.dirty is 1010736255 (8 bytes at 0x55c7c5875400) at the last snapshot, 23:33:59.862
+server.dirty > 1000000000 was true from some moment between 23:25:29.639 and 23:25:59.657 (11 copies, 8.5 s)
+a copy that stopped 29 times in between ended as the real machine did: 604127 packets, 580 new connections, 0 forced, replies 32241790 of 32241790 bytes the same, 29.0 s; 14.0 MB of memory, 0 words differ
+server.dirty > 1000000000 was true from some moment between 23:25:34.267 and 23:25:35.269
+replay 1: spopWithCountCommand at t_set.c:432; 20162 packets, 22 new connections, 0 forced, replies 1067894 of 1067894 bytes the same, 3.8 s; 13.9 MB of memory, 0 words differ
+replay 2: spopWithCountCommand at t_set.c:432; 20162 packets, 22 new connections, 0 forced, replies 1067894 of 1067894 bytes the same, 3.8 s; 13.9 MB of memory, 0 words differ
+replay 3: spopWithCountCommand at t_set.c:432; 20162 packets, 22 new connections, 0 forced, replies 1067894 of 1067894 bytes the same, 3.8 s; 13.9 MB of memory, 0 words differ
+
+server.dirty was set to 1001690625 by spopWithCountCommand at t_set.c:432
+    #0  spopWithCountCommand (c=0x55c7d5c74ca0) at t_set.c:432
+    #1  0x000055c7c573d51f in call (c=c@entry=0x55c7d5c74ca0, flags=flags@entry=15) at server.c:3354
+    #2  0x000055c7c573e094 in processCommand (c=c@entry=0x55c7d5c74ca0) at server.c:3783
+    #3  0x000055c7c5751b3c in processCommandAndResetClient (c=0x55c7d5c74ca0) at networking.c:1857
+    #4  processInputBuffer (c=0x55c7d5c74ca0) at networking.c:1940
+    #5  0x000055c7c57d5282 in callHandler (conn=0x55c7d518bb40, handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
+    #6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x55c7d518bb40, mask=<optimized out>) at connection.c:296
+    #7  0x000055c7c57361b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x55c7d4d739c0, flags=flags@entry=27) at ae.c:479
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:49224, sent at 23:25:34.462
+checked: 3 of 3 replays ended as that copy stood there: the same replies and the same writable memory, word for word; 61.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  21776 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 93 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 4 words differed there in all
+one more copy got the same packets without the 7 of 10.9.0.1:49224 and ran by itself: at its end server.dirty is 1708363
+so without that client it is not so
+23:35:06
+3.7 of the 6.0 GB of the log are in the memory of this machine
+== asked again, of whodunit 573b8b480261
+server.dirty is 1010736255 (8 bytes at 0x55c7c5875400) at the last snapshot, 23:34:02.864
+server.dirty > 1000000000 was true from some moment between 23:25:29.639 and 23:25:59.657 (10 copies, 34.0 s)
+replay 1: spopWithCountCommand at t_set.c:432; 604127 packets, 580 new connections, 0 forced, replies 32246787 of 32246787 bytes the same, 101.1 s; 14.0 MB of memory, 0 words differ
+replay 2: spopWithCountCommand at t_set.c:432; 604127 packets, 580 new connections, 0 forced, replies 32246787 of 32246787 bytes the same, 100.3 s; 14.0 MB of memory, 0 words differ
+replay 3: spopWithCountCommand at t_set.c:432; 604127 packets, 580 new connections, 0 forced, replies 32246787 of 32246787 bytes the same, 101.5 s; 14.0 MB of memory, 0 words differ
+
+server.dirty was set to 1001690625 by spopWithCountCommand at t_set.c:432
+    #0  spopWithCountCommand (c=0x55c7d5c74ca0) at t_set.c:432
+    #1  0x000055c7c573d51f in call (c=c@entry=0x55c7d5c74ca0, flags=flags@entry=15) at server.c:3354
+    #2  0x000055c7c573e094 in processCommand (c=c@entry=0x55c7d5c74ca0) at server.c:3783
+    #3  0x000055c7c5751b3c in processCommandAndResetClient (c=0x55c7d5c74ca0) at networking.c:1857
+    #4  processInputBuffer (c=0x55c7d5c74ca0) at networking.c:1940
+    #5  0x000055c7c57d5282 in callHandler (conn=0x55c7d518bb40, handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
+    #6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x55c7d518bb40, mask=<optimized out>) at connection.c:296
+    #7  0x000055c7c57361b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x55c7d4d739c0, flags=flags@entry=27) at ae.c:479
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:49224, sent at 23:25:34.462
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 349.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  21776 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 280 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
+one more copy got the same packets without the 7 of 10.9.0.1:49224 and ran by itself: at its end server.dirty is 2142524
+so without that client it is not so
+4.9 of the 6.0 GB of the log are in the memory of this machine
+23:41:26
