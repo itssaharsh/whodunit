@@ -8,14 +8,14 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2357c173'/%3E%3Cpath d='M0 20h32v6H0z' fill='%232a7c43'/%3E%3Crect x='13' y='6' width='6' height='14' fill='%23a70311'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="style.css">
-<noscript><style>.scene,.journey,.pins,[data-rail]{display:none}.words-top [data-from]{position:static;width:auto;padding:28px var(--edge);pointer-events:auto}[data-from] *{opacity:1!important;visibility:visible!important}.bar{position:static}</style></noscript>
+<noscript><style>.scene,.journey,.pins,.rail,.legend{display:none}.words-top [data-from]{position:static;width:auto;padding:28px var(--edge);pointer-events:auto}[data-from] *{opacity:1!important;visibility:visible!important}.bar{position:static}</style></noscript>
 </head>
 <body class="words-top">
 <a class="skip" href="#answer">Skip the walk, to what it printed</a>
 <header class="bar">
   <a class="logo" href="#top" data-goto="0">whodunit</a>
   <div class="isle">
-  <ol data-rail>
+  <ol class="rail">
     <li><button data-goto="0" data-bench="back">The end</button></li>
     <li><button data-goto=".21" data-bench="key">Half a minute</button></li>
     <li><button data-goto=".365">One second</button></li>
@@ -23,24 +23,22 @@
     <li><button data-goto=".78">The line</button></li>
     <li><button data-goto="1">Without it</button></li>
   </ol>
-  <button data-hold aria-pressed="false">Pause</button>
   <a href="https://youtu.be/Cqrkp6yRE8Q">Film</a>
   <a href="https://github.com/itssaharsh/whodunit">Code</a>
   </div>
 </header>
 <canvas class="scene" id="scene" aria-hidden="true"></canvas>
 <div class="pins" id="pins" aria-hidden="true"></div>
-<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>.<span class="wide"> One stripe of lawn is one second, one post is one snapshot.</span></p>
+<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>.<span class="wide"> One stripe of lawn is one second. The request stands where it was sent, and its shade reaches the last snapshot.</span></p>
 <main>
 <section data-from="-1" data-to=".06" data-rest="0" class="on first">
   <div class="q">
     <h1 data-words>Who wrote this number?</h1>
-    <div class="act"><button class="ask" id="ask" type="button" data-bench="primary">Ask</button><span class="fine">It walks back through the snapshots:<br>half a minute, one second, one packet.</span></div>
+    <p class="say"><span class="ctx">Redis 6.0.9 ran under load for ten minutes in a small virtual machine of virtax, with a snapshot every second. At the end one counter is a thousand million too high. </span>whodunit names the line of code that wrote it, and the request that line was working on.</p>
   </div>
   <div class="known">
-    <p class="say">Ten recorded minutes of Redis 6.0.9 under load, and at the end one counter is a thousand million too high. whodunit names the line of code that wrote it, and the request that line was working on.</p>
     <div class="out"><div data-v="run.answer.0">$ whodunit ask -without 'server.dirty &gt; 1000000000'</div><div data-v="run.answer.1">server.dirty is <b>1010735115</b> (8 bytes at 0x558d74e51400) at the last snapshot, <b>00:27:03.098</b></div></div>
-    <p class="try">Or try: <a href="#m6"><span data-v="ten.6.server">memcached 1.4.33</span> <code data-v="ten.6.request">cache_memlimit 5000</code></a> <a href="#m8"><span data-v="ten.8.server">Redis 4.0.14</span> <code data-v="ten.8.request">EXEC</code></a></p>
+    <div class="act"><button class="ask" id="ask" type="button" data-bench="primary">Ask</button><p class="try">or an old mistake: <a href="#m6"><span data-v="ten.6.server">memcached 1.4.33</span> <code data-v="ten.6.request">cache_memlimit 5000</code></a> <a href="#m8"><span data-v="ten.8.server">Redis 4.0.14</span> <code data-v="ten.8.request">EXEC</code></a></p></div>
   </div>
 </section>
 <section data-from=".15" data-to=".28" data-rest=".21">
@@ -48,6 +46,7 @@
   <div class="note">
   <p class="say">Snapshots of long ago are thinned out to one for every half minute. <b data-v="run.half.copies">11</b> copies started from them find the two between which the number went wrong.</p>
   <div class="out"><div data-v="run.answer.2">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:32.778</b> and <b>00:19:02.800</b> (<b>11 copies</b>, 8.6 s)</div></div>
+  <p class="key">On the lawn: one post is one snapshot, and the two with a flag are these two. A mower is a copy of the machine.</p>
   </div>
 </section>
 <section data-from=".3" data-to=".43" data-rest=".365">
@@ -55,20 +54,23 @@
   <div class="note">
   <p class="say">One copy plays that half minute again and stops <b data-v="run.walk.stops">29</b> times on the way. It finds the second, and it ends as the real machine did.</p>
   <div class="out"><div data-v="run.answer.3">a copy that <b>stopped 29 times</b> in between ended as the real machine did: 603290 packets, 585 new connections, 0 forced, replies 32459993 of 32459993 bytes the same, 28.5 s; 14.0 MB of memory, <b>0 words differ</b></div><div data-v="run.answer.4">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:37.394</b> and <b>00:18:38.396</b></div></div>
+  <p class="key">On the lawn: a pennant stands where the copy stopped.</p>
   </div>
 </section>
 <section data-from=".455" data-to=".57" data-rest=".51">
   <h2 data-words>One packet</h2>
   <div class="note">
   <p class="say">The <b data-v="run.replays.0.packets">20,162</b> packets of that second are played into a copy three times. Each time it stops at the instruction that writes the number.</p>
-  <div class="out"><div data-v="run.answer.5">replay 1: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, 0 words differ</div><div data-v="run.answer.6">replay 2: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, 0 words differ</div><div data-v="run.answer.7">replay 3: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 4.1 s; 13.8 MB of memory, 0 words differ</div></div>
+  <div class="out"><div data-v="run.answer.5">replay 1: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, 0 words differ</div><div class="more" data-v="run.answer.6">replay 2: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, 0 words differ</div><div class="more" data-v="run.answer.7">replay 3: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 4.1 s; 13.8 MB of memory, 0 words differ</div></div>
+  <p class="key">On the lawn: a blade is a packet. The red ones are the <b data-v="run.without.packets">7</b> of that client, and the tall one is the request.</p>
   </div>
 </section>
 <section data-from=".68" data-to=".855" data-rest=".78">
   <h2 data-words>The line, and the request</h2>
   <div class="note">
   <p class="say">Take a thousand million words out of a set that has three. Redis takes three, and counts a thousand million changes to its data.</p>
-  <div class="out"><div data-v="run.answer.9">server.dirty was set to 1001692085 by <span class="red">spopWithCountCommand at t_set.c:432</span></div><div class="f" data-v="run.answer.10">#0  spopWithCountCommand (c=0x558dad468930) at t_set.c:432</div><div class="f" data-v="run.answer.11">#1  0x0000558d74d1951f in call (c=c@entry=0x558dad468930, flags=flags@entry=15) at server.c:3354</div><div class="f" data-v="run.answer.12">#2  0x0000558d74d1a094 in processCommand (c=c@entry=0x558dad468930) at server.c:3783</div><div class="f" data-v="run.answer.13">#3  0x0000558d74d2db3c in processCommandAndResetClient (c=0x558dad468930) at networking.c:1857</div><div class="f" data-v="run.answer.14">#4  processInputBuffer (c=0x558dad468930) at networking.c:1940</div><div class="f" data-v="run.answer.15">#5  0x0000558d74db1282 in callHandler (conn=0x558dad992940, handler=&lt;optimized out&gt;) at /root/bugs/redis-6.0.9/src/connhelpers.h:79</div><div class="f" data-v="run.answer.16">#6  connSocketEventHandler (el=&lt;optimized out&gt;, fd=&lt;optimized out&gt;, clientData=0x558dad992940, mask=&lt;optimized out&gt;) at connection.c:296</div><div class="f" data-v="run.answer.17">#7  0x0000558d74d121b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x558dad39a9c0, flags=flags@entry=27) at ae.c:479</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:41586</b>, sent at <b>00:18:37.554</b></div><div data-v="run.answer.19">checked: <b>3 of 3 replays</b> ended as that copy stood there: the same replies and the same writable memory, word for word; <b>59.2 s in all</b></div></div>
+  <div class="out"><div data-v="run.answer.9">server.dirty was set to 1001692085 by <span class="red">spopWithCountCommand at t_set.c:432</span></div><div class="f" data-v="run.answer.10">#0  <span class="mid"></span><b>spopWithCountCommand</b> <span class="mid">(c=0x558dad468930) </span>at t_set.c:432</div><div class="f" data-v="run.answer.11">#1  <span class="mid">0x0000558d74d1951f in </span><b>call</b> <span class="mid">(c=c@entry=0x558dad468930, flags=flags@entry=15) </span>at server.c:3354</div><div class="f more" data-v="run.answer.12">#2  <span class="mid">0x0000558d74d1a094 in </span><b>processCommand</b> <span class="mid">(c=c@entry=0x558dad468930) </span>at server.c:3783</div><div class="f more" data-v="run.answer.13">#3  <span class="mid">0x0000558d74d2db3c in </span><b>processCommandAndResetClient</b> <span class="mid">(c=0x558dad468930) </span>at networking.c:1857</div><div class="f more" data-v="run.answer.14">#4  <span class="mid"></span><b>processInputBuffer</b> <span class="mid">(c=0x558dad468930) </span>at networking.c:1940</div><div class="f more" data-v="run.answer.15">#5  <span class="mid">0x0000558d74db1282 in </span><b>callHandler</b> <span class="mid">(conn=0x558dad992940, handler=&lt;optimized out&gt;) </span>at /root/bugs/redis-6.0.9/src/connhelpers.h:79</div><div class="f more" data-v="run.answer.16">#6  <span class="mid"></span><b>connSocketEventHandler</b> <span class="mid">(el=&lt;optimized out&gt;, fd=&lt;optimized out&gt;, clientData=0x558dad992940, mask=&lt;optimized out&gt;) </span>at connection.c:296</div><div class="f more" data-v="run.answer.17">#7  <span class="mid">0x0000558d74d121b0 in </span><b>aeProcessEvents</b> <span class="mid">(eventLoop=eventLoop@entry=0x558dad39a9c0, flags=flags@entry=27) </span>at ae.c:479</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:41586</b>, sent at <b>00:18:37.554</b></div><div data-v="run.answer.19">checked: <b>3 of 3 replays</b> ended as that copy stood there: the same replies and the same writable memory, word for word; <b>59.2 s in all</b></div></div>
+  <p class="key">On the lawn: the request itself, from its shaded side.</p>
   </div>
 </section>
 <section data-from=".93" data-to="2" data-rest="1">
@@ -76,11 +78,12 @@
   <div class="note">
   <p class="say">One more copy gets the same packets without the <b data-v="run.without.packets">7</b> of that client, and runs by itself. There the number does not jump.</p>
   <div class="out"><div data-v="run.answer.25">one more copy got the same packets <b>without the 7 of 10.9.0.1:41586</b> and ran by itself: at its end server.dirty is <b>1709909</b></div><div data-v="run.answer.26">so without that client it is not so</div></div>
-  </div>
   <p class="next"><a href="#answer">All that it printed</a> <a href="#ten">Ten old mistakes</a> <a href="#top" data-goto="0">Back to the end</a></p>
+  </div>
 </section>
 </main>
 <div class="journey" id="top"></div>
+<div class="stripes" aria-hidden="true"></div>
 
 <section class="plain" id="answer">
   <h2>What it printed</h2>
@@ -100,28 +103,24 @@
 
 <section class="plain" id="virtax">
   <h2>What virtax does in it</h2>
-  <ol class="three">
-    <li><span class="n" aria-hidden="true">1</span><h3>Snapshots while it works</h3><p>The server runs in a small virtual machine of <a href="https://virtax.dev">virtax</a>. Every second whodunit has virtax take a snapshot of it while it works, and in between it writes down each network packet.</p></li>
-    <li><span class="n" aria-hidden="true">2</span><h3>Copies of the machine</h3><p>When you ask, whodunit starts copies from the snapshots. The real snapshots are the answer sheet: a copy must arrive at the next one with the same replies and the same writable memory as the real server, word for word. Only then does whodunit name a line; otherwise it says “not proven”.</p></li>
-    <li><span class="n" aria-hidden="true">3</span><h3>A network of their own</h3><p>All questions go to copies, never to the live server. The copies live on a network of their own: a copy reaches neither the internet nor the recorded machine.</p></li>
-  </ol>
+  <dl class="what">
+    <div><dt>Snapshots while it works</dt><dd>The server runs in a small virtual machine of <a href="https://virtax.dev">virtax</a>. Every second whodunit has virtax take a snapshot of it while it works, and in between it writes down each network packet.</dd></div>
+    <div><dt>Copies of the machine</dt><dd>When you ask, whodunit starts copies from the snapshots. The real snapshots are the answer sheet: a copy must arrive at the next one with the same replies and the same writable memory as the real server, word for word. Only then does whodunit name a line; otherwise it says “not proven”.</dd></div>
+    <div><dt>A network of their own</dt><dd>All questions go to copies, never to the live server. The copies live on a network of their own: a copy reaches neither the internet nor the recorded machine.</dd></div>
+  </dl>
 </section>
 
 <section class="plain" id="run">
-  <div class="two">
-    <div>
-      <h2>Run it</h2>
-      <p class="lead">You need a Linux server on x86-64 with virtax on it, and there git, Go 1.26, gcc, make, jq and python3. This makes a machine, records a small server with a planted bug for half a minute, asks, tries a build in which one line is fixed, and removes the machine again. It takes about three minutes.</p>
-      <pre tabindex="0" aria-label="The command">git clone https://github.com/itssaharsh/whodunit &amp;&amp; cd whodunit &amp;&amp; make demo</pre>
-      <ul class="links" style="margin-top:22px">
-        <li><a href="https://github.com/itssaharsh/whodunit/actions/runs/51680526251">See it run on virtax, on one of GitHub's free runners</a></li>
-        <li><a href="https://github.com/itssaharsh/whodunit">The code</a></li>
-        <li><a href="https://github.com/itssaharsh/whodunit/blob/main/docs/how.md">How it does that, step by step</a></li>
-        <li><a href="https://github.com/itssaharsh/whodunit/blob/main/docs/measurements.md">Every measurement</a></li>
-      </ul>
-    </div>
-    <a class="film" href="https://youtu.be/Cqrkp6yRE8Q"><img src="film.png" alt="" width="1280" height="720" loading="lazy"><span>Watch it: 2 minutes 16</span></a>
-  </div>
+  <h2>Run it</h2>
+  <p class="lead">You need a Linux server on x86-64 with virtax on it, and there git, Go 1.26, gcc, make, jq and python3. This makes a machine, records a small server with a planted bug for half a minute, asks, tries a build in which one line is fixed, and removes the machine again. It takes about three minutes.</p>
+  <pre tabindex="0" aria-label="The command">git clone https://github.com/itssaharsh/whodunit &amp;&amp; cd whodunit &amp;&amp; make demo</pre>
+  <ul class="links">
+    <li><a href="https://youtu.be/Cqrkp6yRE8Q">Watch it: 2 minutes 16</a></li>
+    <li><a href="https://github.com/itssaharsh/whodunit/actions/runs/51680526251">See it run on virtax, on one of GitHub's free runners</a></li>
+    <li><a href="https://github.com/itssaharsh/whodunit">The code</a></li>
+    <li><a href="https://github.com/itssaharsh/whodunit/blob/main/docs/how.md">How it does that, step by step</a></li>
+    <li><a href="https://github.com/itssaharsh/whodunit/blob/main/docs/measurements.md">Every measurement</a></li>
+  </ul>
 </section>
 
 <footer class="foot">
