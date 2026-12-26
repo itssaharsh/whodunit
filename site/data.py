@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Makes site/data.js from the recorded outputs in results/, so that every number on the page is one that is there:
 python3 site/data.py. With "check" it says instead whether site/data.js is what the outputs give, and fails if not."""
+import html.parser
 import contextlib, io, json, os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -91,10 +92,52 @@ def build():
     return dict(run=run, five=five, ten=old_mistakes())
 
 
-text = "// Made by site/data.py from the recorded outputs in results/. Do not edit.\nwindow.WHODUNIT = %s;\n" % json.dumps(build(), indent=1, ensure_ascii=False)
+class Page(html.parser.HTMLParser):
+    """The words of every element of the page that carries data-v, the place in the data that it shows."""
+
+    def __init__(self):
+        super().__init__()
+        self.open, self.found = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ("meta", "link", "img", "br", "input"):
+            self.open.append([dict(attrs).get("data-v"), ""])
+
+    def handle_endtag(self, tag):
+        place, words = self.open.pop()
+        if place:
+            self.found.append((place, words))
+        if self.open:
+            self.open[-1][1] += words
+
+    def handle_data(self, data):
+        if self.open:
+            self.open[-1][1] += data
+
+
+def page_differs(data):
+    """The figures and recorded lines written into index.html that are not what the outputs give."""
+    page = Page()
+    page.feed(open(os.path.join(here, "index.html"), encoding="utf-8").read())
+    wrong = []
+    for place, words in page.found:
+        value = data
+        for key in place.split("."):
+            value = value[int(key)] if isinstance(value, list) else value[key]
+        same = words.replace(",", "") == str(value) if isinstance(value, (int, float)) else words.strip() == str(value).strip()
+        if not same:
+            wrong.append("%s: the page says %r, the outputs give %r" % (place, words, value))
+    assert page.found, "index.html shows no figure"
+    return wrong
+
+
+built = build()
+text = "// Made by site/data.py from the recorded outputs in results/. Do not edit.\nwindow.WHODUNIT = %s;\n" % json.dumps(built, indent=1, ensure_ascii=False)
 path = os.path.join(here, "data.js")
 if sys.argv[1:] == ["check"]:
     same = os.path.exists(path) and open(path, encoding="utf-8").read() == text
     print("site/data.js is what the outputs in results/ give" if same else "site/data.js differs from the outputs in results/: run python3 site/data.py")
-    sys.exit(not same)
+    wrong = page_differs(built)
+    print("\n".join(wrong) if wrong else "site/index.html: every figure and recorded line in it is what the outputs give")
+    sys.exit(not same or bool(wrong))
 open(path, "w", encoding="utf-8").write(text)
