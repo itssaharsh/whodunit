@@ -16,8 +16,8 @@
   <a class="logo" href="#top" data-goto="0">whodunit</a>
   <div class="isle">
   <ol data-rail>
-    <li><button data-goto="0">The end</button></li>
-    <li><button data-goto=".21">Half a minute</button></li>
+    <li><button data-goto="0" data-bench="back">The end</button></li>
+    <li><button data-goto=".21" data-bench="key">Half a minute</button></li>
     <li><button data-goto=".365">One second</button></li>
     <li><button data-goto=".51">One packet</button></li>
     <li><button data-goto=".78">The line</button></li>
@@ -35,7 +35,7 @@
 <section data-from="-1" data-to=".06" data-rest="0" class="on first">
   <div class="q">
     <h1 data-words>Who wrote this number?</h1>
-    <div class="act"><button class="ask" id="ask" type="button">Ask</button><span class="fine">It walks back through the snapshots:<br>half a minute, one second, one packet.</span></div>
+    <div class="act"><button class="ask" id="ask" type="button" data-bench="primary">Ask</button><span class="fine">It walks back through the snapshots:<br>half a minute, one second, one packet.</span></div>
   </div>
   <div class="known">
     <p class="say">Ten recorded minutes of Redis 6.0.9 under load, and at the end one counter is a thousand million too high. whodunit names the line of code that wrote it, and the request that line was working on.</p>
