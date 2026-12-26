@@ -132,6 +132,14 @@ This makes a machine, records a small server with a planted bug for half a minut
 one byte of the recording was changed, and removes the machine again. It takes about three minutes, and longer the first time. Without a server: fork this repository, enable its
 workflows under Actions, choose "demo on virtax" and press "Run workflow". That puts virtax on GitHub's runner and does the same, in about five minutes.
 
+On a [boxd](https://boxd.sh) machine of your own, with 4 vCPUs and 16 GB, it takes a little over four minutes from nothing to the answer (press Enter when it asks to connect):
+
+```
+boxd machine new whodunit-$USER --vcpu 4 --isolated
+git clone https://github.com/itssaharsh/whodunit && cd whodunit && ./boxd.sh && . ~/.profile
+make demo
+```
+
 With your own server:
 
 ```
