@@ -61,7 +61,6 @@ h1{font-size:clamp(38px,4.6vw,66px)}
 .next{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;font-weight:600;padding-top:8px;border-top:1px solid var(--line)}
 .next a{display:inline-block;padding:2px 0}
 .key + .next{border-top:0;padding-top:0}
-.legend.far .wide{display:none}
 .legend{position:fixed;z-index:4;left:var(--edge);bottom:18px;font-size:13px;font-weight:500;background:var(--surface-1);padding:7px 12px;border-radius:var(--r-xs);box-shadow:var(--shadow-1);max-width:calc(100vw - 2*var(--edge))}
 
 /* tags standing on the lawn */

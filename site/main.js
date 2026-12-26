@@ -238,14 +238,12 @@ const pins = [
 ];
 const pinned = document.getElementById("pins");
 for (const pin of pins) { pin.el = document.createElement("div"); const s = document.createElement("span"); s.textContent = pin.say; if (pin.tone) s.className = pin.tone; if (pin.side) pin.el.className = pin.side; pin.el.append(s); pinned.append(pin.el); }
-const legend = document.querySelector(".legend");
 function label(p) {
   for (const pin of pins) {
     const s = p >= pin.a && p < pin.b && !(tall && pin.wide) ? see(...pin.at) : null, on = !!s && s[0] > 0 && s[0] < W && s[1] > (tall ? 132 : 70), half = pin.say.length * 3.7 + 12;
     if (on) pin.el.style.transform = "translate(" + clamp(s[0], pin.side === "left" ? 2 * half - 10 : half, W - half).toFixed(1) + "px," + s[1].toFixed(1) + "px)";
     if (on !== pin.on) { pin.on = on; pin.el.classList.toggle("on", on); }
   }
-  legend.classList.toggle("far", p > 0.06);                           // what the legend says of the request holds for the first stop
 }
 
 /* ---- the walk: where the camera stands at each place of the journey ---- */
@@ -313,7 +311,7 @@ rail.forEach((b, i) => b.addEventListener("click", () => mark(aimed = i)));   //
 trip.onDom = () => { if (aimed >= 0) { if (Math.abs(trip.p - +rail[aimed].dataset.goto) < 0.02) aimed = -1; return; } let now = 0; rail.forEach((b, i) => { if (trip.p >= +b.dataset.goto - 0.05) now = i; }); mark(now); };
 let late = 0, was = false; trip.level = 0;
 trip.measure = (ms) => {                                             // ms is what the frame before this one took: four long ones in a row while the view moves, and the canvas gets smaller
-  if (was) { late = ms > 22 ? late + 1 : 0; if (late > 3 && trip.level < 2) { trip.level++; late = 0; } }
+  if (was) { late = ms > 60 ? late + 2 : ms > 22 ? late + 1 : 0; if (late > 3 && trip.level < 2) { trip.level++; late = 0; } }   // a very long one counts twice
   was = state.moved;
 };
 addEventListener("scroll", () => { const h = document.documentElement.classList; h.toggle("past", scrollY > trip.long + innerHeight * 0.45); h.toggle("under", scrollY > trip.long + innerHeight); }, { passive: true });   // the bar leaves over the plain pages, and the words of the lawn once they are covered
