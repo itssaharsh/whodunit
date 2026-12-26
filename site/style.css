@@ -11,19 +11,22 @@ a{color:inherit;text-decoration-thickness:1.5px;text-underline-offset:.18em}
 code,pre,.out{font-family:var(--ff-mono)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:4px}
 .skip{position:fixed;left:12px;top:-60px;z-index:9;background:var(--surface-1);padding:10px 14px;border-radius:var(--r-sm)}
-.skip:focus{top:12px}
+.skip:focus{top:70px}
 
 /* the bar over the lawn */
 .bar{position:fixed;z-index:6;left:0;right:0;top:0;height:64px;padding:0 var(--edge);display:flex;align-items:center;gap:28px;font:600 15px/1 var(--ff-body);transition:opacity var(--dur-short-4) var(--ease-standard)}
 .past .bar{opacity:0;pointer-events:none;visibility:hidden}
 .under main{opacity:0}
-.logo{font:900 21px/1 var(--ff-display);font-stretch:125%;letter-spacing:-.01em;text-decoration:none;margin-right:auto}
+.under .scene,.under .air{visibility:hidden}
+.air{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;pointer-events:none;z-index:2}
+.logo{font:900 21px/1 var(--ff-display);font-stretch:125%;letter-spacing:-.01em;text-decoration:none;margin-right:auto;padding:8px 0}
 .isle{display:flex;align-items:center;gap:22px;padding:2px 18px;background:var(--surface-1);border-radius:999px;box-shadow:var(--shadow-1)}
 .rail{list-style:none;padding:0;display:flex;gap:22px}
 .rail [data-goto]{position:relative;font:inherit;color:inherit;background:none;border:0;padding:10px 0;cursor:pointer;opacity:.7;transition:opacity var(--dur-hover) var(--ease-standard)}
 .rail [data-goto]::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:3px;border-radius:3px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform var(--dur-spring-spatial) var(--ease-spring-spatial)}
 .rail [data-goto]:hover,.rail [aria-current]{opacity:1}
 .rail [aria-current]::after{transform:scaleX(1)}
+.rail [data-goto]:active{opacity:1;transform:translateY(1px)}
 .isle a{text-decoration:none;padding:10px 0}
 .isle a:hover{text-decoration:underline}
 
@@ -55,12 +58,17 @@ h1{font-size:clamp(38px,4.6vw,66px)}
 .try a{display:inline-flex;gap:8px;align-items:baseline;text-decoration:none;background:color-mix(in oklch,var(--surface-1) 78%,transparent);border-radius:999px;padding:6px 12px;transition:background var(--dur-hover) var(--ease-standard)}
 .try a:hover{background:var(--surface-1)}
 .try code{font-size:12.5px;font-weight:600}
-.next{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;font-weight:600;padding-top:10px;border-top:1px solid var(--line)}
+.next{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;font-weight:600;padding-top:8px;border-top:1px solid var(--line)}
+.next a{display:inline-block;padding:2px 0}
+.key + .next{border-top:0;padding-top:0}
+.legend.far .wide{display:none}
 .legend{position:fixed;z-index:4;left:var(--edge);bottom:18px;font-size:13px;font-weight:500;background:var(--surface-1);padding:7px 12px;border-radius:var(--r-xs);box-shadow:var(--shadow-1);max-width:calc(100vw - 2*var(--edge))}
 
 /* tags standing on the lawn */
 .pins span{font:600 12px/1 var(--ff-mono);background:var(--surface-1);color:var(--ink);padding:5px 8px;border-radius:4px;box-shadow:var(--shadow-1);margin-top:-8px}
 .pins span.red{background:var(--accent);color:var(--accent-ink)}
+.pins .left span{transform:translate(calc(-100% + 10px),-100%)}
+.pins .under span{transform:translate(-50%,0);margin-top:8px}
 .pins > div{opacity:0;transition:opacity var(--dur-short-4) var(--ease-standard)}
 .pins > div.on{opacity:1}
 
@@ -70,16 +78,16 @@ h1{font-size:clamp(38px,4.6vw,66px)}
 .plain:last-of-type{padding-bottom:96px}
 .plain h2{font-size:clamp(30px,3.6vw,52px);margin-bottom:18px}
 .plain .lead{max-width:44em;margin-bottom:28px}
-pre{font-size:12.5px;line-height:1.6;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px;overflow:auto;max-height:460px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{font-size:12.5px;line-height:1.6;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 pre:focus-visible{outline-offset:-3px}
-table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:30px;width:100%;max-width:900px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:30px;width:100%}
 caption{text-align:left;font-weight:600;padding-bottom:8px}
 th,td{text-align:right;padding:9px 0 9px 22px;border-bottom:1px solid var(--line);font-size:16px}
 th{font-weight:600;font-size:14px;color:var(--ink-muted);vertical-align:bottom}
-th:first-child,td:first-child{text-align:left;padding-left:0}
+th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
 .ten{display:grid;border-top:1px solid var(--line)}
 .ten details{border-bottom:1px solid var(--line)}
-.ten summary{display:grid;grid-template-columns:150px 1fr 290px 56px;gap:18px;align-items:baseline;padding:15px 34px 15px 0;cursor:pointer;list-style:none;position:relative}
+.ten summary{display:grid;grid-template-columns:172px 1fr 290px 56px;gap:18px;align-items:baseline;padding:15px 34px 15px 0;cursor:pointer;list-style:none;position:relative}
 .ten summary::-webkit-details-marker{display:none}
 .ten summary:hover{background:var(--surface-2)}
 .ten .srv{font-weight:700}
@@ -92,7 +100,10 @@ th:first-child,td:first-child{text-align:left;padding-left:0}
 .what > div{display:grid;grid-template-columns:300px minmax(0,1fr);gap:36px;padding:22px 0;border-bottom:1px solid var(--line)}
 .what dt{font:800 21px/1.15 var(--ff-display);font-stretch:112%}
 .what dd{max-width:44em}
-.links{display:grid;gap:10px;list-style:none;padding:0;margin-top:24px;font-weight:600}
+.links{list-style:none;padding:0;margin-top:24px;font-weight:600;max-width:44em;border-top:1px solid var(--line)}
+.links li{border-bottom:1px solid var(--line)}
+.links a{display:block;padding:11px 0;text-decoration:none}
+.links a:hover{text-decoration:underline}
 .foot{position:relative;z-index:5;background:var(--field);color:var(--field-ink);padding:44px max(var(--edge),calc(50vw - 560px));font-size:15px;font-weight:500}
 .foot p + p{margin-top:8px}
 
@@ -104,7 +115,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0}
   .rail{display:none}
   h1{font-size:42px;letter-spacing:-.025em}
   /* a narrow window: the heading above the lawn, the slip under it */
-  .words-top [data-from]{top:58px;bottom:48px;grid-template-rows:auto minmax(0,1fr);gap:8px}
+  .words-top [data-from]{top:58px;bottom:56px;grid-template-rows:auto minmax(0,1fr);gap:8px}
   [data-from] > :last-child{align-self:end}
   .first{grid-template-columns:minmax(0,1fr);gap:8px}
   .say{font-size:16px}
@@ -122,8 +133,8 @@ th:first-child,td:first-child{text-align:left;padding-left:0}
   .what > div{grid-template-columns:minmax(0,1fr);gap:6px}
   .ten summary{grid-template-columns:minmax(0,1fr);gap:4px}
   .ten .sec{text-align:left}
-  table{display:block;overflow-x:auto;white-space:nowrap}
-  th,td{font-size:14px;padding-left:14px}
+  #five th:nth-child(2),#five td:nth-child(2){display:none}   /* the same in all five rows, and in the answer above */
+  th,td{font-size:13.5px;padding-left:10px}
 }
 @media (max-width:760px) and (max-height:700px){.try,.ctx{display:none}h1{font-size:40px}}   /* a phone with the browser's bars showing: the question, the promise, the number, Ask */
 @media (max-width:760px) and (max-height:580px){.first .out > div:first-child,.key,.out .f{display:none}}

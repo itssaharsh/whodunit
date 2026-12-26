@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2357c173'/%3E%3Cpath d='M0 20h32v6H0z' fill='%232a7c43'/%3E%3Crect x='13' y='6' width='6' height='14' fill='%23a70311'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="style.css">
-<noscript><style>.scene,.journey,.pins,.rail,.legend{display:none}.words-top [data-from]{position:static;width:auto;padding:28px var(--edge);pointer-events:auto}[data-from] *{opacity:1!important;visibility:visible!important}.bar{position:static}</style></noscript>
+<noscript><style>.scene,.air,.journey,.pins,.rail,.legend{display:none}.words-top [data-from]{position:static;width:auto;padding:28px var(--edge);pointer-events:auto}[data-from] *{opacity:1!important;visibility:visible!important}.bar{position:static}</style></noscript>
 </head>
 <body class="words-top">
 <a class="skip" href="#answer">Skip the walk, to what it printed</a>
@@ -28,13 +28,13 @@
   </div>
 </header>
 <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+<canvas class="air" id="air" aria-hidden="true"></canvas>
 <div class="pins" id="pins" aria-hidden="true"></div>
-<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>.<span class="wide"> One stripe of lawn is one second. The request stands where it was sent, and its shade reaches the last snapshot.</span></p>
 <main>
-<section data-from="-1" data-to=".06" data-rest="0" class="on first">
+<section data-from="-1" data-to=".045" data-rest="0" class="on first">
   <div class="q">
     <h1 data-words>Who wrote this number?</h1>
-    <p class="say"><span class="ctx">Redis 6.0.9 ran under load for ten minutes in a small virtual machine of virtax, with a snapshot every second. At the end one counter is a thousand million too high. </span>whodunit names the line of code that wrote it, and the request that line was working on.</p>
+    <p class="say"><b>whodunit names the line of code that wrote it, and the request that line was working on.</b><span class="ctx"> Here Redis 6.0.9 ran under load for ten minutes in a small virtual machine of virtax, with a snapshot every second. At the end one counter is a thousand million too high.</span></p>
   </div>
   <div class="known">
     <div class="out"><div data-v="run.answer.0">$ whodunit ask -without 'server.dirty &gt; 1000000000'</div><div data-v="run.answer.1">server.dirty is <b>1010735115</b> (8 bytes at 0x558d74e51400) at the last snapshot, <b>00:27:03.098</b></div></div>
@@ -78,17 +78,19 @@
   <div class="note">
   <p class="say">One more copy gets the same packets without the <b data-v="run.without.packets">7</b> of that client, and runs by itself. There the number does not jump.</p>
   <div class="out"><div data-v="run.answer.25">one more copy got the same packets <b>without the 7 of 10.9.0.1:41586</b> and ran by itself: at its end server.dirty is <b>1709909</b></div><div data-v="run.answer.26">so without that client it is not so</div></div>
+  <p class="key">On the lawn: the same ten minutes without that client. No request stands there, and nothing lies in its shade.</p>
   <p class="next"><a href="#answer">All that it printed</a> <a href="#ten">Ten old mistakes</a> <a href="#top" data-goto="0">Back to the end</a></p>
   </div>
 </section>
 </main>
+<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>.<span class="wide"> One stripe of lawn is one second, one band a minute. The request stands where it was sent, and its shade reaches the last snapshot.</span></p>
 <div class="journey" id="top"></div>
 <div class="stripes" aria-hidden="true"></div>
 
 <section class="plain" id="answer">
   <h2>What it printed</h2>
   <p class="lead">The whole answer to that one question, as it was recorded. The server answered <b data-v="run.requests">11,993,691</b> requests in these ten minutes, <b data-v="run.a_second">19,989</b> a second, while whodunit took <b data-v="run.snapshots">604</b> snapshots of it.</p>
-  <pre id="printed" tabindex="0" aria-label="The recorded answer"></pre>
+  <pre id="printed"></pre>
   <noscript><p><a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a></p></noscript>
   <table id="five"><caption>We recorded these ten minutes five times, and asked each time.</caption>
     <thead><tr><th>recording</th><th>the line and the request</th><th>requests answered a second</th><th>server.dirty without that client</th><th>the answer came after</th></tr></thead><tbody></tbody></table>
@@ -113,7 +115,7 @@
 <section class="plain" id="run">
   <h2>Run it</h2>
   <p class="lead">You need a Linux server on x86-64 with virtax on it, and there git, Go 1.26, gcc, make, jq and python3. This makes a machine, records a small server with a planted bug for half a minute, asks, tries a build in which one line is fixed, and removes the machine again. It takes about three minutes.</p>
-  <pre tabindex="0" aria-label="The command">git clone https://github.com/itssaharsh/whodunit &amp;&amp; cd whodunit &amp;&amp; make demo</pre>
+  <pre>git clone https://github.com/itssaharsh/whodunit &amp;&amp; cd whodunit &amp;&amp; make demo</pre>
   <ul class="links">
     <li><a href="https://youtu.be/Cqrkp6yRE8Q">Watch it: 2 minutes 16</a></li>
     <li><a href="https://github.com/itssaharsh/whodunit/actions/runs/51680526251">See it run on virtax, on one of GitHub's free runners</a></li>
