@@ -16,9 +16,8 @@ code,pre,.out,.cmd{font-family:var(--ff-mono)}
 /* the bar over the lawn */
 .bar{position:fixed;z-index:6;left:0;right:0;top:0;height:64px;padding:0 var(--edge);display:flex;align-items:center;gap:28px;font:600 15px/1 var(--ff-body);transition:opacity var(--dur-short-4) var(--ease-standard)}
 .past .bar{opacity:0;pointer-events:none;visibility:hidden}
-.logo{font:900 20px/1 var(--ff-display);font-stretch:125%;letter-spacing:-.01em;text-decoration:none;margin-right:auto;margin-left:-14px}
-.logo,.isle{background:var(--surface-1);border-radius:999px;box-shadow:var(--shadow-1);padding:10px 14px}
-.isle{display:flex;align-items:center;gap:22px;padding:2px 16px 2px 18px}
+.logo{font:900 21px/1 var(--ff-display);font-stretch:125%;letter-spacing:-.01em;text-decoration:none;margin-right:auto}
+.isle{display:flex;align-items:center;gap:22px;padding:2px 16px 2px 18px;background:var(--surface-1);border-radius:999px;box-shadow:var(--shadow-1)}
 .bar [data-rail]{gap:22px}
 .bar [data-goto]{opacity:.72;transition:opacity var(--dur-hover) var(--ease-standard)}
 .bar [data-goto]:hover,.bar [aria-current]{opacity:1}
@@ -66,9 +65,8 @@ h1{font-size:clamp(38px,4.6vw,66px)}
 .pins > div.on{opacity:1}
 
 /* after the lawn: plain pages */
-.plain{background:var(--canvas);padding:88px var(--edge)}
+.plain{background:var(--canvas);padding:88px max(var(--edge),calc(50vw - 560px))}
 .plain + .plain{padding-top:0}
-.plain > *{max-width:1120px;margin-inline:auto}
 .plain h2{font-size:clamp(30px,3.6vw,52px);margin-bottom:18px}
 .plain .lead{max-width:44em;margin-bottom:28px}
 .plain h3{font:800 20px/1.15 var(--ff-display);font-stretch:112%;margin-bottom:8px}
@@ -95,21 +93,22 @@ th:first-child,td:first-child{text-align:left;padding-left:0}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;list-style:none;padding:0}
 .three p{font-size:17px}
 .three .n{font:900 44px/1 var(--ff-display);font-stretch:125%;color:var(--success);display:block;margin-bottom:10px}
+.two > *,.three > *,.ten .more > *{min-width:0}
 .two{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:start}
 .film{display:block;border-radius:var(--r-md);overflow:hidden;box-shadow:var(--shadow-2);text-decoration:none;background:var(--surface-1);transition:transform var(--dur-spring-spatial) var(--ease-spring-spatial)}
 .film:hover{transform:translateY(-3px)}
 .film img{display:block;width:100%;height:auto}
 .film span{display:block;padding:14px 18px;font-weight:600}
 .links{display:grid;gap:10px;list-style:none;padding:0;font-weight:600}
-.foot{background:var(--field);color:var(--field-ink);padding:44px var(--edge);font-size:15px;font-weight:500}
-.foot > *{max-width:1120px;margin-inline:auto}
+.foot{background:var(--field);color:var(--field-ink);padding:44px max(var(--edge),calc(50vw - 560px));font-size:15px;font-weight:500}
 .foot p + p{margin-top:8px}
 
 @media (max-width:1100px){.bar [data-rail]{gap:14px}.bar,.isle{gap:14px;font-size:14px}}
 @media (max-width:760px){
   body{--edge:20px;font-size:17px}
   .bar{height:52px;gap:14px}
-  .logo{font-size:17px;margin-left:-8px;padding:8px 12px}
+  .logo{font-size:18px}
+  h1{font-size:42px;letter-spacing:-.025em}
   .isle{gap:12px;padding:2px 12px}
   .words-top [data-from]{top:60px}
   .first{grid-template-columns:1fr;gap:12px}
@@ -117,7 +116,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0}
   .wide{display:none}
   .note{padding:12px 13px;gap:9px}
   [data-from]{gap:10px}
-  .out{font-size:11px;padding:9px 11px}
+  .out{font-size:12px;padding:9px 11px}
   .out .f:not(:first-of-type){display:none}
   .cmd{font-size:11px;padding:8px 10px}
   .ask{font-size:18px;padding:14px 28px}
@@ -127,6 +126,8 @@ th:first-child,td:first-child{text-align:left;padding-left:0}
   .three,.two{grid-template-columns:1fr;gap:28px}
   .ten summary{grid-template-columns:1fr;gap:4px;padding-right:34px}
   .ten .sec{text-align:left}
-  th,td{font-size:14px;padding-left:12px}
+  table{display:block;overflow-x:auto;white-space:nowrap}
+  th,td{font-size:14px;padding-left:14px}
 }
+@media (max-width:760px) and (max-height:700px){.act .fine,.try{display:none}.say{font-size:15.5px}h1{font-size:40px}}
 @media (prefers-reduced-motion:reduce){.ask,.film{transition:none}}

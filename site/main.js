@@ -208,7 +208,6 @@ function copies(p) {
 /* ---- labels pinned to places of the lawn ---- */
 const pins = [
   { at: [XR + TH, 104, 4], say: "sent " + R.request.sent, a: -1, b: 0.06, tone: "red", wide: true }, { at: [XR + TH, 0, CH + 8], say: "sent " + R.request.sent, a: -1, b: 0.06, tone: "red", wide: false },
-  { at: [0, FENCE, 10.4], say: "last snapshot " + R.last.at, a: -1, b: 0.06, wide: true },
   { at: [XA, FENCE, 10.4], say: R.half.since, a: 0.15, b: 0.43 }, { at: [XB, FENCE, 10.4], say: R.half.until, a: 0.15, b: 0.43 },
   { at: [(XS0 + XS1) / 2, LANE + 3.4, 2.7], say: "between " + R.second.since + " and " + R.second.until, a: 0.3, b: 0.57 },
   { at: [XR, LANE, 0.44], say: R.request.client + ", " + R.request.sent, a: 0.47, b: 0.57, tone: "red right" },
@@ -221,8 +220,17 @@ function label(p) {
 
 /* ---- the walk: where the camera stands at each place of the journey ---- */
 let path = null;
-const END1 = [1000, 10, 172, -262, 0, 0, 8.6, 0.11];
-function route() {                                                   // [p, [from x y z, towards x y z, lens in window heights, how far the picture is shifted down]]
+/** The first stop, fitted to this window: the request's letters come under the words, the number stands on the bottom edge, and all of it is inside. */
+function fit(pose, top, bottom) {
+  aim(pose[0], pose[1], pose[2], pose[3], pose[4], pose[5], 1); cam.cx = cam.cy = 0;
+  const a = see(XR, 0, CH)[1], b = see(NX + NT, 0, 0)[1], half = Math.max(Math.abs(see(NX + NT, -88, 0)[0]), Math.abs(see(NX + NT, 88, 0)[0]));
+  const fl = Math.min((bottom - top) / (b - a), (W / 2 - 16) / half);
+  cam.cx = W / 2;
+  return [...pose, fl / H, ((top + bottom) / 2 - fl * (a + b) / 2) / H - 0.5];
+}
+function route() {
+  const band = document.querySelector(".first").getBoundingClientRect().bottom;
+  const END1 = tall ? fit([1000, 0, 300, -262, 0, 0], Math.min(band + 50, H - 212), H - 62) : fit([1000, 10, 172, -262, 0, 0], Math.min(band + 30, H * 0.55), H - 54);                                                   // [p, [from x y z, towards x y z, lens in window heights, how far the picture is shifted down]]
   const S2 = [-462, -108, 5, -520, -90, 4, 1.15, 0.06], S3 = [-497, -112, 6, -497, -89, 1.2, 0.82, 0.12], S4 = [-504.6, -93.6, 0.55, -505.45, -91, 0.2, 1.2, 0.1], S5 = [-486, 80.5, 3.5, -494, 74.5, 3.5, 0.8, 0.1];
   const wide = [
     [0, END1], [0.035, END1],
@@ -234,8 +242,8 @@ function route() {                                                   // [p, [fro
     [1, END1],
   ];
   // a narrow window: the same places through a wider lens, and the picture lower, under the words
-  const T1 = [1000, 0, 300, -262, 0, 0, 2.4, 0.28], lens = (c, k, down, dx = 0, dy = 0) => [c[0], c[1], c[2], c[3] + dx, c[4] + dy, c[5], c[6] * k, down];
-  const high = wide.map(([p, c]) => [p, c === END1 ? T1 : c === S5 ? lens(c, 0.5, 0.2, -2, 3) : lens(c, 0.5, 0.2)]);
+  const lens = (c, k, down, dx = 0, dy = 0) => [c[0], c[1], c[2], c[3] + dx, c[4] + dy, c[5], c[6] * k, down];
+  const high = wide.map(([p, c]) => [p, c === END1 ? END1 : c === S5 ? lens(c, 0.5, 0.2, -2, 3) : lens(c, 0.5, 0.2)]);
   path = track(tall ? high : wide);
 }
 function size() {
@@ -301,4 +309,4 @@ window.WHODUNIT.ten.forEach((m, i) => {
 const open = () => { const d = /^#m\d$/.test(location.hash) && document.querySelector(location.hash); if (d) { halt(); d.open = true; d.scrollIntoView({ block: "start" }); } };
 addEventListener("hashchange", open); open();
 const ask = new URLSearchParams(location.search);
-document.fonts.ready.then(() => { trip.ready = true; if (ask.has("cam")) window.__cam = ask.get("cam").split(",").map(Number); if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) trip.go(); });
+document.fonts.ready.then(() => { size(); trip.ready = true; if (ask.has("cam")) window.__cam = ask.get("cam").split(",").map(Number); if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) trip.go(); });
