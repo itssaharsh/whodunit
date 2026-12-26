@@ -14,7 +14,9 @@ const K = (-XR - TH) / CH;                                           // the sun 
 const LANE = -91, FENCE = -97.5;                                    // the lane where the copies run, and the posts beside it
 const REQUEST = R.request.text.replace(/\\r\\n$/, "");
 
-const canvas = document.getElementById("scene"), g = canvas.getContext("2d");
+const canvas = document.getElementById("scene"), front = canvas.getContext("2d");
+const sheet = document.createElement("canvas"), g = sheet.getContext("2d");   // the scene without what drifts: drawn again only when the view changes
+let dpr = 1, px = 1, scale = 0, drawn = "", slow = false;                // on a machine that paints it too slowly the sheet is half the size while the view moves
 let W = 0, H = 0, tall = false;
 const cam = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, ux: 0, uy: 0, uz: 0, fl: 1000, cx: 0, cy: 0 };
 function aim(px, py, pz, tx, ty, tz, fl) {
@@ -101,12 +103,13 @@ const request = word(REQUEST, CH), numbers = { was: word(String(R.last.value), N
 function shadeOf(glyphs, x, sink) {            // the shade of standing letters: their own outline, laid down K times as long
   for (const gl of glyphs) for (const c of gl.c) { const n = c.length; for (let i = 0; i < n; i++) { buf[3 * i] = x + Math.max(0, c[i][1] - sink) * gl.ch * K; buf[3 * i + 1] = gl.y0 + c[i][0] * gl.ch; buf[3 * i + 2] = 0; } poly(buf, n); }
 }
-const blades = (() => {                        // the stripe of that second in the lane, blade by blade: one for each packet of the replay
-  const n = R.replays[0].packets, cols = 71, rows = Math.ceil(n / cols), b = new Float32Array(n * 4); let s = 9;
+const COLS = 71, ROWS = Math.ceil(R.replays[0].packets / COLS), LAST = R.replays[0].packets - (ROWS - 1) * COLS, TW = 1136, TH2 = 96, TALL = 0.09;
+const tufts = [0, 1, 2, 3].map((v) => {       // the stripe of that second in the lane holds one blade for each packet of the replay, row behind row
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = TW; c.height = TH2; let s = 7 + v;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols) | 0; b[4 * i] = XS0 + (c + 0.15 + 0.7 * rnd()) / cols * (XS1 - XS0); b[4 * i + 1] = LANE - 2.5 + (r + 0.15 + 0.7 * rnd()) / rows * 5; b[4 * i + 2] = (rnd() - 0.3) * 0.02; b[4 * i + 3] = 0.045 + 0.03 * rnd(); }
-  return b;
-})();
+  for (let i = 0; i < COLS; i++) { const at = (i + 0.2 + 0.6 * rnd()) / COLS * TW, h = 44 + 50 * rnd(), lean = (rnd() - 0.4) * 12; x.fillStyle = i & 1 ? "#2f8f52" : "#8be39a"; x.beginPath(); x.moveTo(at - 3.4, TH2); x.lineTo(at + 3.4, TH2); x.lineTo(at + lean, TH2 - h); x.fill(); }
+  return c;
+});
 
 const state = { lit: 0, t: 0, p: 0 };
 function sky() {
@@ -127,7 +130,7 @@ function lawn() {
   g.beginPath(); q4(-LONG - 4, -HALF, 0, -LONG - 4, HALF, 0, 34, HALF, 0, 34, -HALF, 0); g.fillStyle = "#57c173"; g.fill();
   const a = see(cam.x + cam.fx * 400, cam.y + cam.fy * 400, 0), mid = Math.hypot(cam.x - clamp(cam.x + cam.fx * 300, -LONG, 0), cam.z), size = cam.fl / mid * Math.abs(cam.z) / mid;
   g.globalAlpha = clamp(0.2 + size * 0.5, 0.25, 1); g.beginPath();
-  for (let i = 0; i < LONG; i += 2) q4(-i - 1, -HALF, 0, -i - 1, HALF, 0, -i, HALF, 0, -i, -HALF, 0);
+  for (let i = 0; i < LONG; i += 2) { const d2 = (cam.x + i + 0.5) ** 2 + cam.z * cam.z; if (cam.fl * Math.abs(cam.z) / d2 > 0.7 || d2 < 900) q4(-i - 1, -HALF, 0, -i - 1, HALF, 0, -i, HALF, 0, -i, -HALF, 0); }
   g.fillStyle = "#49b066"; g.fill(); g.globalAlpha = 1;
 }
 function shade(sink) {
@@ -167,10 +170,16 @@ function mower(x, y) {                                               // a copy o
   if (cam.x <= x0) bar();
 }
 function grass() {
-  if (Math.hypot(cam.x - XR, cam.y - LANE, cam.z) > 46) return;
-  const n = blades.length / 4, a = new Path2D(), b = new Path2D(), d0 = see(XR, LANE, 0), w = d0 ? Math.max(0.7, 0.012 * cam.fl / d0[2]) : 1;
-  for (let i = 0; i < n; i++) { const s = see(blades[4 * i], blades[4 * i + 1], 0); if (!s) continue; const x = s[0], y = s[1]; if (x < -9 || x > W + 9 || y < -9 || y > H + 60) continue; const t = see(blades[4 * i] + blades[4 * i + 2], blades[4 * i + 1], blades[4 * i + 3]); if (!t) continue; const path = i & 1 ? a : b; path.moveTo(x, y); path.lineTo(t[0], t[1]); }
-  g.lineCap = "round"; g.lineWidth = w; g.strokeStyle = "#2f8f52"; g.stroke(a); g.strokeStyle = "#8be39a"; g.stroke(b);
+  const far = Math.hypot(cam.x - XR, cam.y - LANE, cam.z); if (far > 70) return;
+  g.beginPath(); if (q4(XS0, LANE - 2.5, 0, XS0, LANE + 2.5, 0, XS1, LANE + 2.5, 0, XS1, LANE - 2.5, 0)) { g.fillStyle = "#6fd086"; g.fill(); }
+  if (far > 30) return;
+  for (let k = 0; k < ROWS; k++) {                                   // the far rows first
+    const r = cam.y < LANE ? ROWS - 1 - k : k, y = LANE - 2.5 + (r + 0.5) / ROWS * 5, a = see(XS0, y, 0); if (!a) continue;
+    const ax = a[0], ay = a[1], b = see(XS1, y, 0); if (!b) continue; const bx = b[0], by = b[1], c = see(XS0, y, TALL); if (!c || ay - c[1] < 1.5) continue;
+    const wide = r === ROWS - 1 ? TW * LAST / COLS : TW;
+    g.setTransform(px * (bx - ax) / TW, px * (by - ay) / TW, px * (ax - c[0]) / TH2, px * (ay - c[1]) / TH2, px * c[0], px * c[1]); g.drawImage(tufts[(r * 7) % 4], 0, 0, wide, TH2, 0, 0, wide, TH2);
+  }
+  g.setTransform(px, 0, 0, px, 0, 0);
 }
 function theirs() {                                                   // the 7 packets of that client, and among them the request
   if (Math.hypot(cam.x - XR, cam.y - LANE, cam.z) > 46) return;
@@ -184,9 +193,9 @@ function theirs() {                                                   // the 7 p
 }
 const motes = Array.from({ length: 46 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.371) % 1, c: (i * 0.137) % 1 }));
 function air() {
-  g.fillStyle = "rgba(255,250,214,.8)";
-  for (const m of motes) { const x = ((m.a + state.t * 0.004 * (0.4 + m.c)) % 1) * W, y = ((m.b + Math.sin(state.t * 0.21 + m.a * 9) * 0.012 + state.t * 0.002) % 1) * H, r = 0.6 + m.c * 1.6; g.globalAlpha = 0.16 + 0.3 * m.c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
-  g.globalAlpha = 1;
+  front.fillStyle = "rgba(255,250,214,.8)";
+  for (const m of motes) { const x = ((m.a + state.t * 0.004 * (0.4 + m.c)) % 1) * W, y = ((m.b + Math.sin(state.t * 0.21 + m.a * 9) * 0.012 + state.t * 0.002) % 1) * H, r = 0.6 + m.c * 1.6; front.globalAlpha = 0.16 + 0.3 * m.c; front.beginPath(); front.arc(x, y, r, 0, 7); front.fill(); }
+  front.globalAlpha = 1;
 }
 
 /* ---- the copies and their marks ---- */
@@ -247,13 +256,19 @@ function route() {
   path = track(tall ? high : wide);
 }
 function size() {
-  const d = Math.min(2, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; tall = W < 760 || W / H < 0.8;
-  canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); cam.cx = W / 2; route();
+  dpr = Math.min(2, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; tall = W < 760 || W / H < 0.8;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); cam.cx = W / 2; drawn = ""; scale = 0; route();
 }
 function draw(j) {
   state.t = j.t; state.p = j.p;
-  const c = window.__cam || path(j.p); aim(c[0], c[1], c[2], c[3], c[4], c[5], c[6] * H); cam.cy = H * (0.5 + (c[7] || 0));
-  const sink = state.lit = smooth(0.845, 0.9, j.p), crew = copies(j.p);
+  const c = window.__cam || path(j.p), view = c.join() + j.p.toFixed(5); aim(c[0], c[1], c[2], c[3], c[4], c[5], c[6] * H); cam.cy = H * (0.5 + (c[7] || 0));
+  const moves = view !== drawn, want = slow && moves ? 0.5 : 1;
+  if (want !== scale) { scale = want; px = dpr * scale; sheet.width = Math.round(W * px); sheet.height = Math.round(H * px); g.setTransform(px, 0, 0, px, 0, 0); }
+  if ((state.fresh = moves || want !== state.scale)) { state.scale = want; drawn = view; scene(j.p); }
+  front.setTransform(1, 0, 0, 1, 0, 0); front.drawImage(sheet, 0, 0, canvas.width, canvas.height); front.setTransform(dpr, 0, 0, dpr, 0, 0); air(); label(j.p);
+}
+function scene(p) {
+  const sink = state.lit = smooth(0.845, 0.9, p), crew = copies(p);
   g.clearRect(0, 0, W, H); const hz = sky(); lawn(); grass(); shade(sink); fence();
   const things = [];
   for (const [x, y] of crew.list) things.push({ d: (cam.x - x) ** 2 + (cam.y - y) ** 2, f: () => mower(x, y) });
@@ -262,12 +277,16 @@ function draw(j) {
   for (const gl of request) things.push({ d: (cam.x - XR) ** 2 + (cam.y - gl.mid) ** 2, f: () => slab(gl, XR, TH, sink, BRICK) });
   for (const gl of state.lit > 0.5 ? numbers.without : numbers.was) things.push({ d: (cam.x - NX) ** 2 + (cam.y - gl.mid) ** 2, f: () => slab(gl, NX, NT, 0, BONE) });
   things.sort((a, b) => b.d - a.d); for (const t of things) t.f();
-  theirs();
-  sun(hz); air(); label(j.p);
+  theirs(); sun(hz);
 }
 addEventListener("resize", size); size();
 const trip = new Journey({ onFrame: draw });
 window.__stage = trip; trip.canvas = canvas;
+let after = false, late = 0, quick = 0, opening = true;
+trip.measure = (ms) => {                                             // ms is what the frame before this one took: was the lawn drawn in it?
+  if (after) { late = ms > 30 ? late + 1 : 0; quick = ms < 20 ? quick + 1 : 0; if (late > 4 || (opening && ms > 60)) slow = true; else if (quick > 40) slow = false; opening = false; }
+  after = state.fresh;
+};
 addEventListener("scroll", () => document.documentElement.classList.toggle("past", scrollY > trip.long + innerHeight * 0.45), { passive: true });   // the bar leaves over the plain pages
 
 /* ---- Ask: the page walks back by itself, stop by stop; anything the visitor does takes over ---- */
