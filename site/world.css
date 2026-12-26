@@ -1,0 +1,47 @@
+/* world.css: the page around a place. The scene fills the window, words lie over it in chapters, the empty length below is the journey.
+   Copy it beside tokens.css, whose springs and durations it moves on; the concept sets the faces, the corner the words live in and how they arrive. */
+.scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; opacity: .001; transition: opacity var(--dur-xl-4) var(--ease-decel); } /* not 0: the browser then takes its first picture before the fade, not in it */
+.drawn .scene { opacity: 1; }
+.scene.live { opacity: 1; transition: none; }                                  /* stage.js: the canvas is opaque and opens the world itself */
+/* the first paint is already the place: --coarse is its first stop in 48 x 30 colours (`shots.py dist --coarse dist/coarse.css`, linked before this file); the scene comes out under it.
+   It is painted by html::before; body::before stays free for the page's own ground under its words, for as long as the scene is not there:
+   then stage.ground() paints that ground into the picture, and a layer of CSS over the canvas would be blended again on every frame */
+:root:not(:has(> .flat))::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: var(--coarse, none) center / cover; }
+.drawn::before { opacity: 0; visibility: hidden; transition: opacity var(--dur-xl-4) var(--ease-decel), visibility 0s var(--dur-xl-4); }
+.journey { height: 900vh; }                                                    /* about 130vh a stop */
+
+/* chapters: one corner for the whole page, the one the subject never enters */
+[data-from] { position: fixed; z-index: 4; left: var(--edge, 40px); bottom: var(--edge, 40px); width: min(var(--measure, 620px), calc(100vw - 2 * var(--edge, 40px))); pointer-events: none; }
+[data-from].on { pointer-events: auto; }
+.words-top [data-from] { bottom: auto; top: calc(var(--edge, 40px) + 64px); }
+.words-right [data-from] { left: auto; right: var(--edge, 40px); }
+[data-from] > :not([data-words]) { opacity: 0; transition: opacity var(--dur-exit) var(--ease-exit); }
+[data-from].on > :not([data-words]) { opacity: 1; transition: opacity var(--dur-spring-effects-slow) var(--ease-spring-effects-slow) var(--dur-medium-1); }
+
+/* words arrive one after another and leave together; until the script has cut them, only the first chapter's line shows */
+body:not(.flat) [data-from]:not(.on) > [data-words]:not(:has(.w)) { visibility: hidden; }
+.w { display: inline-block; opacity: 0; transform: translateY(.45em); transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit); }
+.on .w { opacity: 1; transform: none; transition: opacity var(--dur-spring-effects-slow) var(--ease-spring-effects-slow), transform var(--dur-spring-expressive-slow) var(--ease-spring-expressive-slow); transition-delay: calc(var(--i) * 28ms); }
+
+/* labels pinned to points of the scene by stage.pin(): the pinned element holds one span */
+.pins { opacity: 0; transition: opacity var(--dur-spring-effects-slow) var(--ease-spring-effects-slow) var(--dur-xl-1, 700ms); } .drawn .pins { opacity: 1; }
+.pins > * { position: fixed; z-index: 3; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.pins span { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
+
+/* the stops: a list whose marks fill as you travel (--k on each, aria-current on the one you are at) */
+[data-rail] { list-style: none; padding: 0; margin: 0; display: flex; gap: 24px; }
+[data-rail] [data-goto] { position: relative; font: inherit; color: inherit; background: none; border: 0; padding: 8px 0; cursor: pointer; }
+[data-rail] [data-goto]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; border-radius: 3px; background: currentColor; transform: scaleX(var(--k, 0)); transform-origin: left; }
+[data-rail] [aria-current]::after { transform: scaleX(max(.24, var(--k, 0))); }
+
+/* a plain section after the journey covers the scene. Not quite opaque on purpose: Chromium trims a canvas under an opaque page, and at the wrong end, which leaves a black band at the top */
+.journey ~ :is(section, article, footer):not([data-from]) { position: relative; z-index: 5; opacity: .999; }
+
+@media (max-width: 760px) { [data-from] { --edge: 20px; } .pins .side { display: none; } [data-rail] { display: none; } }
+@media (prefers-reduced-motion: reduce) { .w, .on .w { transition: opacity var(--dur-spring-effects-slow) var(--ease-spring-effects-slow); transition-delay: 0s; transform: none; } }
+
+/* no WebGL: the same chapters as a plain page, one still behind each (style="--still:url(stills/1.jpg)") */
+.flat .scene, .flat .journey, .flat .pins, .flat [data-rail] { display: none; }
+body.flat [data-from] { position: relative; inset: auto; width: 100%; min-height: 100vh; padding: 110px var(--edge, 40px) 48px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; background: var(--still) center / cover; pointer-events: auto; }      /* body. makes it heavier on purpose: where the page places its words over the scene must not reach the pictures */
+body.flat.words-top [data-from] { justify-content: flex-start; }
+.flat [data-from] > * { max-width: 34em; transition: none; } .flat [data-from] * { opacity: 1 !important; transform: none !important; }
