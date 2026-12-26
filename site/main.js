@@ -1,0 +1,304 @@
+// The lawn: ten recorded minutes of a server, drawn from site/data.js. One stripe is one second, one post is one snapshot,
+// and the request stands where it was sent. The camera is a pinhole on a 2D canvas; scroll (journey.js) walks it back.
+import { Journey, track, clamp, mix, smooth } from "./journey.js";
+import GLYPHS from "./glyphs.js";
+
+const R = window.WHODUNIT.run;
+const secs = (t) => { const [h, m, s] = t.split(":"); return h * 3600 + m * 60 + +s; };
+const END = secs(R.last.at);
+const at = (t) => -(((END - secs(t)) % 86400 + 86400) % 86400);     // a recorded time as a place: seconds before the last snapshot
+const XR = at(R.request.sent), XA = at(R.half.since), XB = at(R.half.until), XS0 = at(R.second.since), XS1 = at(R.second.until);
+const POSTS = R.snapshots, LONG = POSTS - 1, HALF = 95;              // stripes, and half the lawn's width
+const CH = 8, TH = 6, NH = 19, NT = 6, NX = 14;                      // the request's letters and the number's digits: height, thickness, where
+const K = (-XR - TH) / CH;                                           // the sun is so low that the shade of a capital ends at the last snapshot
+const LANE = -91, FENCE = -97.5;                                    // the lane where the copies run, and the posts beside it
+const REQUEST = R.request.text.replace(/\\r\\n$/, "");
+
+const canvas = document.getElementById("scene"), g = canvas.getContext("2d");
+let W = 0, H = 0, tall = false;
+const cam = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, ux: 0, uy: 0, uz: 0, fl: 1000, cx: 0, cy: 0 };
+function aim(px, py, pz, tx, ty, tz, fl) {
+  let fx = tx - px, fy = ty - py, fz = tz - pz; const l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l;
+  let rx = fy, ry = -fx; const rl = Math.hypot(rx, ry) || 1; rx /= rl; ry /= rl;
+  Object.assign(cam, { x: px, y: py, z: pz, fx, fy, fz, rx, ry, ux: ry * fz, uy: -rx * fz, uz: rx * fy - ry * fx, fl });
+}
+const NEAR = 0.06, sc = new Float64Array(3 * 1024), cl = new Float64Array(3 * 1100), one = new Float64Array(3);
+/** One closed outline, given in the world, added to the path; cut where it passes behind the lens. */
+function poly(w, n) {
+  let any = false, all = true;
+  for (let i = 0; i < n; i++) {
+    const x = w[3 * i] - cam.x, y = w[3 * i + 1] - cam.y, z = w[3 * i + 2] - cam.z, cz = x * cam.fx + y * cam.fy + z * cam.fz;
+    sc[3 * i] = x * cam.rx + y * cam.ry; sc[3 * i + 1] = x * cam.ux + y * cam.uy + z * cam.uz; sc[3 * i + 2] = cz; if (cz > NEAR) any = true; else all = false;
+  }
+  if (!any) return false;
+  let m = n, s = sc;
+  if (!all) {
+    m = 0; s = cl;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, az = sc[3 * i + 2], bz = sc[3 * j + 2];
+      if (az > NEAR) { cl[3 * m] = sc[3 * i]; cl[3 * m + 1] = sc[3 * i + 1]; cl[3 * m + 2] = az; m++; }
+      if ((az > NEAR) !== (bz > NEAR)) { const k = (NEAR - az) / (bz - az); cl[3 * m] = sc[3 * i] + k * (sc[3 * j] - sc[3 * i]); cl[3 * m + 1] = sc[3 * i + 1] + k * (sc[3 * j + 1] - sc[3 * i + 1]); cl[3 * m + 2] = NEAR; m++; }
+    }
+    if (m < 3) return false;
+  }
+  for (let i = 0; i < m; i++) { const k = cam.fl / s[3 * i + 2], X = cam.cx + s[3 * i] * k, Y = cam.cy - s[3 * i + 1] * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+  g.closePath(); return true;
+}
+/** One point of the world on the screen: [x, y, how far in front], or null behind the lens. */
+function see(x, y, z) {
+  x -= cam.x; y -= cam.y; z -= cam.z; const cz = x * cam.fx + y * cam.fy + z * cam.fz; if (cz <= NEAR) return null;
+  const k = cam.fl / cz; one[0] = cam.cx + (x * cam.rx + y * cam.ry) * k; one[1] = cam.cy - (x * cam.ux + y * cam.uy + z * cam.uz) * k; one[2] = cz; return one;
+}
+const quad = new Float64Array(12);
+function q4(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) { quad[0] = ax; quad[1] = ay; quad[2] = az; quad[3] = bx; quad[4] = by; quad[5] = bz; quad[6] = cx; quad[7] = cy; quad[8] = cz; quad[9] = dx; quad[10] = dy; quad[11] = dz; return poly(quad, 4); }
+
+/* ---- letters that stand: a word as slabs, its sunlit face at x, its shaded face th further on ---- */
+const turn = (() => { const c = GLYPHS.O.c[0]; let a = 0; for (let i = 0; i < c.length; i++) { const j = (i + 1) % c.length; a += c[i][0] * c[j][1] - c[j][0] * c[i][1]; } return a < 0 ? 1 : -1; })();
+function word(text, ch) {
+  let wide = 0; for (const c of text) wide += GLYPHS[c].w * ch;
+  let y = -wide / 2; const out = [];
+  for (const c of text) { const gl = GLYPHS[c]; if (gl.c.length) out.push({ y0: y, mid: y + gl.w * ch / 2, c: gl.c, ch }); y += gl.w * ch; }
+  return out;
+}
+const buf = new Float64Array(3 * 1024);
+function cap(gl, x, sink) {
+  for (const c of gl.c) {
+    let n = 0;
+    for (let i = 0, k = c.length; i < k; i++) {                      // what has sunk below the lawn is cut off
+      const a = c[i], b = c[(i + 1) % k], az = a[1] - sink, bz = b[1] - sink;
+      if (az >= 0) { buf[3 * n] = x; buf[3 * n + 1] = gl.y0 + a[0] * gl.ch; buf[3 * n + 2] = az * gl.ch; n++; }
+      if ((az >= 0) !== (bz >= 0)) { const t = az / (az - bz); buf[3 * n] = x; buf[3 * n + 1] = gl.y0 + (a[0] + t * (b[0] - a[0])) * gl.ch; buf[3 * n + 2] = 0; n++; }
+    }
+    if (n > 2) poly(buf, n);
+  }
+}
+const walls = [];
+function slab(gl, x, th, sink, ink) {
+  const dx = cam.x - (x + th / 2), dy = cam.y - gl.mid, far = Math.hypot(dx, dy, cam.z - gl.ch / 2), px = gl.ch * cam.fl / far;
+  if (px < 1.5 || (1 - sink) * gl.ch < 0.01) return;
+  const front = cam.x > x + th, back = cam.x < x;
+  if (px > 9) {
+    walls.length = 0;
+    for (const c of gl.c) for (let i = 0, n = c.length; i < n; i++) {
+      const a = c[i], b = c[(i + 1) % n], ay = gl.y0 + a[0] * gl.ch, az = (a[1] - sink) * gl.ch, by = gl.y0 + b[0] * gl.ch, bz = (b[1] - sink) * gl.ch;
+      if (az < 0 && bz < 0) continue;
+      const ny = -(bz - az) * turn, nz = (by - ay) * turn, my = (ay + by) / 2, mz = (az + bz) / 2;
+      if ((cam.y - my) * ny + (cam.z - mz) * nz <= 0) continue;
+      const l = Math.hypot(ny, nz) || 1; walls.push({ ay, az, by, bz, lit: nz / l, d: (cam.y - my) ** 2 + (cam.z - mz) ** 2 });
+    }
+    if (px > 60) walls.sort((p, q) => q.d - p.d);
+    let now = ""; g.lineWidth = 0.8; g.lineJoin = "round"; g.beginPath();
+    for (const w of walls) { const fill = w.lit > 0.3 ? ink.top : w.lit < -0.3 ? ink.under : ink.side; if (fill !== now) { if (now) { g.fillStyle = g.strokeStyle = now; g.fill(); g.stroke(); g.beginPath(); } now = fill; } q4(x, w.ay, Math.max(0, w.az), x, w.by, Math.max(0, w.bz), x + th, w.by, Math.max(0, w.bz), x + th, w.ay, Math.max(0, w.az)); }
+    if (now) { g.fillStyle = g.strokeStyle = now; g.fill(); g.stroke(); }
+  }
+  if (front || back) { g.beginPath(); cap(gl, front ? x + th : x, sink); g.fillStyle = front ? ink.shade : ink.sun; g.fill("evenodd"); }
+}
+const BRICK = { sun: "#e9452f", shade: "#8e1712", top: "#ff9a63", side: "#b3221a", under: "#5c0e0c" };
+const BONE = { sun: "#fffdf2", shade: "#eef7ee", top: "#fff0a8", side: "#cfe3d4", under: "#9dbba9" };
+const request = word(REQUEST, CH), numbers = { was: word(String(R.last.value), NH), without: word(String(R.without.value), NH) };
+
+/* ---- what lies on the ground ---- */
+function shadeOf(glyphs, x, sink) {            // the shade of standing letters: their own outline, laid down K times as long
+  for (const gl of glyphs) for (const c of gl.c) { const n = c.length; for (let i = 0; i < n; i++) { buf[3 * i] = x + Math.max(0, c[i][1] - sink) * gl.ch * K; buf[3 * i + 1] = gl.y0 + c[i][0] * gl.ch; buf[3 * i + 2] = 0; } poly(buf, n); }
+}
+const blades = (() => {                        // the stripe of that second in the lane, blade by blade: one for each packet of the replay
+  const n = R.replays[0].packets, cols = 71, rows = Math.ceil(n / cols), b = new Float32Array(n * 4); let s = 9;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols) | 0; b[4 * i] = XS0 + (c + 0.15 + 0.7 * rnd()) / cols * (XS1 - XS0); b[4 * i + 1] = LANE - 2.5 + (r + 0.15 + 0.7 * rnd()) / rows * 5; b[4 * i + 2] = (rnd() - 0.3) * 0.02; b[4 * i + 3] = 0.045 + 0.03 * rnd(); }
+  return b;
+})();
+
+const state = { lit: 0, t: 0, p: 0 };
+function sky() {
+  const hx = cam.fx, hy = cam.fy, hl = Math.hypot(hx, hy) || 1, far = see(cam.x + hx / hl * 1e6, cam.y + hy / hl * 1e6, cam.z), hz = far ? far[1] : (cam.fz < 0 ? -1e5 : 1e5);
+  if (hz > 0) { const s = g.createLinearGradient(0, Math.min(0, hz - H), 0, hz); s.addColorStop(0, "#5aa7ea"); s.addColorStop(0.55, "#a9d2ee"); s.addColorStop(1, "#fff1b8"); g.fillStyle = s; g.fillRect(0, 0, W, Math.min(H, hz) + 1); }
+  if (hz < H) { const m = g.createLinearGradient(0, Math.max(0, hz), 0, Math.max(0, hz) + H * 0.9); m.addColorStop(0, "#d9e7a0"); m.addColorStop(0.18, "#bfdc7c"); m.addColorStop(1, "#a9d068"); g.fillStyle = m; g.fillRect(0, Math.max(0, hz), W, H); }
+  return hz;
+}
+function sun(hz) {
+  const s = see(cam.x - 1e6, cam.y, cam.z + 1e6 / K); if (!s) return;
+  const x = s[0], y = s[1], r = Math.max(W, H);
+  g.globalCompositeOperation = "screen";
+  let v = g.createRadialGradient(x, y, 0, x, y, r * 0.9); v.addColorStop(0, "rgba(255,244,190,.95)"); v.addColorStop(0.05, "rgba(255,236,160,.7)"); v.addColorStop(0.3, "rgba(255,226,140,.22)"); v.addColorStop(1, "rgba(255,226,140,0)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "source-over";
+  v = g.createRadialGradient(x, y, 0, x, y, r * 0.035); v.addColorStop(0, "#fffef2"); v.addColorStop(0.6, "#fff6c4"); v.addColorStop(1, "rgba(255,246,196,0)"); g.fillStyle = v; g.fillRect(x - r * 0.04, y - r * 0.04, r * 0.08, r * 0.08);
+}
+function lawn() {
+  g.beginPath(); q4(-LONG - 4, -HALF, 0, -LONG - 4, HALF, 0, 34, HALF, 0, 34, -HALF, 0); g.fillStyle = "#57c173"; g.fill();
+  const a = see(cam.x + cam.fx * 400, cam.y + cam.fy * 400, 0), mid = Math.hypot(cam.x - clamp(cam.x + cam.fx * 300, -LONG, 0), cam.z), size = cam.fl / mid * Math.abs(cam.z) / mid;
+  g.globalAlpha = clamp(0.2 + size * 0.5, 0.25, 1); g.beginPath();
+  for (let i = 0; i < LONG; i += 2) q4(-i - 1, -HALF, 0, -i - 1, HALF, 0, -i, HALF, 0, -i, -HALF, 0);
+  g.fillStyle = "#49b066"; g.fill(); g.globalAlpha = 1;
+}
+function shade(sink) {
+  g.globalCompositeOperation = "multiply"; g.fillStyle = "#5f9c8a"; g.beginPath();
+  if (sink < 1) shadeOf(request, XR + TH, sink);
+  shadeOf(state.lit > 0.5 ? numbers.without : numbers.was, NX + NT, 0);
+  q4(-LONG, FENCE - 0.2, 0, -LONG, FENCE + 0.2, 0, 140, FENCE + 0.2, 0, 140, FENCE - 0.2, 0);
+  g.fill("evenodd"); g.globalCompositeOperation = "source-over";
+}
+function fence() {
+  const by = new Map();
+  for (let i = 0; i < POSTS; i++) {
+    const a = see(-i, FENCE, 0); if (!a) continue; const ax = a[0], ay = a[1], d = a[2], b = see(-i, FENCE, 2.2); if (!b) continue;
+    if (ax < -40 || ax > W + 40) continue;
+    const w = Math.max(1, Math.round(0.16 * cam.fl / d)); let path = by.get(w); if (!path) by.set(w, path = new Path2D()); path.moveTo(ax, ay); path.lineTo(b[0], b[1]);
+  }
+  g.strokeStyle = "#fffdf2"; g.lineCap = "butt"; for (const [w, path] of by) { g.lineWidth = w; g.stroke(path); }
+}
+function pole(x, y, h, flag, colour) {
+  const a = see(x, y, 0); if (!a) return; const ax = a[0], ay = a[1], d = a[2], b = see(x, y, h); if (!b) return; const bx = b[0], byy = b[1];
+  g.strokeStyle = "#fffdf2"; g.lineWidth = Math.max(1, 0.1 * cam.fl / d); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, byy); g.stroke();
+  g.beginPath(); quad[0] = x; quad[1] = y; quad[2] = h; quad[3] = x + flag * 0.8; quad[4] = y - flag * 0.6; quad[5] = h - flag * 0.28; quad[6] = x; quad[7] = y; quad[8] = h - flag * 0.56; if (poly(quad, 3)) { g.fillStyle = colour; g.fill(); }
+}
+function box(x0, x1, y0, y1, z0, z1, top, side, sun, back) {      // faces that look at the camera only
+  const face = (c, ...p) => { g.beginPath(); if (q4(...p)) { g.fillStyle = c; g.fill(); } };
+  if (cam.x < x0) face(sun, x0, y0, z0, x0, y1, z0, x0, y1, z1, x0, y0, z1); if (cam.x > x1) face(back, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
+  if (cam.y < y0) face(side, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1); if (cam.y > y1) face(side, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);
+  if (cam.z > z1) face(top, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+}
+function mower(x, y) {                                               // a copy of the machine: it runs forward over the packets from its snapshot
+  const x0 = x - 0.9, y0 = y - 0.31, y1 = y + 0.31, hx = x0 - 0.42, hz = 0.78;
+  g.globalCompositeOperation = "multiply"; g.fillStyle = "#5f9c8a"; g.beginPath(); q4(x0, y0, 0, x0, y1, 0, x + 0.3 * K, y1, 0, x + 0.3 * K, y0, 0); g.fill(); g.globalCompositeOperation = "source-over";
+  const bar = () => { const a = see(x0 + 0.05, y0 + 0.05, 0.3), ax = a && a[0], ay = a && a[1], b = see(hx, y0 + 0.05, hz), bx = b && b[0], by = b && b[1], c = see(hx, y1 - 0.05, hz), cx = c && c[0], cy = c && c[1], d = see(x0 + 0.05, y1 - 0.05, 0.3); if (!a || !b || !c || !d) return; g.strokeStyle = "#0b2a17"; g.lineJoin = "round"; g.lineWidth = Math.max(1, 0.035 * cam.fl / d[2]); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(cx, cy); g.lineTo(d[0], d[1]); g.stroke(); };
+  if (cam.x > x0) bar();                                             // the handle is behind the deck when seen from in front
+  box(x0, x, y0, y1, 0.05, 0.3, "#fffdf2", "#e2ecdf", "#fffdf2", "#b9cdbd");
+  box(x0 + 0.2, x - 0.12, y0 + 0.07, y1 - 0.07, 0.3, 0.46, "#f4dc43", "#d9b92e", "#ffe96b", "#bf9f24");
+  if (cam.x <= x0) bar();
+}
+function grass() {
+  if (Math.hypot(cam.x - XR, cam.y - LANE, cam.z) > 46) return;
+  const n = blades.length / 4, a = new Path2D(), b = new Path2D(), d0 = see(XR, LANE, 0), w = d0 ? Math.max(0.7, 0.012 * cam.fl / d0[2]) : 1;
+  for (let i = 0; i < n; i++) { const s = see(blades[4 * i], blades[4 * i + 1], 0); if (!s) continue; const x = s[0], y = s[1]; if (x < -9 || x > W + 9 || y < -9 || y > H + 60) continue; const t = see(blades[4 * i] + blades[4 * i + 2], blades[4 * i + 1], blades[4 * i + 3]); if (!t) continue; const path = i & 1 ? a : b; path.moveTo(x, y); path.lineTo(t[0], t[1]); }
+  g.lineCap = "round"; g.lineWidth = w; g.strokeStyle = "#2f8f52"; g.stroke(a); g.strokeStyle = "#8be39a"; g.stroke(b);
+}
+function theirs() {                                                   // the 7 packets of that client, and among them the request
+  if (Math.hypot(cam.x - XR, cam.y - LANE, cam.z) > 46) return;
+  if (state.lit > 0.5) return;
+  g.fillStyle = "#e9452f"; g.beginPath();
+  for (let k = 0; k < R.without.packets; k++) {                      // the request's own blade is the tall one
+    const x = XR + (k ? (k - 3.5) * 0.02 : 0), y = LANE + (k ? ((k * 37) % 7 - 3) * 0.05 : 0), h = k ? 0.12 : 0.42, b = k ? 0.008 : 0.02;
+    quad[0] = x - b; quad[1] = y; quad[2] = 0; quad[3] = x + b; quad[4] = y; quad[5] = 0; quad[6] = x + b * 0.6; quad[7] = y; quad[8] = h; poly(quad, 3);
+  }
+  g.fill();
+}
+const motes = Array.from({ length: 46 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.371) % 1, c: (i * 0.137) % 1 }));
+function air() {
+  g.fillStyle = "rgba(255,250,214,.8)";
+  for (const m of motes) { const x = ((m.a + state.t * 0.004 * (0.4 + m.c)) % 1) * W, y = ((m.b + Math.sin(state.t * 0.21 + m.a * 9) * 0.012 + state.t * 0.002) % 1) * H, r = 0.6 + m.c * 1.6; g.globalAlpha = 0.16 + 0.3 * m.c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+}
+
+/* ---- the copies and their marks ---- */
+const STOPS = (() => {                                               // where the one copy stopped: the two recorded moments, the others spaced evenly round them
+  const n = R.walk.stops, before = 3, after = n - 2 - before, out = [];
+  for (let i = 1; i <= before; i++) out.push(mix(XA, XS0, i / (before + 1)));
+  out.push(XS0, XS1);
+  for (let i = 1; i <= after; i++) out.push(mix(XS1, XB, i / (after + 1)));
+  return out;
+})();
+function copies(p) {
+  const list = [];
+  for (let i = 0; i < R.half.copies; i++) list.push([XB + 2.4 + i * 1.3, FENCE + 2.6]);                    // the eleven, back at the posts
+  const walk = mix(XA, XB, smooth(0.25, 0.42, p)); list.push([walk, LANE + 3.4]);                           // the one that stops 29 times
+  R.replays.forEach((_, k) => list.push([mix(XS0, XR, smooth(0.42 + 0.014 * k, 0.5 + 0.014 * k, p)), LANE + (k - 1) * 1.15]));   // the three replays halt at the write
+  return { list, walk };
+}
+
+/* ---- labels pinned to places of the lawn ---- */
+const pins = [
+  { at: [XR + TH, 104, 4], say: "sent " + R.request.sent, a: -1, b: 0.06, tone: "red", wide: true }, { at: [XR + TH, 0, CH + 8], say: "sent " + R.request.sent, a: -1, b: 0.06, tone: "red", wide: false },
+  { at: [0, FENCE, 10.4], say: "last snapshot " + R.last.at, a: -1, b: 0.06, wide: true },
+  { at: [XA, FENCE, 10.4], say: R.half.since, a: 0.15, b: 0.43 }, { at: [XB, FENCE, 10.4], say: R.half.until, a: 0.15, b: 0.43 },
+  { at: [(XS0 + XS1) / 2, LANE + 3.4, 2.7], say: "between " + R.second.since + " and " + R.second.until, a: 0.3, b: 0.57 },
+  { at: [XR, LANE, 0.44], say: R.request.client + ", " + R.request.sent, a: 0.47, b: 0.57, tone: "red right" },
+];
+const pinned = document.getElementById("pins");
+for (const pin of pins) { pin.el = document.createElement("div"); const s = document.createElement("span"); s.textContent = pin.say; if (pin.tone) s.className = pin.tone; pin.el.append(s); pinned.append(pin.el); }
+function label(p) {
+  for (const pin of pins) { const s = p >= pin.a && p < pin.b && pin.wide !== tall ? see(...pin.at) : null, on = !!s && s[0] > 0 && s[0] < W; if (on) pin.el.style.transform = "translate(" + s[0].toFixed(1) + "px," + s[1].toFixed(1) + "px)"; if (on !== pin.on) { pin.on = on; pin.el.classList.toggle("on", on); } }
+}
+
+/* ---- the walk: where the camera stands at each place of the journey ---- */
+let path = null;
+const END1 = [1000, 10, 172, -262, 0, 0, 8.6, 0.11];
+function route() {                                                   // [p, [from x y z, towards x y z, lens in window heights, how far the picture is shifted down]]
+  const S2 = [-462, -108, 5, -520, -90, 4, 1.15, 0.06], S3 = [-497, -112, 6, -497, -89, 1.2, 0.82, 0.12], S4 = [-504.6, -93.6, 0.55, -505.45, -91, 0.2, 1.2, 0.1], S5 = [-486, 80.5, 3.5, -494, 74.5, 3.5, 0.8, 0.1];
+  const wide = [
+    [0, END1], [0.035, END1],
+    [0.1, [200, -60, 130, -420, -60, 0, 3.6, 0.08]], [0.15, [-300, -112, 40, -500, -90, 2, 1.8, 0.06]],
+    [0.19, S2], [0.23, S2], [0.33, S3], [0.4, S3], [0.48, S4], [0.54, S4],
+    [0.6, [-486, -70, 4.5, -500, -58, 4.2, 0.95, 0.06]], [0.66, [-486, 10, 4.5, -500, 22, 4.2, 0.95, 0.06]],
+    [0.72, S5], [0.84, S5],
+    [0.9, [-300, 30, 90, -480, 10, 0, 1.8, 0.06]], [0.95, [300, 15, 150, -330, 0, 0, 4.5, 0.08]],
+    [1, END1],
+  ];
+  // a narrow window: the same places through a wider lens, and the picture lower, under the words
+  const T1 = [1000, 0, 300, -262, 0, 0, 2.4, 0.28], lens = (c, k, down, dx = 0, dy = 0) => [c[0], c[1], c[2], c[3] + dx, c[4] + dy, c[5], c[6] * k, down];
+  const high = wide.map(([p, c]) => [p, c === END1 ? T1 : c === S5 ? lens(c, 0.5, 0.2, -2, 3) : lens(c, 0.5, 0.2)]);
+  path = track(tall ? high : wide);
+}
+function size() {
+  const d = Math.min(2, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; tall = W < 760 || W / H < 0.8;
+  canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); cam.cx = W / 2; route();
+}
+function draw(j) {
+  state.t = j.t; state.p = j.p;
+  const c = window.__cam || path(j.p); aim(c[0], c[1], c[2], c[3], c[4], c[5], c[6] * H); cam.cy = H * (0.5 + (c[7] || 0));
+  const sink = state.lit = smooth(0.845, 0.9, j.p), crew = copies(j.p);
+  g.clearRect(0, 0, W, H); const hz = sky(); lawn(); grass(); shade(sink); fence();
+  const things = [];
+  for (const [x, y] of crew.list) things.push({ d: (cam.x - x) ** 2 + (cam.y - y) ** 2, f: () => mower(x, y) });
+  for (const x of [XA, XB, 0]) things.push({ d: (cam.x - x) ** 2 + (cam.y - FENCE) ** 2, f: () => pole(x, FENCE, 9, 3, "#f4dc43") });
+  STOPS.forEach((x) => { if (x <= crew.walk + 0.01) things.push({ d: (cam.x - x) ** 2 + (cam.y - LANE - 3.4) ** 2, f: () => pole(x, LANE + 3.4, 2.2, 0.9, "#f4dc43") }); });
+  for (const gl of request) things.push({ d: (cam.x - XR) ** 2 + (cam.y - gl.mid) ** 2, f: () => slab(gl, XR, TH, sink, BRICK) });
+  for (const gl of state.lit > 0.5 ? numbers.without : numbers.was) things.push({ d: (cam.x - NX) ** 2 + (cam.y - gl.mid) ** 2, f: () => slab(gl, NX, NT, 0, BONE) });
+  things.sort((a, b) => b.d - a.d); for (const t of things) t.f();
+  theirs();
+  sun(hz); air(); label(j.p);
+}
+addEventListener("resize", size); size();
+const trip = new Journey({ onFrame: draw });
+window.__stage = trip; trip.canvas = canvas;
+addEventListener("scroll", () => document.documentElement.classList.toggle("past", scrollY > trip.long + innerHeight * 0.45), { passive: true });   // the bar leaves over the plain pages
+
+/* ---- Ask: the page walks back by itself, stop by stop; anything the visitor does takes over ---- */
+const LEGS = [[0.21, 3.2, 2.6], [0.365, 2.6, 2.8], [0.51, 2.6, 2.8], [0.78, 3.8, 4.4], [1, 3.6, 0]];   // [stop, seconds on the way, seconds there]
+let walk = 0;
+const halt = () => { walk = 0; };
+for (const kind of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(kind, (e) => { if (!e.target.closest?.("#ask")) halt(); }, { passive: true });
+document.getElementById("ask").addEventListener("click", () => {
+  if (trip.still) return trip.goto(0.78);                             // reduced motion: straight to the line and the request
+  const me = ++walk, long = trip.long; let from = scrollY, leg = 0, began = performance.now();
+  const step = (now) => {
+    if (me !== walk) return;
+    const [to, go, stay] = LEGS[leg], k = clamp((now - began) / 1000 / go), e = k * k * (3 - 2 * k);
+    scrollTo({ top: mix(from, to * long, e), behavior: "instant" });
+    if (now - began > (go + stay) * 1000) { from = to * long; began = now; if (++leg === LEGS.length) return halt(); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+});
+
+/* ---- the plain pages after the lawn, from the same recorded outputs ---- */
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const SRC = "https://github.com/itssaharsh/whodunit/blob/main/";
+document.getElementById("printed").textContent = R.answer.join("\n");
+for (const r of window.WHODUNIT.five) {
+  const tr = el("tr"), file = el("a", "", r.output.split("/").pop()), first = el("td"); file.href = SRC + r.output; first.append(file); tr.append(first);
+  for (const cell of [r.wrote.line + ", " + r.request.text.replace(/\\r\\n$/, ""), r.a_second.toLocaleString("en-US"), r.without.value.toLocaleString("en-US"), r.checked.seconds + " s"]) tr.append(el("td", "", cell));
+  document.querySelector("#five tbody").append(tr);
+}
+window.WHODUNIT.ten.forEach((m, i) => {
+  const d = el("details"), s = el("summary"), more = el("div", "more"), fix = el("p"), link = el("a", "", "the public fix"), src = el("a", "", m.output), req = el("p"), from = el("p");
+  d.id = "m" + i; s.append(el("span", "srv", m.server), el("span", "", m.mistake), el("span", "where", m.function + " at " + m.line), el("span", "sec", m.seconds + " s"));
+  req.append("The request it was working on: ", el("code", "", m.request));
+  link.href = m.fix; fix.append(link, m.same ? " changed that very function." : " changed " + m.fixed + ", which is in the call chain below.");
+  const pre = el("pre", "", m.answer.join("\n")); pre.tabIndex = 0; pre.setAttribute("aria-label", "The recorded answer");
+  src.href = SRC + m.output; from.append("Recorded in ", src, ".");
+  more.append(req, fix, pre, from); d.append(s, more); document.getElementById("list").append(d);
+});
+const open = () => { const d = /^#m\d$/.test(location.hash) && document.querySelector(location.hash); if (d) { halt(); d.open = true; d.scrollIntoView({ block: "start" }); } };
+addEventListener("hashchange", open); open();
+const ask = new URLSearchParams(location.search);
+document.fonts.ready.then(() => { trip.ready = true; if (ask.has("cam")) window.__cam = ask.get("cam").split(",").map(Number); if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) trip.go(); });

@@ -1,0 +1,138 @@
+/* prod-ui role tokens (build.md §1): copy into the project, keep the names, replace every value from the concept
+   (SKILL.md Step 3). The values below only show the shape. With shadcn, this file's --accent maps to shadcn's
+   --primary/--primary-foreground; keep shadcn's own --accent at var(--surface-2) and --ring at var(--focus).
+   The @import, @custom-variant and @theme lines are for Tailwind builds; a plain HTML page keeps only :root.
+   Springs: edit only the springs:source block, then run `python3 <skill>/scripts/springs.py tokens.css`, which
+   rewrites the springs:generated block and writes motion-tokens.js beside this file (motion.md §2). */
+:root{
+  color-scheme: light;                                   /* light by default (SKILL.md Law 9); dark only for a dark-world concept */
+  --ff-display:"Saira",system-ui; --ff-body:"Bricolage Grotesque",system-ui; --ff-mono:"Red Hat Mono",ui-monospace; /* next/font's variables override these */
+
+  /* colour with a point of view (craft.md §3): two hues from the subject, the dominant one owns the page by area */
+  --hue: 150;                                            /* the dominant hue: neutrals, shadows and highlights lean toward it */
+  --hue-accent: 27;                                      /* the second colour: the primary action, the live thing, the result */
+  /* surfaces: canvas = default · surface-1 = raised panels · surface-sunken = wells · surface-2 = hover and tonal fills */
+  /* placeholder values: the concept replaces every one. The canvas is the neutral beside the colour, never the colour */
+  --canvas:#FBFAEF; --surface-1:#FFFEF7; --surface-2:#E7F0D2;
+  --surface-sunken: color-mix(in oklch, var(--canvas), black 4%);
+  --field:#57C173; --field-ink:#0B2A17;   /* the page's colour, from the world, at full strength: the whole page, a panel or a band */
+  --line:#D5DFC2;                                        /* dividers: decorative, exempt from 3:1 */
+  --hairline: color-mix(in oklch, var(--ink) 8%, transparent);   /* 1 px separators where space alone can't separate */
+  --line-input:#6F7F6A;                                  /* field/control boundaries: >=3:1 on canvas AND surface-1 */
+  --ink:#0B2A17; --ink-muted:#35513F;                    /* muted = secondary text, >=4.5:1 at any size >=12px */
+  --accent:#A70311; --accent-ink:#FFFFFF;
+  --accent-hover: oklch(from var(--accent) calc(l - .06) c h);
+  --accent-press: oklch(from var(--accent) calc(l - .12) c h);
+  --accent-container: color-mix(in oklch, var(--accent) 14%, var(--surface-1));
+  --focus: var(--ink);                                   /* accent only if it is >=3:1 on canvas */
+  --success:#256B42; --warning:#7A5700; --danger:#B3261E;
+  --danger-container: color-mix(in oklch, var(--danger) 10%, var(--surface-1));
+  /* --data-1…n: domain encodings (one per person, per status, per depth band); never reuse --danger. Derive each in
+     OKLCH at one L and C from the world (pen inks, tape colors); check 3:1 against the canvas or outline the mark in ink */
+  /* radius grows with elevation (Geist: 6 / 12 / 16); a child is concentric: child = parent - padding */
+  --r-xs:6px; --r-sm:8px; --r-md:12px; --r-lg:20px; --r-xl:28px;
+
+  /* material and light (craft.md §4): one light source, above and slightly left, for every shadow and highlight on
+     the page. Shadows are layered and tinted toward the dominant hue, never grey; raised surfaces get a top highlight */
+  --shadow-ink: oklch(32% .05 var(--hue));
+  --shadow-raised: inset 0 1px 0 #fff, 0 1px 2px oklch(from var(--shadow-ink) l c h/.08), 0 4px 12px -2px oklch(from var(--shadow-ink) l c h/.10);
+  --shadow-overlay: 0 4px 8px oklch(from var(--shadow-ink) l c h/.06), 0 24px 48px -12px oklch(from var(--shadow-ink) l c h/.22);
+  --shadow-1: 0 1px 1px oklch(from var(--shadow-ink) l c h/.06), 0 2px 4px oklch(from var(--shadow-ink) l c h/.06);
+  --shadow-2: 0 1px 1px oklch(from var(--shadow-ink) l c h/.05), 0 2px 2px oklch(from var(--shadow-ink) l c h/.05),
+              0 4px 4px oklch(from var(--shadow-ink) l c h/.05), 0 8px 8px oklch(from var(--shadow-ink) l c h/.05),
+              0 16px 16px oklch(from var(--shadow-ink) l c h/.05);     /* five layers, each doubling (Josh Comeau) */
+  --shadow-3: 0 2px 4px oklch(from var(--shadow-ink) l c h/.06), 0 12px 24px oklch(from var(--shadow-ink) l c h/.08), 0 32px 64px oklch(from var(--shadow-ink) l c h/.12);
+  --edge-top: inset 0 1px 0 oklch(100% 0 0 / .08);       /* inner highlight that makes a panel feel milled rather than drawn */
+  --edge-inner: inset 0 0 0 1px oklch(from var(--shadow-ink) l c h/.07);   /* the 1 px inner border on images and raised cards */
+
+  /* motion (motion.md §1-§2). Continuity motion uses the standard springs, expressive motion the expressive ones;
+     colour and opacity use the effects springs, which never overshoot. Role tokens first: the names components use. */
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-out-quint:cubic-bezier(.22,1,.36,1);
+  --ease-in-out:cubic-bezier(.77,0,.175,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
+  --ease-enter:cubic-bezier(.05,.7,.1,1); --ease-exit:cubic-bezier(.3,0,.8,.15); /* exit = short accelerate-out; the one place ease-in is allowed */
+  --dur-press:120ms; --dur-hover:150ms; --dur-pop:200ms; --dur-modal:280ms; --dur-exit:150ms;
+  --dur-drawer:240ms; --dur-sheet:450ms; --dur-route:400ms;
+  /* the scale behind them: Material Design 3's durations and easings (material-web token set 34.0.21, read 11 Dec 2026).
+     short = press, hover, small fades · medium = dropdowns, cards, toasts, modals · long = page-level · xl = the one peak, once */
+  --dur-short-1:50ms; --dur-short-2:100ms; --dur-short-3:150ms; --dur-short-4:200ms;
+  --dur-medium-1:250ms; --dur-medium-2:300ms; --dur-medium-3:350ms; --dur-medium-4:400ms;
+  --dur-long-1:450ms; --dur-long-2:500ms; --dur-long-3:550ms; --dur-long-4:600ms;
+  --dur-xl-1:700ms; --dur-xl-2:800ms; --dur-xl-3:900ms; --dur-xl-4:1000ms;
+  --ease-standard:cubic-bezier(.2,0,0,1);                /* moving on screen */
+  --ease-decel:cubic-bezier(0,0,0,1); --ease-accel:cubic-bezier(.3,0,1,1);   /* entering · leaving */
+  --ease-emph-decel:var(--ease-enter); --ease-emph-accel:var(--ease-exit);   /* M3's emphasised pair = the role curves above */
+  --stagger:50ms;                                        /* between siblings: 30 to 80ms, the cascade under 500ms, about 8 items at most */
+  --dur-peak:var(--dur-xl-1);                            /* the hero reveal or the result landing: 700 to 1000ms, once a page */
+  --dur-ambient:16s;                                     /* a slow field behind the hero: one cycle, paused off screen and under reduced motion */
+  --dur-breath:1500ms; --ease-breath:cubic-bezier(.45,0,.55,1);   /* one breath of the hero's quiet life (motion-kit.js breathe) */
+
+  /* springs:source (stiffness, damping ratio; mass 1). Material 3 Expressive's motion scheme, read from the androidx
+     token source 13 Dec 2026: standard for everyday continuity, expressive for the few expressive moments, effects for
+     colour and opacity. Pick fast, default or slow by the size of the change. */
+  --spring-spatial-fast: 1400 0.9;
+  --spring-spatial: 700 0.9;
+  --spring-spatial-slow: 300 0.9;
+  --spring-expressive-fast: 800 0.6;
+  --spring-expressive: 380 0.8;
+  --spring-expressive-slow: 200 0.8;
+  --spring-effects-fast: 3800 1;
+  --spring-effects: 1600 1;
+  --spring-effects-slow: 800 1;
+  /* springs:source-end */
+  /* springs:generated by scripts/springs.py from the block above: do not edit by hand */
+  --ease-spring-spatial-fast: linear(0, 0.0613, 0.1945, 0.3484, 0.4956, 0.6234, 0.7276, 0.8088, 0.8697, 0.914, 0.9452, 0.9666, 0.9808, 0.9899, 0.9955, 0.9987, 1.0004, 1.0013, 1, 1);
+  --dur-spring-spatial-fast: 200ms;
+  --ease-spring-spatial: linear(0, 0.0318, 0.1081, 0.2072, 0.3143, 0.4201, 0.5188, 0.6074, 0.6846, 0.7503, 0.8052, 0.8501, 0.8864, 0.9152, 0.9378, 0.9553, 0.9686, 0.9786, 0.9859, 0.9912, 0.995, 0.9976, 0.9993, 1.0004, 1.0011, 1.0014, 1, 1, 1, 1);
+  --dur-spring-spatial: 300ms;
+  --ease-spring-spatial-slow: linear(0, 0.0142, 0.051, 0.1034, 0.1656, 0.2332, 0.303, 0.3724, 0.4398, 0.5038, 0.5637, 0.6189, 0.6693, 0.7148, 0.7555, 0.7917, 0.8236, 0.8515, 0.8758, 0.8967, 0.9148, 0.9301, 0.9432, 0.9542, 0.9634, 0.9711, 0.9775, 0.9827, 0.987, 0.9904, 0.9932, 0.9954, 0.9971, 0.9984, 0.9994, 1.0002, 1.0007, 1.0011, 1, 1);
+  --dur-spring-spatial-slow: 400ms;
+  --ease-spring-expressive-fast: linear(0, 0.0373, 0.1316, 0.2595, 0.402, 0.5449, 0.6778, 0.7944, 0.8913, 0.9673, 1.0233, 1.0612, 1.0836, 1.0936, 1.094, 1.0876, 1.077, 1.064, 1.0503, 1.0371, 1.0252, 1.015, 1.0067, 1.0004, 0.9959, 0.9931, 0.9915, 0.991, 0.9913, 0.9921, 0.9933, 0.9945, 0.9958, 0.997, 0.9981, 0.999, 0.9997, 1.0002, 1.0005, 1);
+  --dur-spring-expressive-fast: 400ms;
+  --ease-spring-expressive: linear(0, 0.0178, 0.0639, 0.1291, 0.2059, 0.2886, 0.3728, 0.4552, 0.5335, 0.6063, 0.6725, 0.7318, 0.7839, 0.8291, 0.8678, 0.9004, 0.9275, 0.9496, 0.9674, 0.9815, 0.9923, 1.0005, 1.0064, 1.0105, 1.0131, 1.0146, 1.0151, 1.015, 1.0145, 1.0136, 1.0124, 1.0112, 1.0099, 1.0087, 1.0074, 1.0063, 1.0053, 1.0043, 1.0035, 1.0028, 1.0022, 1.0017, 1.0012, 1.0009, 1.0006, 1, 1, 1, 1, 1);
+  --dur-spring-expressive: 500ms;
+  --ease-spring-expressive-slow: linear(0, 0.0096, 0.0354, 0.0736, 0.1211, 0.175, 0.233, 0.2932, 0.354, 0.4143, 0.4729, 0.5292, 0.5826, 0.6327, 0.6793, 0.7223, 0.7615, 0.797, 0.829, 0.8576, 0.8829, 0.9052, 0.9246, 0.9415, 0.9559, 0.9682, 0.9786, 0.9872, 0.9943, 1.0001, 1.0046, 1.0082, 1.0108, 1.0127, 1.014, 1.0148, 1.0151, 1.0151, 1.0148, 1.0143, 1.0137, 1.0129, 1.012, 1.0111, 1.0102, 1.0093, 1.0084, 1.0075, 1.0067, 1.0059, 1.0052, 1.0045, 1.0039, 1.0033, 1.0028, 1.0024, 1.0019, 1.0016, 1.0013, 1.001, 1.0008, 1, 1, 1, 1);
+  --dur-spring-expressive-slow: 650ms;
+  --ease-spring-effects-fast: linear(0, 0.1382, 0.3724, 0.5794, 0.7318, 0.8345, 0.9003, 0.941, 0.9655, 0.9801, 0.9886, 0.9935, 0.9964, 0.998, 0.9989, 0.9994, 1, 1, 1, 1);
+  --dur-spring-effects-fast: 200ms;
+  --ease-spring-effects: linear(0, 0.0661, 0.2032, 0.3554, 0.4963, 0.6161, 0.7127, 0.7881, 0.8454, 0.8883, 0.9199, 0.9429, 0.9596, 0.9715, 0.98, 0.986, 0.9902, 0.9932, 0.9953, 0.9967, 0.9978, 0.9985, 0.9989, 0.9993, 1);
+  --dur-spring-effects: 250ms;
+  --ease-spring-effects-slow: linear(0, 0.035, 0.1161, 0.2178, 0.3246, 0.4273, 0.5212, 0.6042, 0.6758, 0.7365, 0.7873, 0.8292, 0.8635, 0.8913, 0.9139, 0.9319, 0.9464, 0.9578, 0.967, 0.9741, 0.9798, 0.9843, 0.9878, 0.9905, 0.9926, 0.9943, 0.9956, 0.9966, 0.9974, 0.998, 0.9984, 0.9988, 0.9991, 1, 1);
+  --dur-spring-effects-slow: 350ms;
+  /* springs:generated-end */
+
+  /* an OKLCH ramp, as an example of the shape (canon.md §6): one hue, even lightness steps, chroma lowered at both ends.
+     Replace 255 with the concept's hue; the neutral ramp is the same steps at chroma .005 to .02. Text pairs still go
+     through scripts/contrast.mjs.
+     --brand-50: oklch(97% .02 255);  --brand-100: oklch(93% .04 255); --brand-200: oklch(87% .07 255);
+     --brand-300: oklch(79% .11 255); --brand-400: oklch(70% .15 255); --brand-500: oklch(61% .18 255);
+     --brand-600: oklch(52% .18 255); --brand-700: oklch(43% .15 255); --brand-800: oklch(34% .11 255);
+     --brand-900: oklch(25% .07 255); */
+}
+/* image frame: a 1px inner line keeps photos from bleeding into the canvas */
+.frame{position:relative}
+.frame::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .08);pointer-events:none}
+/* skeleton: shaped like the real layout; static under reduced motion */
+.sk{background:linear-gradient(90deg,var(--surface-2),var(--surface-1),var(--surface-2)) 0 0/200% 100%;animation:sk 1.5s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* continuity: a state change that moves a thing uses a spatial spring; one that fades or recolours uses an effects
+   spring. Transitions, not keyframes, so a change can be interrupted midway (motion.md §1) */
+.moves{transition:transform var(--dur-spring-spatial) var(--ease-spring-spatial),opacity var(--dur-spring-effects) var(--ease-spring-effects)}
+.press{transition:transform var(--dur-spring-spatial-fast) var(--ease-spring-spatial-fast)}
+.press:active{transform:scale(.97)}
+/* expressive: the one orchestrated entrance; movement only behind no-preference, the fade kept (motion.md §5).
+   .rise is the staggered entrance, set --i per item */
+@media (prefers-reduced-motion:no-preference){
+  .rise{animation:rise var(--dur-spring-expressive) var(--ease-spring-expressive) both;animation-delay:calc(var(--i,0) * var(--stagger))}
+}
+@media (prefers-reduced-motion:reduce){
+  .rise{animation:fade var(--dur-spring-effects-slow) var(--ease-spring-effects-slow) both;animation-delay:calc(var(--i,0) * var(--stagger) / 2)}
+  .moves,.press{transition:opacity var(--dur-spring-effects) var(--ease-spring-effects)}
+  .press:active{transform:none;opacity:.86}
+}
+/* view transitions (motion-kit.js swap()): shared elements travel on the slow spatial spring, the rest crossfades */
+::view-transition-group(*){animation-duration:var(--dur-spring-spatial-slow);animation-timing-function:var(--ease-spring-spatial-slow)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-spring-effects)}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*){animation:none}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes fade{from{opacity:0}}

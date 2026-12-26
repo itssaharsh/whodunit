@@ -1,0 +1,132 @@
+/* whodunit: the page around the lawn. Roles and springs come from tokens.css, the chapters and the rail from world.css. */
+@font-face{font-family:"Saira";src:url(fonts/saira.woff2) format("woff2");font-weight:100 900;font-stretch:50% 125%;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Red Hat Mono";src:url(fonts/redhatmono.woff2) format("woff2");font-weight:300 700;font-display:swap}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#bfdc7c;-webkit-text-size-adjust:100%}
+body{margin:0;font:400 18px/1.45 var(--ff-body);color:var(--ink);--edge:40px;--measure:600px}
+h1,h2,h3,p,ol,ul,pre{margin:0}
+a{color:inherit;text-decoration-thickness:1.5px;text-underline-offset:.18em}
+code,pre,.out,.cmd{font-family:var(--ff-mono)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:4px}
+.skip{position:fixed;left:12px;top:-60px;z-index:9;background:var(--surface-1);padding:10px 14px;border-radius:var(--r-sm)}
+.skip:focus{top:12px}
+
+/* the bar over the lawn */
+.bar{position:fixed;z-index:6;left:0;right:0;top:0;height:64px;padding:0 var(--edge);display:flex;align-items:center;gap:28px;font:600 15px/1 var(--ff-body);transition:opacity var(--dur-short-4) var(--ease-standard)}
+.past .bar{opacity:0;pointer-events:none;visibility:hidden}
+.logo{font:900 20px/1 var(--ff-display);font-stretch:125%;letter-spacing:-.01em;text-decoration:none;margin-right:auto;margin-left:-14px}
+.logo,.isle{background:var(--surface-1);border-radius:999px;box-shadow:var(--shadow-1);padding:10px 14px}
+.isle{display:flex;align-items:center;gap:22px;padding:2px 16px 2px 18px}
+.bar [data-rail]{gap:22px}
+.bar [data-goto]{opacity:.72;transition:opacity var(--dur-hover) var(--ease-standard)}
+.bar [data-goto]:hover,.bar [aria-current]{opacity:1}
+.bar a:not(.logo){text-decoration:none;padding:8px 0}
+.bar a:not(.logo):hover{text-decoration:underline}
+.bar [data-hold]{font:inherit;color:inherit;background:none;border:1.5px solid currentColor;border-radius:999px;padding:7px 14px;cursor:pointer}
+.bar [data-hold][aria-pressed="true"]{background:var(--ink);color:var(--surface-1);border-color:var(--ink)}
+
+/* the words of a stop: free on the sky, and what was recorded on a slip of paper */
+[data-from]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
+h1,h2{font-family:var(--ff-display);font-weight:900;font-stretch:125%;letter-spacing:-.015em;line-height:.96;text-wrap:balance}
+h1{font-size:clamp(38px,4.6vw,66px)}
+[data-from] h2{font-size:clamp(30px,3.4vw,48px)}
+.say{max-width:34em;font-size:clamp(17px,1.35vw,20px);font-weight:500;text-wrap:pretty}
+.say b,.say code{font-weight:700}
+.say code{font-size:.9em}
+.out{background:var(--surface-1);color:var(--ink);font-size:12.5px;line-height:1.55;padding:12px 14px;border-radius:var(--r-xs);box-shadow:var(--shadow-2);overflow-wrap:anywhere;max-width:100%}
+.out > div{padding-left:2ch;text-indent:-2ch}
+.out b{font-weight:700}
+.out .red,.red{color:var(--accent);font-weight:700}
+.out .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4ch;text-indent:0;color:var(--ink-muted)}
+.out .f:first-of-type{color:var(--ink)}
+.first{width:auto;right:var(--edge);grid-template-columns:minmax(0,520px) minmax(0,760px);justify-content:space-between;gap:40px}
+.q,.known{display:grid;gap:14px;align-content:start}
+.note{background:var(--surface-1);border-radius:var(--r-sm);box-shadow:var(--shadow-2);padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.note .out{background:none;box-shadow:none;padding:12px 0 0;border-top:1px solid var(--line);border-radius:0}
+.legend{position:fixed;z-index:4;left:var(--edge);bottom:18px;margin:0;font-size:13px;font-weight:500;background:var(--surface-1);padding:7px 12px;border-radius:var(--r-xs);box-shadow:var(--shadow-1);max-width:calc(100vw - 2*var(--edge))}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin-top:4px}
+.ask{font:800 20px/1 var(--ff-display);font-stretch:112%;color:var(--accent-ink);background:var(--accent);border:0;border-radius:999px;padding:16px 34px;cursor:pointer;box-shadow:var(--shadow-2);transition:transform var(--dur-spring-spatial-fast) var(--ease-spring-spatial-fast),background var(--dur-hover) var(--ease-standard)}
+.ask:hover{background:var(--accent-hover)}
+.ask:active{transform:scale(.96);background:var(--accent-press)}
+.cmd{font-size:13px;background:var(--surface-1);padding:9px 12px;border-radius:var(--r-xs);box-shadow:var(--shadow-1)}
+.try{display:flex;flex-wrap:wrap;align-items:center;gap:8px 8px;font-size:14.5px;font-weight:500}
+.try a{display:inline-flex;gap:8px;align-items:baseline;text-decoration:none;background:color-mix(in oklch,var(--surface-1) 78%,transparent);border-radius:999px;padding:6px 12px;transition:background var(--dur-hover) var(--ease-standard)}
+.try a:hover{background:var(--surface-1)}
+.try code{font-size:12.5px;font-weight:600}
+.fine{font-size:14px;font-weight:500;max-width:44em}
+.next{display:flex;gap:18px;font-size:16px;font-weight:600}
+
+/* labels standing on the lawn */
+.pins span{font:600 12px/1 var(--ff-mono);background:var(--surface-1);color:var(--ink);padding:5px 8px;border-radius:4px;box-shadow:var(--shadow-1);margin-top:-8px}
+.pins span.red{background:var(--accent);color:var(--accent-ink)}
+.pins span.right{transform:translate(10px,-100%)}
+.pins > div{opacity:0;transition:opacity var(--dur-short-4) var(--ease-standard)}
+.pins > div.on{opacity:1}
+
+/* after the lawn: plain pages */
+.plain{background:var(--canvas);padding:88px var(--edge)}
+.plain + .plain{padding-top:0}
+.plain > *{max-width:1120px;margin-inline:auto}
+.plain h2{font-size:clamp(30px,3.6vw,52px);margin-bottom:18px}
+.plain .lead{max-width:44em;margin-bottom:28px}
+.plain h3{font:800 20px/1.15 var(--ff-display);font-stretch:112%;margin-bottom:8px}
+pre{font-size:12.5px;line-height:1.6;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px;overflow:auto;max-height:440px;white-space:pre}
+pre:focus-visible{outline-offset:-3px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:26px;width:100%;max-width:760px}
+caption{text-align:left;font-weight:600;padding-bottom:8px}
+th,td{text-align:right;padding:9px 0 9px 22px;border-bottom:1px solid var(--line);font-size:16px}
+th{font-weight:600;font-size:14px;color:var(--ink-muted);vertical-align:bottom}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+.ten{display:grid;border-top:1px solid var(--line)}
+.ten details{border-bottom:1px solid var(--line)}
+.ten summary{display:grid;grid-template-columns:150px 1fr 290px 56px;gap:18px;align-items:baseline;padding:15px 34px 15px 0;cursor:pointer;list-style:none;position:relative}
+.ten summary::-webkit-details-marker{display:none}
+.ten summary::after{content:"+";position:absolute;right:6px;top:11px;font:500 24px/1 var(--ff-mono)}
+.ten [open] summary::after{content:"−"}
+.ten summary:hover{background:var(--surface-2)}
+.ten .srv{font-weight:700}
+.ten .where{font:500 13px/1.4 var(--ff-mono)}
+.ten .sec{font:500 13px/1.4 var(--ff-mono);text-align:right;color:var(--ink-muted)}
+.ten .more{display:grid;gap:12px;padding:2px 0 22px}
+.ten .more p{font-size:16px}
+.ten .more code{font-size:13px;overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;list-style:none;padding:0}
+.three p{font-size:17px}
+.three .n{font:900 44px/1 var(--ff-display);font-stretch:125%;color:var(--success);display:block;margin-bottom:10px}
+.two{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:start}
+.film{display:block;border-radius:var(--r-md);overflow:hidden;box-shadow:var(--shadow-2);text-decoration:none;background:var(--surface-1);transition:transform var(--dur-spring-spatial) var(--ease-spring-spatial)}
+.film:hover{transform:translateY(-3px)}
+.film img{display:block;width:100%;height:auto}
+.film span{display:block;padding:14px 18px;font-weight:600}
+.links{display:grid;gap:10px;list-style:none;padding:0;font-weight:600}
+.foot{background:var(--field);color:var(--field-ink);padding:44px var(--edge);font-size:15px;font-weight:500}
+.foot > *{max-width:1120px;margin-inline:auto}
+.foot p + p{margin-top:8px}
+
+@media (max-width:1100px){.bar [data-rail]{gap:14px}.bar,.isle{gap:14px;font-size:14px}}
+@media (max-width:760px){
+  body{--edge:20px;font-size:17px}
+  .bar{height:52px;gap:14px}
+  .logo{font-size:17px;margin-left:-8px;padding:8px 12px}
+  .isle{gap:12px;padding:2px 12px}
+  .words-top [data-from]{top:60px}
+  .first{grid-template-columns:1fr;gap:12px}
+  .legend{bottom:10px;font-size:12px;padding:6px 10px}
+  .wide{display:none}
+  .note{padding:12px 13px;gap:9px}
+  [data-from]{gap:10px}
+  .out{font-size:11px;padding:9px 11px}
+  .out .f:not(:first-of-type){display:none}
+  .cmd{font-size:11px;padding:8px 10px}
+  .ask{font-size:18px;padding:14px 28px}
+  .fine{font-size:13px}
+  .try{font-size:14px}.try a:nth-of-type(n+2){display:none}
+  .plain{padding:56px var(--edge)}
+  .three,.two{grid-template-columns:1fr;gap:28px}
+  .ten summary{grid-template-columns:1fr;gap:4px;padding-right:34px}
+  .ten .sec{text-align:left}
+  th,td{font-size:14px;padding-left:12px}
+}
+@media (prefers-reduced-motion:reduce){.ask,.film{transition:none}}
