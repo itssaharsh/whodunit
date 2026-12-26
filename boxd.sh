@@ -40,8 +40,9 @@ sed -i "s/ubuntu@192.0.2.10/$(id -un)@$address/; s/192\.0\.2\.10/$address/; s/^o
 ./virtax-install up cluster.toml
 curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
 
-# the control node's own address, which stays the same in a copy of this machine; the key stays in its file
+# The control node's own address, which stays the same in a copy of this machine; the key stays in its file. And Debian from Google's
+# mirror of Docker Hub, the same image: Docker Hub counts what an address fetches without a sign-in, and this one may not be ours alone.
 # shellcheck disable=SC2016
-grep -qs VIRTAX_API ~/.profile || echo 'export PATH=~/.local/bin:$PATH VIRTAX_API=10.255.255.251 VIRTAX_API_KEY=$(cat ~/cluster/.virtax-state/api-key)' >> ~/.profile
+grep -qs VIRTAX_API ~/.profile || echo 'export PATH=~/.local/bin:$PATH VIRTAX_API=10.255.255.251 VIRTAX_API_KEY=$(cat ~/cluster/.virtax-state/api-key) DEBIAN=mirror.gcr.io/library/debian:13' >> ~/.profile
 VIRTAX_API=10.255.255.251 VIRTAX_API_KEY=$(cat .virtax-state/api-key) ~/.local/bin/vx node list
 echo 'virtax is ready. Here: ". ~/.profile", then "make demo"'
