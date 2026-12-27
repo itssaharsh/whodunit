@@ -30,7 +30,7 @@
 <canvas class="scene" id="scene" aria-hidden="true"></canvas>
 <div class="pins" id="pins" aria-hidden="true"><div id="req"><span>SPOP colours 1000000000</span></div></div>
 <main>
-<section data-from="-1" data-to=".08" data-rest="0" class="on first">
+<section data-from="-1" data-to=".09" data-rest="0" class="on first">
   <div class="q">
     <p class="kick">Redis 6.0.9 under load, ten recorded minutes</p>
     <h1 data-words>One of these <span class="n" data-v="run.requests">11,993,691</span> requests broke the number.</h1>
@@ -42,7 +42,7 @@
     <button class="ask" id="ask" type="button" data-bench="primary">Ask</button>
   </div>
 </section>
-<section data-from=".11" data-to=".25" data-rest=".18">
+<section data-from=".09" data-to=".27" data-rest=".18">
   <div class="q">
     <p class="kick">The half minute between two snapshots</p>
     <h2 data-words>One of these <span class="n" data-v="run.walk.packets">603,290</span>.</h2>
@@ -52,7 +52,7 @@
     <div class="out"><div data-v="run.answer.2">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:32.778</b> and <b>00:19:02.800</b> (<b>11 copies</b>, 8.6 s)</div><div data-v="run.answer.3">a copy that stopped 29 times in between ended as the real machine did: <b>603290 packets</b>, 585 new connections, 0 forced, replies 32459993 of 32459993 bytes the same, 28.5 s; 14.0 MB of memory, <b>0 words differ</b></div></div>
   </div>
 </section>
-<section data-from=".29" data-to=".43" data-rest=".36">
+<section data-from=".27" data-to=".45" data-rest=".36">
   <div class="q">
     <p class="kick">One second</p>
     <h2 data-words>One of these <span class="n" data-v="run.replays.0.packets">20,162</span>.</h2>
@@ -62,7 +62,7 @@
     <div class="out"><div data-v="run.answer.4">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:37.394</b> and <b>00:18:38.396</b></div><div data-v="run.answer.5">replay 1: spopWithCountCommand at t_set.c:432; <b>20162 packets</b>, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, <b>0 words differ</b></div></div>
   </div>
 </section>
-<section data-from=".47" data-to=".61" data-rest=".54">
+<section data-from=".45" data-to=".63" data-rest=".54">
   <div class="q">
     <p class="kick">One client, <span data-v="run.without.client">10.9.0.1:41586</span></p>
     <h2 data-words>One of these <span class="n" data-v="run.without.packets">7</span>.</h2>
@@ -72,7 +72,7 @@
     <div class="out"><div data-v="run.answer.10">#0  <b>spopWithCountCommand</b> (c=0x558dad468930) at t_set.c:432</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:41586</b>, sent at <b>00:18:37.554</b></div></div>
   </div>
 </section>
-<section data-from=".65" data-to=".80" data-rest=".72">
+<section data-from=".63" data-to=".82" data-rest=".72">
   <div class="q">
     <p class="kick">The request, and the line it reached</p>
     <h2 data-words>This one.</h2>
@@ -86,7 +86,7 @@
     <figcaption><a href="https://github.com/redis/redis/blob/6.0.9/src/t_set.c#L432">src/t_set.c</a>, Redis 6.0.9, under the three-clause BSD licence</figcaption>
   </figure>
 </section>
-<section data-from=".93" data-to="2" data-rest="1">
+<section data-from=".88" data-to="2" data-rest="1">
   <div class="q">
     <p class="kick">The same packets without that client</p>
     <h2 data-words>Without it: <span class="n" data-v="run.without.value">1,709,909</span>.</h2>

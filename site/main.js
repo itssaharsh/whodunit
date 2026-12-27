@@ -23,7 +23,7 @@ function size() {
   const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
   if (!Wd || !Hd) return; if (cv.width !== Wd || cv.height !== Hd) { cv.width = Wd; cv.height = Hd; }
   narrow = Wc < 900; head = Math.round(30 * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
-  step = rows * 0.78 / ROWS; step = step >= 2 ? Math.floor(step) : step >= 1.8 && 2 * ROWS <= rows * 0.88 ? 2 : step >= 1.22 ? step : 1; whole = step % 1 === 0;   // a row is a whole number of pixels high wherever two fit
+  step = rows * 0.78 / ROWS; step = step >= 2 ? Math.floor(step) : 2 * ROWS <= rows * 0.88 ? 2 : step >= 1.22 ? step : 1; whole = step % 1 === 0;   // a row is a whole number of pixels high wherever two fit
   img = g.createImageData(Wd, rows); pix = img.data; out = new Uint32Array(pix.buffer);
   // the far view: the places of the finest level that has room stand a whole number of pixels apart, so that each point is whole pixels. A narrower window shows fewer points, and says so.
   const room = Wd - 2 * Math.round((narrow ? 13 : 28) * dpr); let each; base = 1; do each = Math.floor(room / cols(--base)); while (each < 2 && base > -2);
@@ -107,6 +107,7 @@ function splat(xs, us, i0, i1, sx, ox, tops, d, a, x0 = 0, x1 = Wd, part = 2) {
 }
 
 const TICKS = [600, 120, 60, 30, 10, 5, 1, 0.5, 0.1, 0.05, 0.01, 0.005, 0.001], PLACES = [-1, -1, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3];
+const PANEL = document.getElementById("src"), HIT = PANEL.querySelector(".hit"), WORDS = document.querySelector("#req span");
 const req = document.getElementById("req"), scale = document.getElementById("scale"), root = document.documentElement;
 let pan = 0, panTo = 0, hover = -1, held = false, shown = 1, said = "";
 function draw(j) {
@@ -121,11 +122,11 @@ function draw(j) {
   const pps = Wd / w, tl = c - w / 2, X = (t) => (t - tl) * pps, px = (n) => n * dpr, apart = (lv) => LONG / cols(lv) * pps / dpr;      // apart: how far apart the places of a level stand now, in pixels
   let full = base; while (full < FINE - 1 && apart(full + 1) >= P) full++;                  // the finest level that is all there; the next one is coming in between its places
   snap = whole && full === base && Math.abs(apart(full) * dpr - Math.round(apart(full) * dpr)) < 1e-6;   // at the far stops each point is whole pixels
-  const grow = smooth(P * 0.5, P, apart(full + 1)), fine = apart(FINE), one = smooth(P * 0.5, P, fine), high = step / dpr;   // one: 0 to 1 as each packet gets its own point
+  const grow = clamp(2 * apart(full + 1) / P - 1), fine = apart(FINE), one = smooth(P * 0.5, P, fine), high = step / dpr;   // one: 0 to 1 as each packet gets its own point
   let d = px(clamp(0.4 * Math.sqrt(Math.max(P, fine) * high), DOT * Math.sqrt(P * high), narrow ? 3.4 : 4.2)); if (d < 2.6) d = d < 1.5 ? 1 : Math.min(2, Math.max(1, Math.round(P * dpr) - 1));   // a point is as large as the room around it allows, and a small one is whole pixels
   const dim = smooth(0.4, 0.5, p) * (1 - smooth(0.8, 0.88, p)), dark = 236 * (1 - 0.56 * dim), small = (k) => d * (0.45 + 0.55 * k);
-  const lower = smooth(0.11, 0.17, p) * (1 - smooth(0.44, 0.52, p)) + smooth(0.9, 0.97, p), once = smooth(0.12, 0.18, p) * (1 - smooth(0.22, 0.29, p)), thrice = smooth(0.3, 0.37, p) * (1 - smooth(0.42, 0.5, p));
-  const fieldH = ROWS * step, spare = rows - fieldH, gap = px(22), top = Math.round(spare / 2 * (1 - lower)) + 2, n = thrice > 0 ? 3 : once > 0 ? 1 : 0;
+  const lower = smooth(0.11, 0.17, p) * (1 - smooth(0.44, 0.52, p)) + (narrow ? smooth(0.58, 0.66, p) : smooth(0.9, 0.97, p)), once = smooth(0.12, 0.18, p) * (1 - smooth(0.22, 0.29, p)), thrice = smooth(0.3, 0.37, p) * (1 - smooth(0.42, 0.5, p));
+  const fieldH = ROWS * step, spare = rows - fieldH, gap = px(22), top = (whole ? Math.round(spare / 2 * (1 - lower) / step) * step : Math.round(spare / 2 * (1 - lower))) + 2, n = thrice > 0 ? 3 : once > 0 ? 1 : 0;
   const lines = n ? Math.max(2, Math.floor(((spare - gap) / n - (n > 1 ? gap * 0.7 : 0)) / step)) : 0, tops = []; for (let s = 0; s < n; s++) tops.push(Math.round(fieldH + gap + s * (lines * step + gap * 0.7)));   // a copy: so many of the field's upper rows, in each strip
   const x0 = X(n === 3 ? S0 : XA), x1 = X(n === 3 ? S1 : XB), pale = (n === 3 ? thrice : once) * 200, dc = Math.min(d, 2);
 
@@ -157,25 +158,26 @@ function draw(j) {
   g.clearRect(0, 0, Wd, head); g.clearRect(0, head + rows, Wd, Hd - head - rows);
   const mono = (size, weight = 500) => { g.font = `${weight} ${Math.round(size * dpr)}px "Red Hat Mono", ui-monospace, monospace`; };
   const rule = (t, y0, y1, thick, a, clear = 0) => {                // clear: so much of the points beside the line is claimed away, and it stands free
-    const x = X(t); if (x < -2 || x > Wd + 2 || a <= 0) return; const wide = Math.max(1, Math.round(thick)), left = Math.round(x - thick / 2);
+    const x = X(t); if (x < -2 || x > Wd + 2 || a <= 0) return; const solid = Math.max(1, Math.floor(thick + 1e-6)), rest = Math.max(0, thick - solid), wide = solid + (rest > 0.02 ? 1 : 0), left = Math.round(x - solid / 2);
     if (clear) { g.fillStyle = FIELD; g.globalAlpha = Math.min(1, a * 2); g.fillRect(left - clear, y0, wide + 2 * clear, y1 - y0); g.globalAlpha = 1; }
-    g.fillStyle = inkOf(a); g.fillRect(left, y0, wide, y1 - y0);
+    g.fillStyle = inkOf(a); g.fillRect(left, y0, solid, y1 - y0);
+    if (rest > 0.02) { g.fillStyle = inkOf(a * rest); g.fillRect(left + solid, y0, 1, y1 - y0); }   // the part of a pixel it is thicker by, as that much ink
   };
   const label = (text, x, y, a, align = "center", whole = false, plate = false) => {   // whole: only where all of it has room at its own place; plate: the points behind it are covered
     if (a <= 0 || x < -px(30) || x > Wd + px(30)) return; g.textAlign = align; const wide = g.measureText(text).width, half = align === "center" ? wide / 2 + px(6) : px(6); if (whole && (x < half || x > Wd - half)) return;
-    if (plate) { g.fillStyle = FIELD; g.globalAlpha = a; g.fillRect(clamp(x, half, Wd - half) - (align === "center" ? wide / 2 : 0) - px(4), y - px(12), wide + px(8), px(17)); g.globalAlpha = 1; }
+    if (plate) { g.fillStyle = FIELD; g.globalAlpha = a; g.fillRect(clamp(x, half, Wd - half) - (align === "center" ? wide / 2 : 0) - px(7), y - px(13), wide + px(14), px(18)); g.globalAlpha = 1; }
     g.fillStyle = inkOf(a); g.fillText(text, clamp(x, half, Wd - half), y); };
   const fieldTop = head + top, fieldBottom = fieldTop + fieldH, under = n ? head + tops[n - 1] + lines * step + px(3) : fieldBottom + px(5);
   const pair = smooth(0.03, 0.1, p) * (1 - smooth(0.9, 0.97, p)), second = smooth(0.2, 0.3, p) * (1 - smooth(0.46, 0.54, p));
   const free = Math.round(px(1.5)), near = pps / dpr > 7;                                   // the newest thirty stand a second apart: free only where there is room between them
   KEPT.forEach((t, i) => rule(t, fieldTop - px(6), fieldBottom + px(6), px(1), 0.6, i >= 30 || near ? free : 0));
-  for (const t of [XA, XB]) rule(t, fieldTop - px(9), n === 1 ? under : fieldBottom + px(5), px(mix(1, 1.6, pair)), mix(0.6, 1, pair), free);
-  for (const t of [S0, S1]) rule(t, fieldTop - px(9), n === 3 ? under : fieldBottom + px(5), px(1.4), second, free);
+  for (const t of [XA, XB]) rule(t, fieldTop - px(9), n === 1 ? Math.round(mix(fieldBottom + px(5), under, once)) : fieldBottom + px(5), px(mix(1, 1.6, pair)), mix(0.6, 1, pair), free);
+  for (const t of [S0, S1]) rule(t, fieldTop - px(9), n === 3 ? Math.round(mix(fieldBottom + px(5), under, thrice)) : fieldBottom + px(5), px(1.4), second, free);
   if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
   mono(11, 600); g.textBaseline = "alphabetic"; const over = fieldTop - px(14);
   const first = 1 - smooth(0.02, 0.07, p), count = (v) => v.toLocaleString("en-US"), upper = fieldTop - px(32);
   label(count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`), Math.max(px(6), X(0)), upper, first, "left");             // the first screen names what stands in it
-  label(narrow ? "lines: snapshots" : "upright lines: the snapshots that were kept", Math.min(Wd - px(6), X(LONG)), upper, first, "right");
+  label(narrow ? "lines: snapshots" : "upright lines: the snapshots that were kept, the newest a second apart", Math.min(Wd - px(6), X(LONG)), upper, first, "right");
   const bracket = (a, b, text, al) => {                              // what the next stop looks into
     if (al <= 0) return; const xa = Math.round(X(a)), xb = Math.round(X(b)), y = fieldTop - px(9), t = Math.max(1, Math.round(px(1.4)));
     g.fillStyle = inkOf(al); g.fillRect(xa, y, xb - xa + t, t); g.fillRect(xa, y, t, px(9)); g.fillRect(xb, y, t, px(9)); label(text, (xa + xb) / 2, over, al); claimed.push([...spanOf(text, (xa + xb) / 2), al]);
@@ -187,7 +189,7 @@ function draw(j) {
   bracket(S0, S1, count(R.replays[0].packets) + " packets", smooth(0.1, 0.16, p) * (1 - smooth(0.2, 0.26, p)));
   bracket(XR - APART * 3, XR + APART * 3, SEVEN + " of one client", smooth(0.28, 0.34, p) * (1 - smooth(0.4, 0.46, p)));
   for (const [text, t, al] of [[R.half.since, XA, pair * (1 - second)], [R.half.until, XB, pair * (1 - second)], [R.second.since, S0, second], [R.second.until, S1, second]]) label(text, X(t), over, al * yields(text, X(t)));
-  mono(10.5); for (let k = 0; k < n; k++) label(n === 3 ? "replay " + (k + 1) : "a copy plays it again", Math.max(x0, 0) + px(8), head + tops[k] - px(5), (n === 3 ? thrice : once) * 0.8, "left", false, n === 3);
+  mono(10.5); for (let k = 0; k < n; k++) label(n === 3 ? "replay " + (k + 1) : "a copy plays it again", Math.max(x0, 0) + px(8), head + tops[k] - px(5), Math.max(0, 2 * (n === 3 ? thrice : once) - 1) * 0.8, "left", false, n === 3);
 
   const there = one * (1 - smooth(0.8, 0.86, p)), alone = smooth(0.42, 0.52, p), close = smooth(0.6, 0.7, p), ry = fieldTop + ROW7 * step, rx = X(XR);
   if (there > 0) {
@@ -197,14 +199,23 @@ function draw(j) {
     g.globalAlpha = there * (1 - close); g.strokeStyle = RED; g.lineWidth = px(1.5); g.beginPath(); g.arc(rx, ry, px(10), 0, 7); g.stroke(); g.globalAlpha = 1;
     mono(11, 600); label(R.request.client, X(XR - APART * 3), ry - px(16), alone * (1 - close) * there, "left", false, true);
   }
+  const join = smooth(0.66, 0.72, p) * (1 - smooth(0.78, 0.84, p));
+  if (join > 0 && PANEL.offsetWidth) {                                   // from the request to the line it reached, around the panel's corner
+    const t = Math.max(2, Math.round(px(2))), h = t / 2, seg = (xa, ya, xb, yb) => g.fillRect(Math.round(Math.min(xa, xb) - h), Math.round(Math.min(ya, yb) - h), Math.round(Math.abs(xb - xa)) + t, Math.round(Math.abs(yb - ya)) + t);
+    const edge = PANEL.offsetLeft * dpr, ptop = (PANEL.offsetTop - cv.offsetTop) * dpr, hy = ptop + (HIT.offsetTop + HIT.offsetHeight / 2) * dpr, xg = Math.max(px(5), edge - px(14)), from = rx + (24 + WORDS.offsetWidth) * dpr + px(8);
+    g.fillStyle = RED; g.globalAlpha = join;
+    if (!narrow && from < xg) { seg(from, ry, xg, ry); seg(xg, ry, xg, hy); }
+    else { const ym = Math.max(ry + px(16), ptop - px(10)); seg(rx, ry + px(13), rx, ym); seg(rx, ym, xg, ym); seg(xg, ym, xg, hy); }
+    seg(xg, hy, edge, hy); g.globalAlpha = 1;
+  }
   const gone = smooth(0.92, 0.98, p);
   // where they stood, nothing stands
   if (gone > 0) { g.globalAlpha = gone; g.fillStyle = FIELD; g.beginPath(); g.arc(rx, ry, px(9), 0, 7); g.fill(); g.strokeStyle = RED; g.lineWidth = px(2.2); g.stroke(); g.globalAlpha = 1; mono(11, 600); label("these " + SEVEN + " left out", rx + px(14), fieldTop - px(14), gone, "left"); rule(XR, fieldTop - px(9), ry - px(8), px(1), gone * 0.8); }
 
   if (gone > 0) {                                                     // the two numbers, to one scale
-    const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(30), thick = Math.round(px(6)); mono(11, 600);
-    label("with it, server.dirty is " + count(R.last.value), x0, y - px(6), gone, "left"); g.fillRect(x0, y, all, thick);
-    label("without it, " + count(R.without.value) + ", on the same scale", x0, y + px(26), gone, "left"); g.fillRect(x0, y + px(32), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
+    const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(27), thick = Math.round(px(12)); mono(12.5, 600);
+    label("with it, server.dirty is " + count(R.last.value), x0, y - px(7), gone, "left"); g.fillRect(x0, y, all, thick);
+    label("without it, " + count(R.without.value) + ", on the same scale", x0, y + px(33), gone, "left"); g.fillRect(x0, y + px(40), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
   }
   // the times under the field: a finer step comes in as the zoom makes room for its labels
   const shows = []; let places = -1; TICKS.forEach((every, i) => { const room = px(26 + 6.8 * (PLACES[i] < 0 ? 5 : 8 + (PLACES[i] && PLACES[i] + 1))), a = smooth(room * 0.86, room, every * pps); if (a > 0) { shows.push([every, a, PLACES[i]]); places = PLACES[i]; } });
@@ -212,7 +223,7 @@ function draw(j) {
   g.fillStyle = inkOf(0.5); g.fillRect(Math.max(0, X(0)), floor, Math.min(Wd, X(LONG)) - Math.max(0, X(0)), Math.max(1, px(1)));
   for (const [every, a, digits] of shows) for (let i = Math.ceil((T0 + tl) / every - 1e-9); i * every <= T0 + tl + w; i++) {
     const t = i * every - T0, id = Math.round(t * 1000); if (t < -1e-6 || t > LONG + 1e-6 || done.has(id)) continue; done.add(id);
-    const x = X(t); g.fillStyle = inkOf(0.5 * a); g.fillRect(Math.round(x), floor, Math.max(1, px(1)), px(6)); label(clock(t, digits), x, floor + px(20), 0.72 * a, "center", true);
+    const x = X(t); g.fillStyle = inkOf(0.5 * a); g.fillRect(Math.round(x), floor, Math.max(1, px(1)), px(6)); const said = clock(t, digits), wide = g.measureText(said).width / 2; label(said, Math.max(Math.min(x, X(LONG) - wide), X(0) + wide), floor + px(20), 0.72 * a, "center", true);
   }
   if (hover >= 0 && !held && !narrow) { const t = tl + hover * dpr / pps, x = hover * dpr; if (t >= 0 && t <= LONG) { g.fillStyle = inkOf(0.55); g.fillRect(Math.round(x), fieldTop - px(9), Math.max(1, px(1)), fieldH + px(14)); mono(11, 600); label(clock(t, Math.max(0, places + 1)), x, over, [XA, XB, S0, S1].some((s) => Math.abs(X(s) - x) < px(110)) && pair + second > 0.4 ? 0 : 1); } }
 
