@@ -16,8 +16,14 @@ const HOLES = holes(), STOPS = [0, 0.18, 0.36, 0.54, 0.72, 1], REST = 0.028;
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) + 1e-6) / 10 ** Math.max(0, n), s = a % 60; return two(Math.floor(a / 3600)) + ":" + two(Math.floor(a / 60) % 60) + (n < 0 ? "" : ":" + (n ? s.toFixed(n).padStart(n + 3, "0") : two(Math.floor(s)))); };
 
-const cv = document.getElementById("scene"), g = cv.getContext("2d");
-const INK = [246, 245, 241], FIELD = "#0e0f12", RED = "#ff3b2b", inkOf = (a) => `rgba(${INK},${a})`;
+// alpha: false: the browser takes the pixels as they are written. With a see-through canvas it worked through all of them once more in each frame,
+// and on a slow machine without a graphics card a zoom lost every sixth frame to that
+const cv = document.getElementById("scene"), g = cv.getContext("2d", { alpha: false });
+const INK = [246, 245, 241], GROUND = [14, 15, 18], FIELD = "#0e0f12", RED = "#ff3b2b", inkOf = (a) => `rgba(${INK},${a})`;
+// a pixel is written as its colour: the field's, and for each 255th of paper that shows in it so much more of red, green and blue
+const BASE = ((255 << 24) | (GROUND[2] << 16) | (GROUND[1] << 8) | GROUND[0]) >>> 0, [PR, PG, PB] = INK.map((v, k) => (v - GROUND[k]) / 255);
+const ADD = Uint32Array.from({ length: 256 }, (_, a) => (Math.round(PB * a) << 16) | (Math.round(PG * a) << 8) | Math.round(PR * a));
+const put = (q, w) => { pix[q - 3] += w * PR | 0; pix[q - 2] += w * PG | 0; pix[q - 1] += w * PB | 0; };   // q: the fourth number of the pixel
 let snap = false, Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
   const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
@@ -49,17 +55,18 @@ function warm() {
   const list = [...want].slice(0, 36), next = () => { if (!list.length) return; const t = get(list.shift()); splat(t.xs, t.us, 0, Math.min(t.xs.length, 6000), Wd / 256, 0, [2], 1.2, 0); setTimeout(next, 40); }; setTimeout(next, 600);
 }
 
-/* The band is dark (--field) and its points are paper (--field-ink). The picture is paper all over, and a point is how much of it shows: only the fourth number of a pixel is written.
+/* The band is dark (--field) and its points are paper (--field-ink). A point is how much paper shows in a pixel, and it is written as that colour at once (ADD, put):
+   the canvas is opaque, and nothing goes over all the pixels a second time, here or in the browser.
    Where rows are a whole number of pixels high no two points share a pixel, and there the sums are in whole numbers and a pixel is written as one number. */
 /** One line of pixels: a point's width of ink (d, at most 2) every s pixels from x to end, as dark as v. */
 function quick(p0, x, s, end, d, v) {
   const S = Math.round(s * 65536), E = Math.round(end * 65536), D = Math.round(d * 256), V = v | 0;
-  if (D <= 256) for (let at = Math.round(x * 65536); at <= E; at += S) { const f = (at >> 8) & 255, c = 256 - f < D ? 256 - f : D, p = p0 + (at >> 16); out[p] += ((V * c) >> 8) << 24; out[p + 1] += ((V * (D - c)) >> 8) << 24; }
-  else for (let at = Math.round(x * 65536); at <= E; at += S) { const f = (at >> 8) & 255, c0 = 256 - f < D ? 256 - f : D, c1 = D - c0 < 256 ? D - c0 : 256, c2 = D - c0 - c1, p = p0 + (at >> 16); out[p] += ((V * c0) >> 8) << 24; out[p + 1] += ((V * c1) >> 8) << 24; if (c2 > 0) out[p + 2] += ((V * c2) >> 8) << 24; }
+  if (D <= 256) for (let at = Math.round(x * 65536); at <= E; at += S) { const f = (at >> 8) & 255, c = 256 - f < D ? 256 - f : D, p = p0 + (at >> 16); out[p] += ADD[(V * c) >> 8]; out[p + 1] += ADD[(V * (D - c)) >> 8]; }
+  else for (let at = Math.round(x * 65536); at <= E; at += S) { const f = (at >> 8) & 255, c0 = 256 - f < D ? 256 - f : D, c1 = D - c0 < 256 ? D - c0 : 256, c2 = D - c0 - c1, p = p0 + (at >> 16); out[p] += ADD[(V * c0) >> 8]; out[p + 1] += ADD[(V * c1) >> 8]; if (c2 > 0) out[p + 2] += ADD[(V * c2) >> 8]; }
 }
 /** The same for any height of row, and for taking a point away again (v under 0): it stops at white and at ink. */
 function line(q0, x, s, end, d, v) {
-  for (; x <= end; x += s) { const xi = x | 0, c0 = Math.min(1 - (x - xi), d), c1 = Math.min(1, d - c0), c2 = d - c0 - c1, q = q0 + xi * 4; pix[q] += (v * c0) | 0; pix[q + 4] += (v * c1) | 0; if (c2 > 0) pix[q + 8] += (v * c2) | 0; }
+  for (; x <= end; x += s) { const xi = x | 0, c0 = Math.min(1 - (x - xi), d), c1 = Math.min(1, d - c0), c2 = d - c0 - c1, q = q0 + xi * 4; put(q, v * c0); put(q + 4, v * c1); if (c2 > 0) put(q + 8, v * c2); }
 }
 /** The points of one row: every s pixels from x to end, their middle at height y, each d pixels across and as dark as a (of 255). */
 function row(y, x, s, end, d, a) {
@@ -74,7 +81,7 @@ function row(y, x, s, end, d, a) {
   const h = Math.round(d), y0 = Math.round(y - h / 2);
   for (let k = 0; k < h; k++) {                                       // discs, line by line
     const wide = Math.sqrt(1 - ((k + 0.5) / h * 2 - 1) ** 2) * d, q0 = (y0 + k) * W4 + 3, shift = (d - wide) / 2;
-    for (let at = x + shift; at <= end + shift; at += s) { let q = q0 + (at | 0) * 4, left = wide, c = Math.min(1 - (at - (at | 0)), left); pix[q] += (a * c) | 0; q += 4; left -= c; while (left >= 1) { pix[q] += a; q += 4; left -= 1; } if (left > 0) pix[q] += (a * left) | 0; }
+    for (let at = x + shift; at <= end + shift; at += s) { let q = q0 + (at | 0) * 4, left = wide, c = Math.min(1 - (at - (at | 0)), left); put(q, a * c); q += 4; left -= c; while (left >= 1) { put(q, a); q += 4; left -= 1; } if (left > 0) put(q, a * left); }
   }
 }
 /** The finest level, point by point: x = xs * sx + ox, in the row that us names, from the line tops[n] down. A copy is the field's upper rows (us under part) from x0 to x1, once in each strip. */
@@ -86,13 +93,13 @@ function splat(xs, us, i0, i1, sx, ox, tops, d, a, x0 = 0, x1 = Wd, part = 2) {
       const u = us[i]; if (u >= part) continue; const x = xs[i] * sx + ox - half; if (x < lo || x > hi) continue;
       const mid = ((u * ROWS) | 0) * step + step / 2 - tall / 2;
       if (whole) {
-        const at = (x * 256) | 0, f = at & 255, c0 = 256 - f < D ? 256 - f : D, c1 = D - c0 < 256 ? D - c0 : 256, c2 = D - c0 - c1, m0 = ((V * c0) >> 8) << 24, m1 = ((V * c1) >> 8) << 24, m2 = ((V * c2) >> 8) << 24;
+        const at = (x * 256) | 0, f = at & 255, c0 = 256 - f < D ? 256 - f : D, c1 = D - c0 < 256 ? D - c0 : 256, c2 = D - c0 - c1, m0 = ADD[(V * c0) >> 8], m1 = ADD[(V * c1) >> 8], m2 = ADD[(V * c2) >> 8];
         for (let s = 0; s < n; s++) for (let k = 0, p = (tops[s] + Math.floor(mid + 0.01)) * Wd + (at >> 8); k < tall; k++, p += Wd) { out[p] += m0; out[p + 1] += m1; if (c2 > 0) out[p + 2] += m2; }
       } else {
         const xi = x | 0, c0 = Math.min(1 - (x - xi), d), c1 = Math.min(1, d - c0), c2 = d - c0 - c1;
         for (let s = 0; s < n; s++) {
           const y = tops[s] + mid, yi = y | 0, over = y - yi;
-          for (let k = 0, q = yi * W4 + xi * 4 + 3; k <= tall; k++, q += W4) { const w = v * (k === 0 ? 1 - over : k === tall ? over : 1); pix[q] += (w * c0) | 0; pix[q + 4] += (w * c1) | 0; if (c2 > 0) pix[q + 8] += (w * c2) | 0; }
+          for (let k = 0, q = yi * W4 + xi * 4 + 3; k <= tall; k++, q += W4) { const w = v * (k === 0 ? 1 - over : k === tall ? over : 1); put(q, w * c0); put(q + 4, w * c1); if (c2 > 0) put(q + 8, w * c2); }
         }
       }
     }
@@ -102,7 +109,7 @@ function splat(xs, us, i0, i1, sx, ox, tops, d, a, x0 = 0, x1 = Wd, part = 2) {
   for (let i = i0; i < i1; i++) {
     const cx = xs[i] * sx + ox; if (cx < half + 1 || cx > hi) continue;
     let q0 = Math.round(tops[0] + (((us[i] * ROWS) | 0) + 0.5) * step - h / 2) * W4 + 3;
-    for (let r = 0; r < h; r++, q0 += W4) { const x = cx - wide[r]; let q = q0 + (x | 0) * 4, left = 2 * wide[r], c = Math.min(1 - (x - (x | 0)), left); pix[q] += (a * c) | 0; q += 4; left -= c; while (left >= 1) { pix[q] += a; q += 4; left -= 1; } if (left > 0) pix[q] += (a * left) | 0; }
+    for (let r = 0; r < h; r++, q0 += W4) { const x = cx - wide[r]; let q = q0 + (x | 0) * 4, left = 2 * wide[r], c = Math.min(1 - (x - (x | 0)), left); put(q, a * c); q += 4; left -= c; while (left >= 1) { put(q, a); q += 4; left -= 1; } if (left > 0) put(q, a * left); }
   }
 }
 
@@ -131,7 +138,7 @@ function draw(j) {
   const x0 = X(n === 3 ? S0 : XA), x1 = X(n === 3 ? S1 : XB), pale = (n === 3 ? thrice : once) * 200, dc = Math.min(d, 2);
 
   const t0 = performance.now(), used = Math.min(rows, Math.ceil(n ? tops[n - 1] + lines * step + 3 : top + fieldH + 3));   // the lines of pixels that hold points
-  out.fill((INK[2] << 16) | (INK[1] << 8) | INK[0], 0, used * Wd);                           // paper with nothing of it showing yet
+  out.fill(BASE, 0, used * Wd);                                                             // the field, with no paper showing yet
   const wide = LONG / cols(full), s = wide * pps, comes = full + 1 < FINE && grow > 0.02;
   for (let r = 0; r < ROWS; r++) {
     const f = phase(r, full), first = ((Math.max(0, Math.ceil(tl / wide - f)) + f) * wide - tl) * pps, last = Math.min(Wd, ((cols(full) - 1 + f) * wide - tl) * pps) + 0.75, between = f < 0.5 ? s / 2 : -s / 2, y = top + (r + 0.5) * step;
@@ -152,10 +159,10 @@ function draw(j) {
       if (n && x1 > x0) splat(t.xs, t.us, i0, i1, wj * pps, (t.c0 * wj - tl) * pps, tops, Math.min(small(one), 2), pale * one, x0, x1, lines / ROWS);
     }
   }
-  const t1 = performance.now(); g.putImageData(img, 0, head, 0, 0, Wd, used); g.clearRect(0, head + used, Wd, rows - used); const t2 = performance.now();
+  const t1 = performance.now(); g.putImageData(img, 0, head, 0, 0, Wd, used); g.fillStyle = FIELD; g.fillRect(0, head + used, Wd, rows - used); const t2 = performance.now();
 
   // over the points: snapshots as upright lines, the times, that client's packets
-  g.clearRect(0, 0, Wd, head); g.clearRect(0, head + rows, Wd, Hd - head - rows);
+  g.fillRect(0, 0, Wd, head); g.fillRect(0, head + rows, Wd, Hd - head - rows);
   const mono = (size, weight = 500) => { g.font = `${weight} ${Math.round(size * dpr)}px "Red Hat Mono", ui-monospace, monospace`; };
   const rule = (t, y0, y1, thick, a, clear = 0) => {                // clear: so much of the points beside the line is claimed away, and it stands free
     const x = X(t); if (x < -2 || x > Wd + 2 || a <= 0) return; const solid = Math.max(1, Math.floor(thick + 1e-6)), rest = Math.max(0, thick - solid), wide = solid + (rest > 0.02 ? 1 : 0), left = Math.round(x - solid / 2);
@@ -177,8 +184,11 @@ function draw(j) {
   if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
   mono(11, 600); g.textBaseline = "alphabetic"; const over = fieldTop - px(14);
   const first = 1 - smooth(0.02, 0.07, p), count = (v) => v.toLocaleString("en-US"), upper = fieldTop - px(32);
-  label((narrow ? "" : "Redis 6.0.9 under load: ") + count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`), Math.max(px(6), X(0)), upper, first, "left");             // the first screen names what stands in it
-  label(narrow ? "lines: snapshots" : "upright lines: the snapshots that were kept, the newest a second apart", Math.min(Wd - px(6), X(LONG)), upper, first, "right");
+  if (first > 0) {                                                  // the first screen names what stands in it; of the snapshots it says as much as has room beside that
+    const far = Wd * LONG / (WIN[0][1] - WIN[0][0]), names = (narrow ? "" : "Redis 6.0.9 under load: ") + count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`);
+    const marks = (narrow ? [] : ["upright lines: the snapshots that were kept, the newest a second apart", "upright lines: snapshots that were kept"]).find((t) => g.measureText(names).width + g.measureText(t).width + px(28) <= far) || "lines: snapshots";
+    label(names, Math.max(px(6), X(0)), upper, first, "left"); label(marks, Math.min(Wd - px(6), X(LONG)), upper, first, "right");
+  }
   const bracket = (a, b, text, al) => {                              // what the next stop looks into
     if (al <= 0) return; const xa = Math.round(X(a)), xb = Math.round(X(b)), y = fieldTop - px(9), t = Math.max(1, Math.round(px(1.4)));
     g.fillStyle = inkOf(al); g.fillRect(xa, y, xb - xa + t, t); g.fillRect(xa, y, t, px(9)); g.fillRect(xb, y, t, px(9)); label(text, (xa + xb) / 2, over, al); claimed.push([...spanOf(text, (xa + xb) / 2), al]);
