@@ -33,7 +33,7 @@
 <section data-from="-1" data-to=".09" data-rest="0" class="on first">
   <div class="q">
     <p class="kick">Redis 6.0.9 under load, ten recorded minutes</p>
-    <h1 data-words>One of these <span class="n" data-v="run.requests">11,993,691</span> requests broke the number.</h1>
+    <h1>One of these <span class="n" data-v="run.requests">11,993,691</span> requests broke the number.</h1>
     <p class="say">whodunit finds which one, and the line of code it reached.</p>
   </div>
   <div class="known">
@@ -45,7 +45,7 @@
 <section data-from=".09" data-to=".27" data-rest=".18">
   <div class="q">
     <p class="kick">The half minute between two snapshots</p>
-    <h2 data-words>One of these <span class="n" data-v="run.walk.packets">603,290</span>.</h2>
+    <h2>One of these <span class="n" data-v="run.walk.packets">603,290</span>.</h2>
   </div>
   <div class="note">
     <p class="say">Copies of the machine, started from snapshots, find the two between which the number went wrong, and one copy plays that half minute again.</p>
@@ -55,7 +55,7 @@
 <section data-from=".27" data-to=".45" data-rest=".36">
   <div class="q">
     <p class="kick">One second</p>
-    <h2 data-words>One of these <span class="n" data-v="run.replays.0.packets">20,162</span>.</h2>
+    <h2>One of these <span class="n" data-v="run.replays.0.packets">20,162</span>.</h2>
   </div>
   <div class="note">
     <p class="say">That copy stopped <b data-v="run.walk.stops">29</b> times on its way, which gives the second, and the packets of that second are played into a copy three times.</p>
@@ -65,7 +65,7 @@
 <section data-from=".45" data-to=".63" data-rest=".54">
   <div class="q">
     <p class="kick">One client, <span data-v="run.without.client">10.9.0.1:41586</span></p>
-    <h2 data-words>One of these <span class="n" data-v="run.without.packets">7</span>.</h2>
+    <h2>One of these <span class="n" data-v="run.without.packets">7</span>.</h2>
   </div>
   <div class="note">
     <p class="say">Each replay stops at the instruction that writes the number, and the thread that runs it is working on a request of one client.</p>
@@ -75,7 +75,7 @@
 <section data-from=".63" data-to=".82" data-rest=".72">
   <div class="q">
     <p class="kick">The request, and the line it reached</p>
-    <h2 data-words>This one.</h2>
+    <h2>This one.</h2>
   </div>
   <div class="note">
     <p class="say">Take a thousand million members out of a set that has three: Redis takes the three, and adds a thousand million to its count of changes.</p>
@@ -89,7 +89,7 @@
 <section data-from=".88" data-to="2" data-rest="1">
   <div class="q">
     <p class="kick">The same packets without that client</p>
-    <h2 data-words>Without it: <span class="n" data-v="run.without.value">1,709,909</span>.</h2>
+    <h2>Without it: <span class="n" data-v="run.without.value">1,709,909</span>.</h2>
   </div>
   <div class="note">
     <p class="say">One more copy gets the same packets without the <b data-v="run.without.packets">7</b> of that client, and there the number does not jump.</p>

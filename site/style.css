@@ -14,7 +14,7 @@ code,pre,.out{font-family:var(--ff-mono)}
 .skip{position:fixed;left:12px;top:-60px;z-index:9;background:var(--surface-1);padding:10px 14px;border-radius:var(--r-sm)}
 .skip:focus{top:70px}
 @media (min-width:900px){.skip:focus{top:11px;left:176px}}
-[data-from] .w{transition:opacity var(--dur-exit) var(--ease-exit),transform 0s linear var(--dur-exit)}   /* words leave where they stand */
+[data-from].on > *{transition-delay:0s}   /* the next words come as the last ones go: the place for words is never empty */
 
 /* the bar: the stops are the numbers the zoom passes */
 .bar{position:fixed;z-index:6;left:0;right:0;top:0;height:64px;padding:0 var(--edge);display:flex;align-items:center;gap:28px;font:600 15px/1 var(--ff-body);transition:opacity var(--dur-short-4) var(--ease-standard)}
