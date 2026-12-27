@@ -9,18 +9,18 @@
   --ff-display:"Saira",system-ui; --ff-body:"Bricolage Grotesque",system-ui; --ff-mono:"Red Hat Mono",ui-monospace; /* next/font's variables override these */
 
   /* colour with a point of view (craft.md §3): two hues from the subject, the dominant one owns the page by area */
-  --hue: 150;                                            /* the dominant hue: neutrals, shadows and highlights lean toward it */
-  --hue-accent: 27;                                      /* the second colour: the primary action, the live thing, the result */
+  --hue: 85;                                            /* the dominant hue: neutrals, shadows and highlights lean toward it */
+  --hue-accent: 33;                                      /* the second colour: the primary action, the live thing, the result */
   /* surfaces: canvas = default · surface-1 = raised panels · surface-sunken = wells · surface-2 = hover and tonal fills */
   /* placeholder values: the concept replaces every one. The canvas is the neutral beside the colour, never the colour */
-  --canvas:#FBFAEF; --surface-1:#FFFEF7; --surface-2:#E7F0D2;
+  --canvas:#F6F5F1; --surface-1:#FFFFFF; --surface-2:#ECEAE3;
   --surface-sunken: color-mix(in oklch, var(--canvas), black 4%);
-  --field:#57C173; --field-ink:#0B2A17;   /* the page's colour, from the world, at full strength: the whole page, a panel or a band */
-  --line:#D5DFC2;                                        /* dividers: decorative, exempt from 3:1 */
+  --field:#0E0F12; --field-ink:#F6F5F1;   /* the page's colour, from the world, at full strength: the whole page, a panel or a band */
+  --line:#DAD8CF;                                        /* dividers: decorative, exempt from 3:1 */
   --hairline: color-mix(in oklch, var(--ink) 8%, transparent);   /* 1 px separators where space alone can't separate */
-  --line-input:#6F7F6A;                                  /* field/control boundaries: >=3:1 on canvas AND surface-1 */
-  --ink:#0B2A17; --ink-muted:#35513F;                    /* muted = secondary text, >=4.5:1 at any size >=12px */
-  --accent:#A70311; --accent-ink:#FFFFFF;
+  --line-input:#75736B;                                  /* field/control boundaries: >=3:1 on canvas AND surface-1 */
+  --ink:#0E0F12; --ink-muted:#4A4C54;                    /* muted = secondary text, >=4.5:1 at any size >=12px */
+  --accent:#CF3000; --accent-ink:#FFFFFF;
   --accent-hover: oklch(from var(--accent) calc(l - .06) c h);
   --accent-press: oklch(from var(--accent) calc(l - .12) c h);
   --accent-container: color-mix(in oklch, var(--accent) 14%, var(--surface-1));

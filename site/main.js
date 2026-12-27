@@ -1,340 +1,236 @@
-// The lawn: ten recorded minutes of a server, drawn from site/data.js. One stripe is one second, one post is one snapshot,
-// and the request stands where it was sent. The camera is a pinhole on a 2D canvas; scroll (journey.js) walks it back.
+// The field: ten recorded minutes of a server, and one unbroken zoom from all of its requests to the one that broke the number.
+// Everything comes from site/data.js (made from results/long/spop-25.txt); where the points stand is field.js. Scroll (journey.js) is the zoom.
+// The points are written into the picture's own pixels, row by row, so a machine without a graphics chip draws them as fast as one with.
 import { Journey, track, clamp, mix, smooth } from "./journey.js";
-import GLYPHS from "./glyphs.js";
+import { tile, cols, phase, holes, seconds, ROWS, LOW, FINE } from "./field.js";
 
-const R = window.WHODUNIT.run;
-const secs = (t) => { const [h, m, s] = t.split(":"); return h * 3600 + m * 60 + +s; };
-const END = secs(R.last.at);
-const at = (t) => -(((END - secs(t)) % 86400 + 86400) % 86400);     // a recorded time as a place: seconds before the last snapshot
-const XR = at(R.request.sent), XA = at(R.half.since), XB = at(R.half.until), XS0 = at(R.second.since), XS1 = at(R.second.until);
-const POSTS = R.snapshots, LONG = POSTS - 1, HALF = 95;              // stripes, and half the lawn's width
-const CH = 8, TH = 6, NH = 19, NT = 6, NX = 14;                      // the request's letters and the number's digits: height, thickness, where
-const K = (-XR - TH) / CH;                                           // the sun is so low that the shade of a capital ends at the last snapshot
-const LANE = -91, FENCE = -97.5;                                    // the lane where the copies run, and the posts beside it
-const REQUEST = R.request.text.replace(/\\r\\n$/, "");
+const R = window.WHODUNIT.run, T0 = seconds(R.began), at = (t) => seconds(t) - T0;                       // seconds since the recording began
+const LONG = at(R.last.at), XA = at(R.half.since), XB = at(R.half.until), S0 = at(R.second.since), S1 = at(R.second.until), XR = at(R.request.sent);
+const SEVEN = R.without.packets, APART = 0.004, ROW7 = 32, DOT = 0.56;   // that client's packets: only the request's time is in the output, the others are set beside it, between two rows
 const KEPT = (() => {                                                // the snapshots that are left at the end: the newest 30 a second apart, the older ones half a minute apart (docs/limits.md)
-  const out = [], step = XB - XA; for (let i = 0; i < 30; i++) out.push(-i * step / 30);
-  for (let x = XB; x < -29.5; x += step) out.push(x); for (let x = XA; x >= -LONG; x -= step) out.push(x);
+  const out = [], step = XB - XA; for (let i = 0; i < 30; i++) out.push(LONG - i * step / 30);
+  for (let x = XB + step; x < LONG - 29.5; x += step) out.push(x); for (let x = XA - step; x >= 0; x -= step) out.push(x);
   return out;
 })();
+const HOLES = holes(), STOPS = [0, 0.18, 0.36, 0.54, 0.72, 1], REST = 0.028;
+const two = (n) => String(n).padStart(2, "0");
+const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) + 1e-6) / 10 ** Math.max(0, n), s = a % 60; return two(Math.floor(a / 3600)) + ":" + two(Math.floor(a / 60) % 60) + (n < 0 ? "" : ":" + (n ? s.toFixed(n).padStart(n + 3, "0") : two(Math.floor(s)))); };
 
-const canvas = document.getElementById("scene"), g = canvas.getContext("2d");   // drawn again only when the view changes
-const haze = document.getElementById("air"), air = haze.getContext("2d");       // what drifts has a sheet of its own, so the lawn is not drawn again for it
-let dpr = 1, px = 1, scale = 0, drawn = "", idle = 0;                // on a machine that paints it too slowly the canvas holds fewer pixels while the view moves
-const SIZES = [1, 0.5, 0.34];
-let W = 0, H = 0, tall = false;
-const cam = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, ux: 0, uy: 0, uz: 0, fl: 1000, cx: 0, cy: 0 };
-function aim(px, py, pz, tx, ty, tz, fl) {
-  let fx = tx - px, fy = ty - py, fz = tz - pz; const l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l;
-  let rx = fy, ry = -fx; const rl = Math.hypot(rx, ry) || 1; rx /= rl; ry /= rl;
-  Object.assign(cam, { x: px, y: py, z: pz, fx, fy, fz, rx, ry, ux: ry * fz, uy: -rx * fz, uz: rx * fy - ry * fx, fl });
-}
-const NEAR = 0.06, sc = new Float64Array(3 * 1024), cl = new Float64Array(3 * 1100), one = new Float64Array(3);
-/** One closed outline, given in the world, added to the path; cut where it passes behind the lens. */
-function poly(w, n) {
-  let any = false, all = true;
-  for (let i = 0; i < n; i++) {
-    const x = w[3 * i] - cam.x, y = w[3 * i + 1] - cam.y, z = w[3 * i + 2] - cam.z, cz = x * cam.fx + y * cam.fy + z * cam.fz;
-    sc[3 * i] = x * cam.rx + y * cam.ry; sc[3 * i + 1] = x * cam.ux + y * cam.uy + z * cam.uz; sc[3 * i + 2] = cz; if (cz > NEAR) any = true; else all = false;
-  }
-  if (!any) return false;
-  let m = n, s = sc;
-  if (!all) {
-    m = 0; s = cl;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, az = sc[3 * i + 2], bz = sc[3 * j + 2];
-      if (az > NEAR) { cl[3 * m] = sc[3 * i]; cl[3 * m + 1] = sc[3 * i + 1]; cl[3 * m + 2] = az; m++; }
-      if ((az > NEAR) !== (bz > NEAR)) { const k = (NEAR - az) / (bz - az); cl[3 * m] = sc[3 * i] + k * (sc[3 * j] - sc[3 * i]); cl[3 * m + 1] = sc[3 * i + 1] + k * (sc[3 * j + 1] - sc[3 * i + 1]); cl[3 * m + 2] = NEAR; m++; }
-    }
-    if (m < 3) return false;
-  }
-  for (let i = 0; i < m; i++) { const k = cam.fl / s[3 * i + 2], X = cam.cx + s[3 * i] * k, Y = cam.cy - s[3 * i + 1] * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
-  g.closePath(); return true;
-}
-/** One point of the world on the screen: [x, y, how far in front], or null behind the lens. */
-function see(x, y, z) {
-  x -= cam.x; y -= cam.y; z -= cam.z; const cz = x * cam.fx + y * cam.fy + z * cam.fz; if (cz <= NEAR) return null;
-  const k = cam.fl / cz; one[0] = cam.cx + (x * cam.rx + y * cam.ry) * k; one[1] = cam.cy - (x * cam.ux + y * cam.uy + z * cam.uz) * k; one[2] = cz; return one;
-}
-const quad = new Float64Array(12);
-function q4(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) { quad[0] = ax; quad[1] = ay; quad[2] = az; quad[3] = bx; quad[4] = by; quad[5] = bz; quad[6] = cx; quad[7] = cy; quad[8] = cz; quad[9] = dx; quad[10] = dy; quad[11] = dz; return poly(quad, 4); }
-
-/* ---- letters that stand: a word as slabs, its sunlit face at x, its shaded face th further on ---- */
-const turn = (() => { const c = GLYPHS.O.c[0]; let a = 0; for (let i = 0; i < c.length; i++) { const j = (i + 1) % c.length; a += c[i][0] * c[j][1] - c[j][0] * c[i][1]; } return a < 0 ? 1 : -1; })();
-function word(text, ch) {
-  let wide = 0; for (const c of text) wide += GLYPHS[c].w * ch;
-  let y = -wide / 2; const out = [];
-  for (const c of text) { const gl = GLYPHS[c]; if (gl.c.length) out.push({ y0: y, mid: y + gl.w * ch / 2, c: gl.c, ch }); y += gl.w * ch; }
-  return out;
-}
-const buf = new Float64Array(3 * 1024);
-function cap(gl, x, sink) {
-  for (const c of gl.c) {
-    let n = 0;
-    for (let i = 0, k = c.length; i < k; i++) {                      // what has sunk below the lawn is cut off
-      const a = c[i], b = c[(i + 1) % k], az = a[1] - sink, bz = b[1] - sink;
-      if (az >= 0) { buf[3 * n] = x; buf[3 * n + 1] = gl.y0 + a[0] * gl.ch; buf[3 * n + 2] = az * gl.ch; n++; }
-      if ((az >= 0) !== (bz >= 0)) { const t = az / (az - bz); buf[3 * n] = x; buf[3 * n + 1] = gl.y0 + (a[0] + t * (b[0] - a[0])) * gl.ch; buf[3 * n + 2] = 0; n++; }
-    }
-    if (n > 2) poly(buf, n);
-  }
-}
-const walls = [];
-function slab(gl, x, th, sink, ink) {
-  const dx = cam.x - (x + th / 2), dy = cam.y - gl.mid, far = Math.hypot(dx, dy, cam.z - gl.ch / 2), px = gl.ch * cam.fl / far;
-  if (px < 1.5 || (1 - sink) * gl.ch < 0.01) return;
-  const front = cam.x > x + th, back = cam.x < x;
-  if (px > 9) {
-    walls.length = 0;
-    for (const c of gl.c) for (let i = 0, n = c.length; i < n; i++) {
-      const a = c[i], b = c[(i + 1) % n], ay = gl.y0 + a[0] * gl.ch, az = (a[1] - sink) * gl.ch, by = gl.y0 + b[0] * gl.ch, bz = (b[1] - sink) * gl.ch;
-      if (az < 0 && bz < 0) continue;
-      const ny = -(bz - az) * turn, nz = (by - ay) * turn, my = (ay + by) / 2, mz = (az + bz) / 2;
-      if ((cam.y - my) * ny + (cam.z - mz) * nz <= 0) continue;
-      const l = Math.hypot(ny, nz) || 1; walls.push({ ay, az, by, bz, lit: nz / l, d: (cam.y - my) ** 2 + (cam.z - mz) ** 2 });
-    }
-    if (px > 60) walls.sort((p, q) => q.d - p.d);
-    let now = ""; g.lineWidth = 0.8; g.lineJoin = "round"; g.beginPath();
-    for (const w of walls) { const fill = w.lit > 0.3 ? ink.top : w.lit < -0.3 ? ink.under : ink.side; if (fill !== now) { if (now) { g.fillStyle = g.strokeStyle = now; g.fill(); g.stroke(); g.beginPath(); } now = fill; } q4(x, w.ay, Math.max(0, w.az), x, w.by, Math.max(0, w.bz), x + th, w.by, Math.max(0, w.bz), x + th, w.ay, Math.max(0, w.az)); }
-    if (now) { g.fillStyle = g.strokeStyle = now; g.fill(); g.stroke(); }
-  }
-  if (front || back) { g.beginPath(); cap(gl, front ? x + th : x, sink); g.fillStyle = front ? ink.shade : ink.sun; g.fill("evenodd"); }
-}
-const BRICK = { sun: "#e9452f", shade: "#8e1712", top: "#f2603e", side: "#b3221a", under: "#5c0e0c" };
-const BONE = { sun: "#fffdf2", shade: "#eef7ee", top: "#fffbe2", side: "#cfe3d4", under: "#9dbba9" };
-const request = word(REQUEST, CH), numbers = { was: word(String(R.last.value), NH), without: word(String(R.without.value), NH) };
-
-/* ---- what lies on the ground ---- */
-function shadeOf(glyphs, x, k) {              // the shade of standing digits: their own outline, laid down k times as long
-  for (const gl of glyphs) for (const c of gl.c) { const n = c.length; for (let i = 0; i < n; i++) { buf[3 * i] = x + c[i][1] * gl.ch * k; buf[3 * i + 1] = gl.y0 + c[i][0] * gl.ch; buf[3 * i + 2] = 0; } poly(buf, n); }
-}
-const bands = (() => {                         // the three words of the request, from where to where each stands across the lawn
-  const out = []; let end = -1e9;
-  for (const gl of request) { const to = 2 * gl.mid - gl.y0; if (gl.y0 - end > 0.3 * CH) out.push([gl.y0, to]); else out[out.length - 1][1] = to; end = to; }
-  return out;
-})();
-const COLS = 71, ROWS = Math.ceil(R.replays[0].packets / COLS), LAST = R.replays[0].packets - (ROWS - 1) * COLS, TW = 1136, TH2 = 96, TALL = 0.09;
-const tufts = [0, 1, 2, 3].map((v) => {       // the stripe of that second in the lane holds one blade for each packet of the replay, row behind row
-  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = TW; c.height = TH2; let s = 7 + v;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < COLS; i++) { const at = (i + 0.2 + 0.6 * rnd()) / COLS * TW, h = 44 + 50 * rnd(), lean = (rnd() - 0.4) * 12; x.fillStyle = i & 1 ? "#2f8f52" : "#8be39a"; x.beginPath(); x.moveTo(at - 3.4, TH2); x.lineTo(at + 3.4, TH2); x.lineTo(at + lean, TH2 - h); x.fill(); }
-  return c;
-});
-
-const state = { lit: 0 };
-const motes = Array.from({ length: 46 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.371) % 1, c: (i * 0.137) % 1 }));
-function drift(j) {                                                  // motes in the low sun: all that moves while the visitor rests
-  air.clearRect(0, 0, W, H); if (j.still) return; air.fillStyle = "rgba(255,250,214,.8)";
-  for (const m of motes) { const x = ((m.a + j.t * 0.004 * (0.4 + m.c)) % 1) * W, y = ((m.b + Math.sin(j.t * 0.21 + m.a * 9) * 0.012 + j.t * 0.002) % 1) * H; air.globalAlpha = 0.16 + 0.3 * m.c; air.beginPath(); air.arc(x, y, 0.6 + m.c * 1.6, 0, 7); air.fill(); }
-}
-function sky() {
-  const hx = cam.fx, hy = cam.fy, hl = Math.hypot(hx, hy) || 1, far = see(cam.x + hx / hl * 1e6, cam.y + hy / hl * 1e6, cam.z), hz = far ? far[1] : (cam.fz < 0 ? -1e5 : 1e5);
-  if (hz > 0) { const s = g.createLinearGradient(0, Math.min(0, hz - H), 0, hz); s.addColorStop(0, "#5aa7ea"); s.addColorStop(0.55, "#a9d2ee"); s.addColorStop(1, "#fff1b8"); g.fillStyle = s; g.fillRect(0, 0, W, Math.min(H, hz) + 1); }
-  if (hz < H) { const m = g.createLinearGradient(0, Math.max(0, hz), 0, Math.max(0, hz) + H * 0.9); m.addColorStop(0, "#d9e7a0"); m.addColorStop(0.18, "#bfdc7c"); m.addColorStop(1, "#a9d068"); g.fillStyle = m; g.fillRect(0, Math.max(0, hz), W, H); }
-  g.fillStyle = "rgba(96,150,48,.09)"; g.beginPath(); for (let x = -4000; x < 1400; x += 160) q4(x, -3000, 0, x, 3000, 0, x + 80, 3000, 0, x + 80, -3000, 0); g.fill();   // the meadow is mown too, in wide bands
-  const s = see(cam.x - 1e6, cam.y, cam.z + 1e6 / K); if (s) { g.fillStyle = "#fffdf0"; g.beginPath(); g.arc(s[0], s[1], Math.max(9, cam.fl * 0.022), 0, 7); g.fill(); }
-  return hz;
-}
-function sun(hz) {
-  const s = see(cam.x - 1e6, cam.y, cam.z + 1e6 / K); if (!s) return;
-  const x = s[0], y = s[1], r = Math.max(W, H);
-  g.globalCompositeOperation = "screen";
-  let v = g.createRadialGradient(x, y, 0, x, y, r * 0.9); v.addColorStop(0, "rgba(255,244,190,.95)"); v.addColorStop(0.05, "rgba(255,236,160,.7)"); v.addColorStop(0.3, "rgba(255,226,140,.22)"); v.addColorStop(1, "rgba(255,226,140,0)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = "source-over";
-}
-function lawn() {
-  g.beginPath(); q4(-LONG - 5, -HALF - 1, 0, -LONG - 5, HALF + 1, 0, 35, HALF + 1, 0, 35, -HALF - 1, 0); g.fillStyle = "#3f9d58"; g.fill();   // its edge
-  g.beginPath(); q4(-LONG - 4, -HALF, 0, -LONG - 4, HALF, 0, 34, HALF, 0, 34, -HALF, 0); g.fillStyle = "#57c173"; g.fill();
-  g.beginPath(); for (let m = 0; m < LONG; m += 120) q4(-m - 60, -HALF, 0, -m - 60, HALF, 0, -m, HALF, 0, -m, -HALF, 0); g.fillStyle = "#4fb86a"; g.fill();   // every other minute a shade darker
-  const a = see(cam.x + cam.fx * 400, cam.y + cam.fy * 400, 0), mid = Math.hypot(cam.x - clamp(cam.x + cam.fx * 300, -LONG, 0), cam.z), size = cam.fl / mid * Math.abs(cam.z) / mid;
-  g.globalAlpha = clamp(0.2 + size * 0.5, 0.25, 1); g.beginPath();
-  for (let i = 0; i < LONG; i += 2) { const d2 = (cam.x + i + 0.5) ** 2 + cam.z * cam.z; if (cam.fl * Math.abs(cam.z) / d2 > 0.7 || d2 < 900) q4(-i - 1, -HALF, 0, -i - 1, HALF, 0, -i, HALF, 0, -i, -HALF, 0); }
-  g.fillStyle = "#49b066"; g.fill(); g.globalAlpha = 1;
-}
-function shade(sink) {                         // the sun is low: the shade of the request lies over everything after it, as far as the last snapshot
-  const reach = (1 - sink) * CH * K;
-  g.globalCompositeOperation = "multiply"; g.fillStyle = "#62a08c"; g.beginPath();
-  if (reach > 0.5) for (const [a, b] of bands) q4(XR + TH, a, 0, XR + TH, b, 0, XR + TH + reach, b, 0, XR + TH + reach, a, 0);
-  g.fill(); g.beginPath(); shadeOf(state.lit > 0.5 ? numbers.without : numbers.was, NX + NT, 0.42); g.fill("evenodd");
-  g.globalCompositeOperation = "source-over";
-}
-function fence() {
-  const by = new Map();
-  for (const x of KEPT) {
-    const a = see(x, FENCE, 0); if (!a) continue; const ax = a[0], ay = a[1], d = a[2], b = see(x, FENCE, 2.2); if (!b) continue;
-    if (ax < -40 || ax > W + 40) continue;
-    const w = Math.max(1, Math.round(0.16 * cam.fl / d)); let path = by.get(w); if (!path) by.set(w, path = new Path2D()); path.moveTo(ax, ay); path.lineTo(b[0], b[1]);
-  }
-  g.strokeStyle = "#fffdf2"; g.lineCap = "butt"; for (const [w, path] of by) { g.lineWidth = w; g.stroke(path); }
-}
-function pole(x, y, h, flag, colour) {
-  const a = see(x, y, 0); if (!a) return; const ax = a[0], ay = a[1], d = a[2], b = see(x, y, h); if (!b) return; const bx = b[0], byy = b[1];
-  g.strokeStyle = "#fffdf2"; g.lineWidth = Math.max(1, 0.1 * cam.fl / d); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, byy); g.stroke();
-  g.beginPath(); quad[0] = x; quad[1] = y; quad[2] = h; quad[3] = x + flag * 0.8; quad[4] = y - flag * 0.6; quad[5] = h - flag * 0.28; quad[6] = x; quad[7] = y; quad[8] = h - flag * 0.56; if (poly(quad, 3)) { g.fillStyle = colour; g.fill(); }
-}
-function box(x0, x1, y0, y1, z0, z1, top, side, sun, back) {      // faces that look at the camera only
-  const face = (c, ...p) => { g.beginPath(); if (q4(...p)) { g.fillStyle = c; g.fill(); } };
-  if (cam.x < x0) face(sun, x0, y0, z0, x0, y1, z0, x0, y1, z1, x0, y0, z1); if (cam.x > x1) face(back, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
-  if (cam.y < y0) face(side, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1); if (cam.y > y1) face(side, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);
-  if (cam.z > z1) face(top, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
-}
-function mower(x, y) {                                               // a copy of the machine: it starts at a snapshot and runs forward over the packets
-  const x0 = x - 1.9, y0 = y - 0.8, y1 = y + 0.8, hx = x0 - 0.5, hz = 1.9;
-  const bar = () => { const a = see(x0 + 0.1, y0 + 0.1, 0.72), ax = a && a[0], ay = a && a[1], b = see(hx, y0 + 0.1, hz), bx = b && b[0], by = b && b[1], c = see(hx, y1 - 0.1, hz), cx = c && c[0], cy = c && c[1], d = see(x0 + 0.1, y1 - 0.1, 0.72); if (!a || !b || !c || !d) return; g.strokeStyle = "#0b2a17"; g.lineJoin = g.lineCap = "round"; g.lineWidth = Math.max(1, 0.09 * cam.fl / d[2]); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(cx, cy); g.lineTo(d[0], d[1]); g.stroke(); };
-  const wheels = (wy0, wy1) => { box(x0 + 0.12, x0 + 0.62, wy0, wy1, 0, 0.6, "#143f22", "#0b2a17", "#143f22", "#0b2a17"); box(x - 0.62, x - 0.12, wy0, wy1, 0, 0.6, "#143f22", "#0b2a17", "#143f22", "#0b2a17"); };
-  if (cam.x > x0) bar();                                             // the handle is behind the deck when seen from in front
-  wheels(cam.y < y ? y1 : y0 - 0.14, cam.y < y ? y1 + 0.14 : y0);    // the far pair first
-  box(x0, x, y0, y1, 0.14, 0.72, "#fffdf2", "#e2ecdf", "#fffdf2", "#b9cdbd");
-  box(x0 + 0.4, x - 0.25, y0 + 0.18, y1 - 0.18, 0.72, 1.15, "#f4dc43", "#d9b92e", "#ffe96b", "#bf9f24");
-  wheels(cam.y < y ? y0 - 0.14 : y1, cam.y < y ? y0 : y1 + 0.14);
-  if (cam.x <= x0) bar();
-}
-function grass() {
-  const far = Math.hypot(cam.x - XR, cam.y - LANE, cam.z); if (far > 70) return;
-  g.beginPath(); if (q4(XS0, LANE - 2.5, 0, XS0, LANE + 2.5, 0, XS1, LANE + 2.5, 0, XS1, LANE - 2.5, 0)) { g.fillStyle = "#6fd086"; g.fill(); }
-  if (far > 14) return;
-  g.globalAlpha = clamp((14 - far) / 4);
-  for (let k = 0; k < ROWS; k++) {                                   // the far rows first
-    const r = cam.y < LANE ? ROWS - 1 - k : k, y = LANE - 2.5 + (r + 0.5) / ROWS * 5, a = see(XS0, y, 0); if (!a) continue;
-    const ax = a[0], ay = a[1], b = see(XS1, y, 0); if (!b) continue; const bx = b[0], by = b[1], c = see(XS0, y, TALL); if (!c || ay - c[1] < 1.5) continue;
-    const wide = r === ROWS - 1 ? TW * LAST / COLS : TW;
-    g.setTransform(px * (bx - ax) / TW, px * (by - ay) / TW, px * (ax - c[0]) / TH2, px * (ay - c[1]) / TH2, px * c[0], px * c[1]); g.drawImage(tufts[(r * 7) % 4], 0, 0, wide, TH2, 0, 0, wide, TH2);
-  }
-  g.setTransform(px, 0, 0, px, 0, 0); g.globalAlpha = 1;
-}
-function theirs() {                                                   // the 7 packets of that client, and among them the request
-  if (Math.hypot(cam.x - XR, cam.y - LANE, cam.z) > 46) return;
-  if (state.lit > 0.5) return;
-  g.fillStyle = "#e9452f"; g.beginPath();
-  for (let k = 0; k < R.without.packets; k++) {                      // the request's own blade is the tall one
-    const x = k ? mix(XS0, XS1, (k + 1) / 8) : XR, y = LANE + (k ? ((k * 37) % 7 - 3) * 0.015 : 0), h = k ? 0.24 : 0.62, b = k ? 0.02 : 0.034;
-    quad[0] = x - b; quad[1] = y; quad[2] = 0; quad[3] = x + b; quad[4] = y; quad[5] = 0; quad[6] = x + b * 0.6; quad[7] = y; quad[8] = h; poly(quad, 3);
-  }
-  g.fill();
-}
-/* ---- the copies and their marks ---- */
-const STOPS = (() => {                                               // where the one copy stopped: the two recorded moments, the others spaced evenly round them
-  const n = R.walk.stops, before = 3, after = n - 2 - before, out = [];
-  for (let i = 1; i <= before; i++) out.push(mix(XA, XS0, i / (before + 1)));
-  out.push(XS0, XS1);
-  for (let i = 1; i <= after; i++) out.push(mix(XS1, XB, i / (after + 1)));
-  return out;
-})();
-function copies(p) {                                                  // [where x y, how much of it is there]
-  const list = [], gone = 1 - smooth(0.86, 0.9, p), eleven = smooth(0.08, 0.12, p) * (1 - smooth(0.56, 0.6, p));
-  if (eleven > 0) for (let i = 0; i < R.half.copies; i++) list.push([XA + 1.6 + i * 2.55, FENCE - 15.5, eleven]);     // the eleven, on the meadow before the two flags
-  const walk = mix(XA, XB, smooth(0.25, 0.34, p)), one = smooth(0.235, 0.25, p) * gone; if (one > 0) list.push([walk, LANE, one]);   // the one that stops 29 times
-  R.replays.forEach((_, k) => { const a = smooth(0.44 + 0.012 * k, 0.452 + 0.012 * k, p) * gone; if (a > 0) list.push([mix(XS0, XR, smooth(0.455 + 0.014 * k, 0.5 + 0.014 * k, p)), LANE + (k - 1) * 1.7, a]); });   // the three replays halt at the write
-  return { list, walk, gone: one };
-}
-
-/* ---- labels pinned to places of the lawn ---- */
-const pins = [
-  { at: [XR + TH / 2, -86, CH + 1.2], say: REQUEST, a: 0.15, b: 0.3, tone: "red", wide: true },
-  { at: [XA, FENCE, 10.4], say: R.half.since, a: 0.15, b: 0.43, side: "left" }, { at: [XB, FENCE, 10.4], say: R.half.until, a: 0.15, b: 0.43 },
-  { at: [(XS0 + XS1) / 2, LANE - 2.5, 0], say: "between " + R.second.since + " and " + R.second.until, a: 0.3, b: 0.43, side: "under" },
-  { at: [XR, LANE, 0.66], say: R.request.client + ", " + R.request.sent, a: 0.47, b: 0.57, tone: "red" },
-];
-const pinned = document.getElementById("pins");
-for (const pin of pins) { pin.el = document.createElement("div"); const s = document.createElement("span"); s.textContent = pin.say; if (pin.tone) s.className = pin.tone; if (pin.side) pin.el.className = pin.side; pin.el.append(s); pinned.append(pin.el); }
-function label(p) {
-  for (const pin of pins) {
-    const s = p >= pin.a && p < pin.b && !(tall && pin.wide) ? see(...pin.at) : null, on = !!s && s[0] > 0 && s[0] < W && s[1] > (tall ? 132 : 70), half = pin.say.length * 3.7 + 12;
-    if (on) pin.el.style.transform = "translate(" + clamp(s[0], pin.side === "left" ? 2 * half - 10 : half, W - half).toFixed(1) + "px," + s[1].toFixed(1) + "px)";
-    if (on !== pin.on) { pin.on = on; pin.el.classList.toggle("on", on); }
-  }
-}
-
-/* ---- the walk: where the camera stands at each place of the journey ---- */
-let path = null;
-/** The first stop, fitted to this window: the request's letters come under the words, the number stands on the bottom edge, and all of it is inside. */
-function fit(pose, top, bottom) {
-  aim(pose[0], pose[1], pose[2], pose[3], pose[4], pose[5], 1); cam.cx = cam.cy = 0;
-  const a = see(XR, 0, CH)[1], b = see(NX + NT, 0, 0)[1], half = Math.max(Math.abs(see(NX + NT, -88, 0)[0]), Math.abs(see(NX + NT, 88, 0)[0]));
-  const fl = Math.min((bottom - top) / (b - a), (W / 2 - 16) / half);
-  cam.cx = W / 2;
-  return [...pose, fl / H, ((top + bottom) / 2 - fl * (a + b) / 2) / H - 0.5];
-}
-function route() {
-  const over = document.querySelector(tall ? ".q" : ".first").getBoundingClientRect().bottom, under = tall ? document.querySelector(".known").getBoundingClientRect().top - 22 : H - 96;
-  const END1 = tall ? fit([1000, 0, 300, -262, 0, 0], Math.min(over + 44, under - 150), under) : fit([1000, 10, 172, -262, 0, 0], Math.min(over + 62, H * 0.6), under);                                                   // [p, [from x y z, towards x y z, lens in window heights, how far the picture is shifted down]]
-  const last = document.querySelector('[data-rest="1"]'), under6 = last.querySelector(".note").getBoundingClientRect().top - 14;   // the last stop has other words over it than the first
-  const END6 = tall ? fit([1000, 0, 300, -262, 0, 0], Math.min(last.querySelector("h2").getBoundingClientRect().bottom + 30, under6 - 150), under6) : END1;
-  const S2 = [-507, -152, 22, -507, -88, 2, 1.25, 0.12], S3 = [-497, -106, 6, -497, -89, 1.2, 0.62, 0.12], S4 = [-500.5, -97, 2.2, -507.3, -92.5, 0.4, 1.25, 0.12], S5 = [-486, 80.5, 3.5, -494, 74.5, 3.5, 0.8, 0.1];
-  const wide = [
-    [0, END1], [0.035, END1],
-    [0.1, [200, -60, 130, -420, -60, 0, 3.6, 0.08]], [0.15, [-380, -170, 60, -480, -90, 0, 1.6, 0.1]],
-    [0.19, S2], [0.23, S2], [0.33, S3], [0.4, S3], [0.48, S4], [0.54, S4],
-    [0.6, [-486, -70, 4.5, -500, -58, 4.2, 0.95, 0.06]], [0.66, [-486, 10, 4.5, -500, 22, 4.2, 0.95, 0.06]],
-    [0.72, S5], [0.84, S5],
-    [0.9, [-300, 30, 90, -480, 10, 0, 1.8, 0.06]], [0.95, [300, 15, 150, -330, 0, 0, 4.5, 0.08]],
-    [1, END6],
-  ];
-  // a narrow window: the same places through a wider lens, each in the middle of what is free between its heading and its note
-  const lens = (c, k, down, dx = 0, dy = 0) => [c[0], c[1], c[2], c[3] + dx, c[4] + dy, c[5], c[6] * k, down];
-  const mid = (rest) => (104 + document.querySelector('[data-rest="' + rest + '"] .note').getBoundingClientRect().top) / 2 / H - 0.5;
-  const high = wide.map(([p, c]) => [p, c === END1 || c === END6 ? c : c === S2 ? [-497.5, -152, 22, -497.5, -88, 2, 0.58, mid(".21")] : c === S3 ? [-494.5, -108, 6, -494.5, -89, 1.2, 0.27, mid(".365")] : c === S4 ? lens(c, 0.5, mid(".51")) : c === S5 ? lens(c, 0.3, mid(".78") + 0.02, -2, 3) : lens(c, 0.5, -0.14)]);
-  path = track(tall ? high : wide);
-}
+const cv = document.getElementById("scene"), g = cv.getContext("2d");
+const INK = [14, 15, 18], RED = "#cf3000", inkOf = (a) => `rgba(${INK},${a})`;
+let Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
-  dpr = Math.min(2, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; tall = W < 760 || W / H < 0.8;
-  haze.width = W; haze.height = H; cam.cx = W / 2; drawn = ""; scale = 0; route();
+  const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
+  if (!Wd || !Hd) return; if (cv.width !== Wd || cv.height !== Hd) { cv.width = Wd; cv.height = Hd; }
+  narrow = Wc < 900; head = Math.round(30 * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
+  step = rows * 0.78 / ROWS; if (Math.floor(step) >= step * 0.82) step = Math.floor(step); whole = step % 1 === 0;   // a row is a whole number of pixels high where that still fills the place
+  img = g.createImageData(Wd, rows); pix = img.data; out = new Uint32Array(pix.buffer);
+  const m = LONG * (narrow ? 0.035 : 0.02), far = [-m, LONG + m], near = narrow ? 0.0024 : 0.004, seat = narrow ? 0.5 : 0.2, row = APART * (SEVEN - 1) / 2 + (narrow ? 0.004 : 0.008);
+  WIN = [far, [XA - 2.1, XB + 2.1], [S0 - 0.07, S1 + 0.07], [XR - row, XR + row], [XR - seat * near, XR + (1 - seat) * near], far];   // what each stop shows, from when to when
+  const nodes = []; STOPS.forEach((s, i) => nodes.push([Math.max(0, s - REST), Math.log(WIN[i][1] - WIN[i][0])], [Math.min(1, s + REST), Math.log(WIN[i][1] - WIN[i][0])]));
+  zoom = track(nodes); base = 1; do P = LONG / cols(--base) * Wc / (far[1] - far[0]); while (P < 1.5 && base > -2);    // P: how far apart the places of the far view stand, in pixels: a narrower window shows fewer, and says so
+  drawn = "";
 }
+/** The moment in the middle of the picture and how many seconds it shows: between two stops the zoom keeps one moment of the recording in its place. */
+function view(p) {
+  let i = 0; while (i < STOPS.length - 2 && p >= STOPS[i + 1]) i++;
+  const [a0, a1] = WIN[i], [b0, b1] = WIN[i + 1], w = Math.exp(zoom(p)), k = (w - (b1 - b0)) / (a1 - a0 - (b1 - b0));
+  return [mix((b0 + b1) / 2, (a0 + a1) / 2, k), w];
+}
+const tiles = new Map();
+const get = (k) => { let t = tiles.get(k); if (t) tiles.delete(k); else { t = tile(FINE, k); if (tiles.size > 40) tiles.delete(tiles.keys().next().value); } tiles.set(k, t); return t; };
+/** The finest level's tiles on the zoom's way are made one at a time before the zoom gets there, and their points are written once with no ink,
+ *  so that no frame waits for them or for the browser to make the writing fast. */
+function warm() {
+  const want = new Set(), wj = LONG / cols(FINE);
+  for (let p = 0.2; p < 0.8; p += 0.004) { const [mid, w] = view(p); if (wj * Wc / w < P * 0.5) continue; for (let k = Math.max(0, Math.floor((mid - w / 2) / wj)) >> 8; k <= Math.min(cols(FINE) - 1, Math.floor((mid + w / 2) / wj)) >> 8; k++) want.add(k); }
+  const list = [...want].slice(0, 36), next = () => { if (!list.length) return; const t = get(list.shift()); splat(t.xs, t.us, 0, Math.min(t.xs.length, 6000), Wd / 256, 0, [2], 1.2, 0); setTimeout(next, 40); }; setTimeout(next, 600);
+}
+
+/* The picture is ink all over, and a point is how little of the paper shows through: only the fourth number of a pixel is written.
+   Where rows are a whole number of pixels high no two points share a pixel, and there the sums are in whole numbers and a pixel is written as one number. */
+/** One line of pixels: a point's width of ink (d, at most 2) every s pixels from x to end, as dark as v. */
+function quick(p0, x, s, end, d, v) {
+  const S = Math.round(s * 65536), E = Math.round(end * 65536), D = Math.round(d * 256), V = v | 0;
+  if (D <= 256) for (let at = Math.round(x * 65536); at <= E; at += S) { const f = (at >> 8) & 255, c = 256 - f < D ? 256 - f : D, p = p0 + (at >> 16); out[p] += ((V * c) >> 8) << 24; out[p + 1] += ((V * (D - c)) >> 8) << 24; }
+  else for (let at = Math.round(x * 65536); at <= E; at += S) { const f = (at >> 8) & 255, c0 = 256 - f < D ? 256 - f : D, c1 = D - c0 < 256 ? D - c0 : 256, c2 = D - c0 - c1, p = p0 + (at >> 16); out[p] += ((V * c0) >> 8) << 24; out[p + 1] += ((V * c1) >> 8) << 24; if (c2 > 0) out[p + 2] += ((V * c2) >> 8) << 24; }
+}
+/** The same for any height of row, and for taking a point away again (v under 0): it stops at white and at ink. */
+function line(q0, x, s, end, d, v) {
+  for (; x <= end; x += s) { const xi = x | 0, c0 = Math.min(1 - (x - xi), d), c1 = Math.min(1, d - c0), c2 = d - c0 - c1, q = q0 + xi * 4; pix[q] += (v * c0) | 0; pix[q + 4] += (v * c1) | 0; if (c2 > 0) pix[q + 8] += (v * c2) | 0; }
+}
+/** The points of one row: every s pixels from x to end, their middle at height y, each d pixels across and as dark as a (of 255). */
+function row(y, x, s, end, d, a) {
+  const W4 = Wd * 4, half = d / 2; x -= half; end = Math.min(end - half, Wd - d - 2); if (x < 0) x += Math.ceil(-x / s) * s; if (x > end) return;
+  if (d <= 2) {
+    const tall = d < 1.5 ? 1 : 2, v = a * Math.min(1, d / tall), top = y - tall / 2, yi = Math.floor(top + 0.01), over = top - yi;
+    if (whole && a > 0) for (let k = 0; k < tall; k++) quick((yi + k) * Wd, x, s, end, d, v);
+    else if (whole || over < 0.03) for (let k = 0; k < tall; k++) line((yi + k) * W4 + 3, x, s, end, d, v);
+    else { line(yi * W4 + 3, x, s, end, d, v * (1 - over)); if (tall === 2) line((yi + 1) * W4 + 3, x, s, end, d, v); line((yi + tall) * W4 + 3, x, s, end, d, v * over); }
+    return;
+  }
+  const h = Math.round(d), y0 = Math.round(y - h / 2);
+  for (let k = 0; k < h; k++) {                                       // discs, line by line
+    const wide = Math.sqrt(1 - ((k + 0.5) / h * 2 - 1) ** 2) * d, q0 = (y0 + k) * W4 + 3, shift = (d - wide) / 2;
+    for (let at = x + shift; at <= end + shift; at += s) { let q = q0 + (at | 0) * 4, left = wide, c = Math.min(1 - (at - (at | 0)), left); pix[q] += (a * c) | 0; q += 4; left -= c; while (left >= 1) { pix[q] += a; q += 4; left -= 1; } if (left > 0) pix[q] += (a * left) | 0; }
+  }
+}
+/** The finest level, point by point: x = xs * sx + ox, in the row that us names, from the line tops[n] down. A copy is the field's upper rows (us under part) from x0 to x1, once in each strip. */
+function splat(xs, us, i0, i1, sx, ox, tops, d, a, x0 = 0, x1 = Wd, part = 2) {
+  const W4 = Wd * 4, lo = Math.max(0, x0), hi = Math.min(Wd - d - 2, x1), half = d / 2, n = tops.length;
+  if (d <= 2) {
+    const tall = d < 1.5 ? 1 : 2, v = a * Math.min(1, d / tall), D = Math.round(d * 256), V = v | 0;
+    for (let i = i0; i < i1; i++) {
+      const u = us[i]; if (u >= part) continue; const x = xs[i] * sx + ox - half; if (x < lo || x > hi) continue;
+      const mid = ((u * ROWS) | 0) * step + step / 2 - tall / 2;
+      if (whole) {
+        const at = (x * 256) | 0, f = at & 255, c0 = 256 - f < D ? 256 - f : D, c1 = D - c0 < 256 ? D - c0 : 256, c2 = D - c0 - c1, m0 = ((V * c0) >> 8) << 24, m1 = ((V * c1) >> 8) << 24, m2 = ((V * c2) >> 8) << 24;
+        for (let s = 0; s < n; s++) for (let k = 0, p = (tops[s] + Math.floor(mid + 0.01)) * Wd + (at >> 8); k < tall; k++, p += Wd) { out[p] += m0; out[p + 1] += m1; if (c2 > 0) out[p + 2] += m2; }
+      } else {
+        const xi = x | 0, c0 = Math.min(1 - (x - xi), d), c1 = Math.min(1, d - c0), c2 = d - c0 - c1;
+        for (let s = 0; s < n; s++) {
+          const y = tops[s] + mid, yi = y | 0, over = y - yi;
+          for (let k = 0, q = yi * W4 + xi * 4 + 3; k <= tall; k++, q += W4) { const w = v * (k === 0 ? 1 - over : k === tall ? over : 1); pix[q] += (w * c0) | 0; pix[q + 4] += (w * c1) | 0; if (c2 > 0) pix[q + 8] += (w * c2) | 0; }
+        }
+      }
+    }
+    return;
+  }
+  const h = Math.round(d), wide = new Float32Array(h); for (let r = 0; r < h; r++) wide[r] = Math.sqrt(1 - ((r + 0.5) / h * 2 - 1) ** 2) * half;       // half the width of the disc in each of its lines
+  for (let i = i0; i < i1; i++) {
+    const cx = xs[i] * sx + ox; if (cx < half + 1 || cx > hi) continue;
+    let q0 = Math.round(tops[0] + (((us[i] * ROWS) | 0) + 0.5) * step - h / 2) * W4 + 3;
+    for (let r = 0; r < h; r++, q0 += W4) { const x = cx - wide[r]; let q = q0 + (x | 0) * 4, left = 2 * wide[r], c = Math.min(1 - (x - (x | 0)), left); pix[q] += (a * c) | 0; q += 4; left -= c; while (left >= 1) { pix[q] += a; q += 4; left -= 1; } if (left > 0) pix[q] += (a * left) | 0; }
+  }
+}
+
+const TICKS = [600, 120, 60, 30, 10, 5, 1, 0.5, 0.1, 0.05, 0.01, 0.005, 0.001], PLACES = [-1, -1, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3];
+const req = document.getElementById("req"), scale = document.getElementById("scale"), root = document.documentElement;
+let pan = 0, panTo = 0, hover = -1, held = false, shown = 1, said = "";
 function draw(j) {
-  const c = window.__cam || path(j.p), sink = state.lit = smooth(0.845, 0.9, j.p), crew = copies(j.p), view = c.map((v, i) => v.toFixed(i < 6 ? 3 : 4)).join() + sink.toFixed(3) + crew.list.map((m) => m[0].toFixed(2) + m[2].toFixed(2)).join(); aim(c[0], c[1], c[2], c[3], c[4], c[5], c[6] * H); cam.cy = H * (0.5 + (c[7] || 0));
-  const moves = state.moved = view !== drawn; idle = moves ? 0 : idle + 1;
-  const want = moves ? SIZES[j.level] : idle > 5 ? 1 : scale;         // at rest for six frames: once more at full size
-  let fresh = moves;
-  if (want !== scale) { scale = want; px = dpr * scale; canvas.width = Math.round(W * px); canvas.height = Math.round(H * px); g.setTransform(px, 0, 0, px, 0, 0); fresh = true; }
-  if (fresh) { drawn = view; scene(sink, crew); }
-  label(j.p); drift(j);
-}
-function scene(sink, crew) {
-  g.clearRect(0, 0, W, H); const hz = sky(); lawn(); grass(); shade(sink); fence();
-  const things = [];
-  g.globalCompositeOperation = "multiply"; g.fillStyle = "#62a08c"; g.beginPath(); for (const [x, y, a] of crew.list) if (a > 0.99) q4(x - 1.9, y - 0.8, 0, x - 1.9, y + 0.8, 0, x + 3, y + 0.8, 0, x + 3, y - 0.8, 0); g.fill(); g.globalCompositeOperation = "source-over";   // their shade, as one
-  for (const [x, y, a] of crew.list) things.push({ d: (cam.x - x) ** 2 + (cam.y - y) ** 2, f: () => { g.globalAlpha = a; mower(x, y); g.globalAlpha = 1; } });
-  for (const x of [XA, XB, 0]) things.push({ d: (cam.x - x) ** 2 + (cam.y - FENCE) ** 2, f: () => pole(x, FENCE, 9, 3, "#f4dc43") });
-  if (crew.gone > 0) STOPS.forEach((x) => { if (x <= crew.walk + 0.01) things.push({ d: (cam.x - x) ** 2 + (cam.y - LANE - 2.9) ** 2, f: () => { g.globalAlpha = crew.gone; pole(x, LANE + 2.9, 2.2, 0.9, "#f4dc43"); g.globalAlpha = 1; } }); });
-  for (const gl of request) things.push({ d: (cam.x - XR) ** 2 + (cam.y - gl.mid) ** 2, f: () => slab(gl, XR, TH, sink, BRICK) });
-  for (const gl of state.lit > 0.5 ? numbers.without : numbers.was) things.push({ d: (cam.x - NX) ** 2 + (cam.y - gl.mid) ** 2, f: () => slab(gl, NX, NT, 0, BONE) });
-  things.sort((a, b) => b.d - a.d); for (const t of things) t.f();
-  theirs(); sun(hz);
+  if (!Wd) return;
+  const p = j.p, [mid, w] = view(p);
+  if (!held && Math.abs(j.v) > 0.004) panTo *= Math.exp(-j.dt * 5);                         // the zoom takes the picture back to its own way
+  pan = held || j.still ? panTo : mix(panTo, pan, Math.exp(-j.dt * 14));
+  const lo = 0.46 * w, hi = LONG - 0.46 * w, c = lo > hi ? LONG / 2 : clamp(mid + pan, lo, hi); pan = c - mid; if (held || lo > hi) panTo = pan; else panTo = clamp(mid + panTo, lo, hi) - mid;
+  shown = w;
+  const key = [p.toFixed(6), pan.toPrecision(9), hover, held, Wd, Hd, j.ready].join(); if (key === drawn) return; drawn = key;
+
+  const pps = Wd / w, tl = c - w / 2, X = (t) => (t - tl) * pps, px = (n) => n * dpr, apart = (lv) => LONG / cols(lv) * pps / dpr;      // apart: how far apart the places of a level stand now, in pixels
+  let full = base; while (full < FINE - 1 && apart(full + 1) >= P) full++;                  // the finest level that is all there; the next one is coming in between its places
+  const grow = smooth(P * 0.5, P, apart(full + 1)), fine = apart(FINE), one = smooth(P * 0.5, P, fine), high = step / dpr;   // one: 0 to 1 as each packet gets its own point
+  let d = px(clamp(0.4 * Math.sqrt(Math.max(P, fine) * high), DOT * Math.sqrt(P * high), narrow ? 3.4 : 4.2)); if ((d > 1 && d < 1.3) || (d > 2 && d < 2.6)) d = Math.floor(d);   // a point is as large as the room around it allows
+  const dim = smooth(0.4, 0.5, p) * (1 - smooth(0.8, 0.88, p)), dark = 236 * (1 - 0.56 * dim), small = (k) => d * (0.45 + 0.55 * k);
+  const lower = smooth(0.11, 0.17, p) * (1 - smooth(0.44, 0.52, p)), once = smooth(0.12, 0.18, p) * (1 - smooth(0.22, 0.29, p)), thrice = smooth(0.3, 0.37, p) * (1 - smooth(0.42, 0.5, p));
+  const fieldH = ROWS * step, spare = rows - fieldH, gap = px(22), top = Math.round(spare / 2 * (1 - lower)) + 2, n = thrice > 0 ? 3 : once > 0 ? 1 : 0;
+  const lines = n ? Math.max(2, Math.floor(((spare - gap) / n - (n > 1 ? gap * 0.7 : 0)) / step)) : 0, tops = []; for (let s = 0; s < n; s++) tops.push(Math.round(fieldH + gap + s * (lines * step + gap * 0.7)));   // a copy: so many of the field's upper rows, in each strip
+  const x0 = X(n === 3 ? S0 : XA), x1 = X(n === 3 ? S1 : XB), pale = (n === 3 ? thrice : once) * 200, dc = Math.min(d, 2);
+
+  const t0 = performance.now(), used = Math.min(rows, Math.ceil(n ? tops[n - 1] + lines * step + 3 : top + fieldH + 3));   // the lines of pixels that hold points
+  out.fill((INK[2] << 16) | (INK[1] << 8) | INK[0], 0, used * Wd);                           // ink with nothing of it showing yet
+  const wide = LONG / cols(full), s = wide * pps, comes = full + 1 < FINE && grow > 0.02;
+  for (let r = 0; r < ROWS; r++) {
+    const f = phase(r, full), first = ((Math.max(0, Math.ceil(tl / wide - f)) + f) * wide - tl) * pps, last = Math.min(Wd, ((cols(full) - 1 + f) * wide - tl) * pps) + 0.5, between = f < 0.5 ? s / 2 : -s / 2, y = top + (r + 0.5) * step;
+    row(y, first, s, last, d, dark); if (comes) row(y, first + between, s, last + between, small(grow), dark * grow);
+    if (r < lines && x1 > x0) for (const t of tops) { const from = first + Math.max(0, Math.ceil((x0 - first) / s)) * s; row(t + (r + 0.5) * step, from, s, Math.min(last, x1), dc, pale); if (comes) row(t + (r + 0.5) * step, from + between + (from + between < x0 ? s : 0), s, Math.min(last + between, x1), Math.min(small(grow), 2), pale * grow); }
+  }
+  const ta = performance.now();
+  for (const [lv, m, r] of HOLES) {                                      // the far view's empty places: what was drawn there is taken away again
+    if (lv > full + (comes ? 1 : 0)) continue; const x = ((m + phase(r, lv)) * LONG / cols(lv) - tl) * pps; if (x < 2 || x > Wd - 2) continue;
+    const k = lv > full ? grow : 1; row(top + (r + 0.5) * step, x, Wd, x + 0.5, lv > full ? small(k) : d, -dark * k); if (r < lines && x >= x0 && x <= x1) for (const t of tops) row(t + (r + 0.5) * step, x, Wd, x + 0.5, lv > full ? Math.min(small(k), 2) : dc, -pale * k);
+  }
+  const tb = performance.now();
+  if (one > 0.02) {                                                       // the finest level: each packet has its point
+    const wj = LONG / cols(FINE), a = Math.max(0, Math.floor(tl / wj) - 1), b = Math.min(cols(FINE) - 1, Math.floor((tl + w) / wj) + 1), own = [top];
+    for (let k = a >> 8; k <= b >> 8; k++) {
+      const t = get(k), i0 = t.start[Math.max(a - t.c0, 0)], i1 = t.start[Math.min(b - t.c0, t.n - 1) + 1]; if (i1 <= i0) continue;
+      splat(t.xs, t.us, i0, i1, wj * pps, (t.c0 * wj - tl) * pps, own, small(one), dark * one);
+      if (n && x1 > x0) splat(t.xs, t.us, i0, i1, wj * pps, (t.c0 * wj - tl) * pps, tops, Math.min(small(one), 2), pale * one, x0, x1, lines / ROWS);
+    }
+  }
+  const t1 = performance.now(); g.putImageData(img, 0, head, 0, 0, Wd, used); g.clearRect(0, head + used, Wd, rows - used); const t2 = performance.now();
+
+  // over the points: snapshots as upright lines, the times, that client's packets
+  g.clearRect(0, 0, Wd, head); g.clearRect(0, head + rows, Wd, Hd - head - rows);
+  const mono = (size, weight = 500) => { g.font = `${weight} ${Math.round(size * dpr)}px "Red Hat Mono", ui-monospace, monospace`; };
+  const rule = (t, y0, y1, thick, a) => { const x = X(t); if (x < -2 || x > Wd + 2 || a <= 0) return; g.fillStyle = inkOf(a); g.fillRect(Math.round(x - thick / 2), y0, Math.max(1, Math.round(thick)), y1 - y0); };
+  const label = (text, x, y, a, align = "center", whole = false) => {   // whole: only where all of it has room at its own place
+    if (a <= 0 || x < -px(30) || x > Wd + px(30)) return; g.textAlign = align; const half = align === "center" ? g.measureText(text).width / 2 + px(6) : px(6); if (whole && (x < half || x > Wd - half)) return; g.fillStyle = inkOf(a); g.fillText(text, clamp(x, half, Wd - half), y); };
+  const fieldTop = head + top, fieldBottom = fieldTop + fieldH, under = n ? head + tops[n - 1] + lines * step + px(3) : fieldBottom + px(5);
+  const pair = smooth(0.03, 0.1, p) * (1 - smooth(0.9, 0.97, p)), second = smooth(0.2, 0.3, p) * (1 - smooth(0.46, 0.54, p));
+  for (const t of KEPT) rule(t, fieldTop - px(5), fieldBottom + px(5), px(1), 0.34);
+  for (const t of [XA, XB]) rule(t, fieldTop - px(9), n === 1 ? under : fieldBottom + px(5), px(mix(1, 1.6, pair)), mix(0.34, 1, pair));
+  for (const t of [S0, S1]) rule(t, fieldTop - px(9), n === 3 ? under : fieldBottom + px(5), px(1.4), second);
+  if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
+  mono(11, 600); g.textBaseline = "alphabetic"; const over = fieldTop - px(14);
+  label(R.half.since, X(XA), over, pair * (1 - second)); label(R.half.until, X(XB), over, pair * (1 - second));
+  label(R.second.since, X(S0), over, second); label(R.second.until, X(S1), over, second);
+  mono(10.5); for (let k = 0; k < n; k++) label(n === 3 ? "replay " + (k + 1) : "a copy plays it again", Math.max(x0, 0) + px(8), head + tops[k] - px(5), (n === 3 ? thrice : once) * 0.8, "left");
+
+  const there = one * (1 - smooth(0.8, 0.86, p)), alone = smooth(0.42, 0.52, p), close = smooth(0.6, 0.7, p), ry = fieldTop + ROW7 * step, rx = X(XR);
+  if (there > 0) {
+    if (alone > 0) { g.fillStyle = inkOf(0.5 * alone * there * (1 - close)); g.fillRect(X(XR - APART * 3), Math.round(ry - px(0.5)), X(XR + APART * 3) - X(XR - APART * 3), Math.max(1, px(1))); }
+    for (let i = 0; i < SEVEN; i++) { if (i === 3) continue; g.fillStyle = inkOf(there); g.beginPath(); g.arc(X(XR + (i - 3) * APART), ry, small(one) / 2 * (1 + 0.9 * alone), 0, 7); g.fill(); }
+    g.globalAlpha = there; g.fillStyle = RED; g.beginPath(); g.arc(rx, ry, Math.max(small(one) * 0.85, px(2.2)) * (1 + 0.5 * alone + 0.9 * close), 0, 7); g.fill(); g.globalAlpha = 1;
+    mono(11, 600); label(R.request.client, X(XR - APART * 3), ry - px(16), alone * (1 - close) * there, "left");
+  }
+  const gone = smooth(0.92, 0.98, p);
+  if (gone > 0) { g.globalAlpha = gone; g.strokeStyle = RED; g.lineWidth = px(1.6); g.beginPath(); g.arc(rx, ry, px(7), 0, 7); g.stroke(); g.globalAlpha = 1; mono(11, 600); label("these " + SEVEN + " left out", rx + px(14), fieldTop - px(14), gone, "left"); rule(XR, fieldTop - px(9), ry - px(8), px(1), gone * 0.8); }
+
+  // the times under the field: a finer step comes in as the zoom makes room for its labels
+  const shows = []; let places = -1; TICKS.forEach((every, i) => { const room = px(26 + 6.8 * (PLACES[i] < 0 ? 5 : 8 + (PLACES[i] && PLACES[i] + 1))), a = smooth(room * 0.86, room, every * pps); if (a > 0) { shows.push([every, a, PLACES[i]]); places = PLACES[i]; } });
+  mono(11); const floor = head + rows, done = new Set();
+  g.fillStyle = inkOf(0.5); g.fillRect(Math.max(0, X(0)), floor, Math.min(Wd, X(LONG)) - Math.max(0, X(0)), Math.max(1, px(1)));
+  for (const [every, a, digits] of shows) for (let i = Math.ceil((T0 + tl) / every - 1e-9); i * every <= T0 + tl + w; i++) {
+    const t = i * every - T0, id = Math.round(t * 1000); if (t < -1e-6 || t > LONG + 1e-6 || done.has(id)) continue; done.add(id);
+    const x = X(t); g.fillStyle = inkOf(0.5 * a); g.fillRect(Math.round(x), floor, Math.max(1, px(1)), px(6)); label(clock(t, digits), x, floor + px(20), 0.72 * a, "center", true);
+  }
+  if (hover >= 0 && !held && !narrow) { const t = tl + hover * dpr / pps, x = hover * dpr; if (t >= 0 && t <= LONG) { g.fillStyle = inkOf(0.55); g.fillRect(Math.round(x), fieldTop - px(9), Math.max(1, px(1)), fieldH + px(14)); mono(11, 600); label(clock(t, Math.max(0, places + 1)), x, over, [XA, XB, S0, S1].some((s) => Math.abs(X(s) - x) < px(110)) && pair + second > 0.4 ? 0 : 1); } }
+
+  // the words that stand in the picture, and what one point stands for
+  const text = smooth(0.62, 0.7, p) * (1 - smooth(0.76, 0.84, p)); req.style.opacity = text.toFixed(3);
+  if (text > 0) { const box = cv.getBoundingClientRect(); req.style.transform = `translate(${(rx / dpr).toFixed(1)}px,${(box.top + ry / dpr).toFixed(1)}px)`; }
+  const per = 100 * 2 ** -base, each = per * w / (WIN[0][1] - WIN[0][0]), says = one >= 1 ? "Each point is one packet." : each > per * 0.995 ? `One point is ${per} requests.` : `One point is about ${Math.max(2, Math.round(each))} packets.`;
+  if (says !== said) scale.textContent = said = says;
+  root.classList.toggle("deep", w < LONG * 0.9);
+  j.cost = [ta - t0, tb - ta, t1 - tb, t2 - t1, performance.now() - t2];                                      // milliseconds: the points, into the canvas, what lies over them
 }
 addEventListener("resize", size); size();
-const trip = new Journey({ onFrame: draw, follow: 5 });
-window.__stage = trip; trip.canvas = canvas;
+const trip = new Journey({ onFrame: draw, follow: 5, alive: false });
+window.__stage = trip; trip.canvas = cv;
+
+/* ---- the visitor moves in time: a drag on the field, or the arrow keys ---- */
+cv.addEventListener("pointerdown", (e) => { if (e.button) return; held = true; cv.setPointerCapture(e.pointerId); cv.classList.add("held"); cv.dataset.x = e.clientX; });
+cv.addEventListener("pointermove", (e) => { hover = e.pointerType === "mouse" ? e.clientX : -1; if (held) { panTo = pan - (e.clientX - cv.dataset.x) * shown / Wc; pan = panTo; cv.dataset.x = e.clientX; } });
+for (const kind of ["pointerup", "pointercancel"]) cv.addEventListener(kind, () => { held = false; cv.classList.remove("held"); trip.wake(); });
+cv.addEventListener("pointerleave", () => { hover = -1; trip.wake(); });
+addEventListener("keydown", (e) => { if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest?.("input, textarea, select, pre, summary")) panTo += (e.key === "ArrowLeft" ? -0.14 : 0.14) * shown; });
+
 const rail = [...document.querySelectorAll(".rail [data-goto]")]; let stood = -1, aimed = -1;
 const mark = (now) => { if (now !== stood) { stood = now; rail.forEach((b, i) => i === now ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")); } };
 rail.forEach((b, i) => b.addEventListener("click", () => mark(aimed = i)));   // the mark leaves for the pressed stop at once
 trip.onDom = () => { if (aimed >= 0) { if (Math.abs(trip.p - +rail[aimed].dataset.goto) < 0.02) aimed = -1; return; } let now = 0; rail.forEach((b, i) => { if (trip.p >= +b.dataset.goto - 0.05) now = i; }); mark(now); };
-let late = 0, was = false; trip.level = 0;
-trip.measure = (ms) => {                                             // ms is what the frame before this one took: four long ones in a row while the view moves, and the canvas gets smaller
-  if (was) { late = ms > 60 ? late + 2 : ms > 22 ? late + 1 : 0; if (late > 3 && trip.level < 2) { trip.level++; late = 0; } }   // a very long one counts twice
-  was = state.moved;
-};
-addEventListener("scroll", () => { const h = document.documentElement.classList; h.toggle("past", scrollY > trip.long + innerHeight * 0.45); h.toggle("under", scrollY > trip.long + innerHeight); }, { passive: true });   // the bar leaves over the plain pages, and the words of the lawn once they are covered
+addEventListener("scroll", () => { const h = root.classList; h.toggle("past", scrollY > trip.long + innerHeight * 0.45); h.toggle("under", scrollY > trip.long + innerHeight); }, { passive: true });   // the bar leaves over the plain pages, and the words of the field once they are covered
 
-/* ---- travelling by itself: a stop of the rail, and Ask, which walks back stop by stop; anything the visitor does takes over ---- */
+/* ---- travelling by itself: a stop of the rail, and Ask, which zooms in stop by stop; anything the visitor does takes over ---- */
 let walk = 0;
 const halt = () => { walk++; aimed = -1; };
 for (const kind of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(kind, (e) => { if (!e.target.closest?.("#ask")) halt(); }, { passive: true });
-const glide = (to, seconds, then) => {                                // it leaves at once and lands softly
+const glide = (to, secs, then) => {                                   // it leaves at once and lands softly
   const me = ++walk, from = scrollY, began = performance.now();
-  const step = (now) => { if (me !== walk) return; const k = clamp((now - began) / 1000 / seconds); scrollTo({ top: mix(from, to, 1 - (1 - k) ** 2.4), behavior: "instant" }); if (k < 1) requestAnimationFrame(step); else then?.(me); };
+  const step = (now) => { if (me !== walk) return; const k = clamp((now - began) / 1000 / secs); scrollTo({ top: mix(from, to, 1 - (1 - k) ** 2.4), behavior: "instant" }); if (k < 1) requestAnimationFrame(step); else then?.(me); };
   requestAnimationFrame(step);
 };
 trip.goto = (p) => trip.still ? scrollTo({ top: p * trip.long }) : glide(p * trip.long, clamp(0.9 + 1.6 * Math.abs(p - trip.p), 0.9, 2.2));
-const LEGS = [[0.21, 3.2, 2.6], [0.365, 2.6, 2.8], [0.51, 2.6, 2.8], [0.78, 3.8, 4.4], [1, 3.6, 0]];   // [stop, seconds on the way, seconds there]
+const LEGS = [[0.18, 3.2, 2.4], [0.36, 3.2, 2.6], [0.54, 3, 2.6], [0.72, 3, 4.4], [1, 4.4, 0]];   // [stop, seconds on the way, seconds there]
 document.getElementById("ask").addEventListener("click", () => {
-  if (trip.still) return trip.goto(0.78);                             // reduced motion: straight to the line and the request
+  if (trip.still) return trip.goto(0.72);                             // reduced motion: straight to the request and its line
   let leg = 0;
   const next = () => { if (leg === LEGS.length) return; const [to, go, stay] = LEGS[leg++]; glide(to * trip.long, go, (me) => setTimeout(() => { if (me === walk) next(); }, stay * 1000)); };
   next();
 });
 
-/* ---- the plain pages after the lawn, from the same recorded outputs ---- */
+/* ---- the plain pages after the field, from the same recorded outputs ---- */
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SRC = "https://github.com/itssaharsh/whodunit/blob/main/";
 document.getElementById("printed").textContent = R.answer.join("\n");
@@ -355,4 +251,5 @@ window.WHODUNIT.ten.forEach((m, i) => {
 const open = () => { const d = /^#m\d$/.test(location.hash) && document.querySelector(location.hash); if (d) { halt(); d.open = true; d.scrollIntoView({ block: "start" }); } };
 addEventListener("hashchange", open); open();
 const ask = new URLSearchParams(location.search);
-document.fonts.ready.then(() => { size(); trip.ready = true; if (ask.has("cam")) window.__cam = ask.get("cam").split(",").map(Number); if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) trip.go(); });
+trip.ready = false; if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) trip.go();           // the field is there before the type is
+document.fonts.ready.then(() => { size(); trip.ready = true; if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else { trip.wake(); if (!trip.still) warm(); } });

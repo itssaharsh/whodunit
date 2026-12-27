@@ -3,89 +3,104 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>whodunit: who wrote this number?</title>
-<meta name="description" content="whodunit goes back to the second in which a number in a server's memory went wrong, and shows the line of code that wrote it and the request that line was working on. A recorded run, to walk through.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2357c173'/%3E%3Cpath d='M0 20h32v6H0z' fill='%232a7c43'/%3E%3Crect x='13' y='6' width='6' height='14' fill='%23a70311'/%3E%3C/svg%3E">
+<title>whodunit: one of these 11,993,691 requests broke the number</title>
+<meta name="description" content="whodunit finds the request that made a number in a server's memory wrong, and the line of code that request reached. A recorded run of ten minutes, to zoom into.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f6f5f1'/%3E%3Cg fill='%230e0f12'%3E%3Ccircle cx='8' cy='8' r='2.4'/%3E%3Ccircle cx='16' cy='8' r='2.4'/%3E%3Ccircle cx='24' cy='8' r='2.4'/%3E%3Ccircle cx='8' cy='16' r='2.4'/%3E%3Ccircle cx='24' cy='16' r='2.4'/%3E%3Ccircle cx='8' cy='24' r='2.4'/%3E%3Ccircle cx='16' cy='24' r='2.4'/%3E%3Ccircle cx='24' cy='24' r='2.4'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='3.4' fill='%23cf3000'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="style.css">
-<noscript><style>.scene,.air,.journey,.pins,.rail,.legend{display:none}.words-top [data-from]{position:static;width:auto;padding:28px var(--edge);pointer-events:auto}[data-from] *{opacity:1!important;visibility:visible!important}.bar{position:static}</style></noscript>
+<noscript><style>.scene,.journey,.pins,.rail,.legend,.hint{display:none}[data-from]{position:static;padding:28px var(--edge);pointer-events:auto;display:block}[data-from] *{opacity:1!important;visibility:visible!important}.src{position:static}.bar{position:static}</style></noscript>
 </head>
-<body class="words-top">
-<a class="skip" href="#answer">Skip the walk, to what it printed</a>
+<body>
+<a class="skip" href="#answer">Skip the zoom, to what it printed</a>
 <header class="bar">
   <a class="logo" href="#top" data-goto="0">whodunit</a>
   <div class="isle">
   <ol class="rail">
-    <li><button data-goto="0" data-bench="back">The end</button></li>
-    <li><button data-goto=".21" data-bench="key">Half a minute</button></li>
-    <li><button data-goto=".365">One second</button></li>
-    <li><button data-goto=".51">One packet</button></li>
-    <li><button data-goto=".78">The line</button></li>
-    <li><button data-goto="1">Without it</button></li>
+    <li><button data-goto="0" data-bench="back" aria-label="All 11,993,691 requests">11,993,691</button></li>
+    <li><button data-goto=".18" data-bench="key" aria-label="The half minute: 603,290 packets">603,290</button></li>
+    <li><button data-goto=".36" aria-label="The second: 20,162 packets">20,162</button></li>
+    <li><button data-goto=".54" aria-label="One client: 7 packets">7</button></li>
+    <li><button data-goto=".72" aria-label="The one request">1</button></li>
+    <li><button data-goto="1" aria-label="Without that client">without it</button></li>
   </ol>
   <a href="https://youtu.be/Cqrkp6yRE8Q">Film</a>
   <a href="https://github.com/itssaharsh/whodunit">Code</a>
   </div>
 </header>
 <canvas class="scene" id="scene" aria-hidden="true"></canvas>
-<canvas class="air" id="air" aria-hidden="true"></canvas>
-<div class="pins" id="pins" aria-hidden="true"></div>
+<div class="pins" id="pins" aria-hidden="true"><div id="req"><span>SPOP colours 1000000000</span></div></div>
 <main>
-<section data-from="-1" data-to=".045" data-rest="0" class="on first">
+<section data-from="-1" data-to=".08" data-rest="0" class="on first">
   <div class="q">
-    <h1 data-words>Who wrote this number?</h1>
-    <p class="say"><b>whodunit names the line of code that wrote it, and the request that line was working on.</b><span class="ctx"> Here Redis 6.0.9 ran under load for ten minutes in a small virtual machine of virtax, with a snapshot every second. At the end one counter is a thousand million too high.</span></p>
+    <p class="kick">Redis 6.0.9 under load, ten recorded minutes</p>
+    <h1 data-words>One of these <span class="n" data-v="run.requests">11,993,691</span> requests broke the number.</h1>
+    <p class="say">whodunit finds which one, and the line of code it reached.</p>
   </div>
   <div class="known">
-    <div class="out"><div data-v="run.answer.0">$ whodunit ask -without 'server.dirty &gt; 1000000000'</div><div data-v="run.answer.1">server.dirty is <b>1010735115</b> (8 bytes at 0x558d74e51400) at the last snapshot, <b>00:27:03.098</b></div></div>
-    <div class="act"><button class="ask" id="ask" type="button" data-bench="primary">Ask</button><p class="try">or an old mistake: <a href="#m6"><span data-v="ten.6.server">memcached 1.4.33</span> <code data-v="ten.6.request">cache_memlimit 5000</code></a> <a href="#m8"><span data-v="ten.8.server">Redis 4.0.14</span> <code data-v="ten.8.request">EXEC</code></a></p></div>
+    <p class="cmd" data-v="run.answer.0">$ whodunit ask -without 'server.dirty &gt; 1000000000'</p>
+    <p class="big"><span>server.dirty is</span> <b data-v="run.last.value">1,010,735,115</b> <span>at the last snapshot, <span data-v="run.last.at">00:27:03.098</span></span></p>
+    <button class="ask" id="ask" type="button" data-bench="primary">Ask</button>
   </div>
 </section>
-<section data-from=".15" data-to=".28" data-rest=".21">
-  <h2 data-words>Half a minute</h2>
+<section data-from=".11" data-to=".25" data-rest=".18">
+  <div class="q">
+    <p class="kick">The half minute between two snapshots</p>
+    <h2 data-words>One of these <span class="n" data-v="run.walk.packets">603,290</span>.</h2>
+  </div>
   <div class="note">
-  <p class="say">Snapshots of long ago are thinned out to one for every half minute. <b data-v="run.half.copies">11</b> copies started from them find the two between which the number went wrong.</p>
-  <div class="out"><div data-v="run.answer.2">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:32.778</b> and <b>00:19:02.800</b> (<b>11 copies</b>, 8.6 s)</div></div>
-  <p class="key">On the lawn: one post is one snapshot, and the two with a flag are these two. A mower is a copy of the machine.</p>
+    <p class="say">Copies of the machine, started from snapshots, find the two between which the number went wrong, and one copy plays that half minute again.</p>
+    <div class="out"><div data-v="run.answer.2">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:32.778</b> and <b>00:19:02.800</b> (<b>11 copies</b>, 8.6 s)</div><div data-v="run.answer.3">a copy that stopped 29 times in between ended as the real machine did: <b>603290 packets</b>, 585 new connections, 0 forced, replies 32459993 of 32459993 bytes the same, 28.5 s; 14.0 MB of memory, <b>0 words differ</b></div></div>
   </div>
 </section>
-<section data-from=".3" data-to=".43" data-rest=".365">
-  <h2 data-words>One second</h2>
+<section data-from=".29" data-to=".43" data-rest=".36">
+  <div class="q">
+    <p class="kick">One second</p>
+    <h2 data-words>One of these <span class="n" data-v="run.replays.0.packets">20,162</span>.</h2>
+  </div>
   <div class="note">
-  <p class="say">One copy plays that half minute again and stops <b data-v="run.walk.stops">29</b> times on the way. It finds the second, and it ends as the real machine did.</p>
-  <div class="out"><div data-v="run.answer.3">a copy that <b>stopped 29 times</b> in between ended as the real machine did: 603290 packets, 585 new connections, 0 forced, replies 32459993 of 32459993 bytes the same, 28.5 s; 14.0 MB of memory, <b>0 words differ</b></div><div data-v="run.answer.4">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:37.394</b> and <b>00:18:38.396</b></div></div>
-  <p class="key">On the lawn: a pennant stands where the copy stopped.</p>
+    <p class="say">That copy stopped <b data-v="run.walk.stops">29</b> times on its way, which gives the second, and the packets of that second are played into a copy three times.</p>
+    <div class="out"><div data-v="run.answer.4">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:37.394</b> and <b>00:18:38.396</b></div><div data-v="run.answer.5">replay 1: spopWithCountCommand at t_set.c:432; <b>20162 packets</b>, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, <b>0 words differ</b></div></div>
   </div>
 </section>
-<section data-from=".455" data-to=".57" data-rest=".51">
-  <h2 data-words>One packet</h2>
+<section data-from=".47" data-to=".61" data-rest=".54">
+  <div class="q">
+    <p class="kick">One client, <span data-v="run.without.client">10.9.0.1:41586</span></p>
+    <h2 data-words>One of these <span class="n" data-v="run.without.packets">7</span>.</h2>
+  </div>
   <div class="note">
-  <p class="say">The <b data-v="run.replays.0.packets">20,162</b> packets of that second are played into a copy three times. Each time it stops at the instruction that writes the number.</p>
-  <div class="out"><div data-v="run.answer.5">replay 1: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, 0 words differ</div><div class="more" data-v="run.answer.6">replay 2: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, 0 words differ</div><div class="more" data-v="run.answer.7">replay 3: spopWithCountCommand at <span class="red">t_set.c:432</span>; 20162 packets, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 4.1 s; 13.8 MB of memory, 0 words differ</div></div>
-  <p class="key">On the lawn: a blade is a packet. The red ones are the <b data-v="run.without.packets">7</b> of that client, and the tall one is the request.</p>
+    <p class="say">Each replay stops at the instruction that writes the number, and the thread that runs it is working on a request of one client.</p>
+    <div class="out"><div data-v="run.answer.10">#0  <b>spopWithCountCommand</b> (c=0x558dad468930) at t_set.c:432</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:41586</b>, sent at <b>00:18:37.554</b></div></div>
   </div>
 </section>
-<section data-from=".68" data-to=".855" data-rest=".78">
-  <h2 data-words>The line, and the request</h2>
-  <div class="note">
-  <p class="say">Take a thousand million words out of a set that has three. Redis takes three, and counts a thousand million changes to its data.</p>
-  <div class="out"><div data-v="run.answer.9">server.dirty was set to 1001692085 by <span class="red">spopWithCountCommand at t_set.c:432</span></div><div class="f" data-v="run.answer.10">#0  <span class="mid"></span><b>spopWithCountCommand</b> <span class="mid">(c=0x558dad468930) </span>at t_set.c:432</div><div class="f" data-v="run.answer.11">#1  <span class="mid">0x0000558d74d1951f in </span><b>call</b> <span class="mid">(c=c@entry=0x558dad468930, flags=flags@entry=15) </span>at server.c:3354</div><div class="f more" data-v="run.answer.12">#2  <span class="mid">0x0000558d74d1a094 in </span><b>processCommand</b> <span class="mid">(c=c@entry=0x558dad468930) </span>at server.c:3783</div><div class="f more" data-v="run.answer.13">#3  <span class="mid">0x0000558d74d2db3c in </span><b>processCommandAndResetClient</b> <span class="mid">(c=0x558dad468930) </span>at networking.c:1857</div><div class="f more" data-v="run.answer.14">#4  <span class="mid"></span><b>processInputBuffer</b> <span class="mid">(c=0x558dad468930) </span>at networking.c:1940</div><div class="f more" data-v="run.answer.15">#5  <span class="mid">0x0000558d74db1282 in </span><b>callHandler</b> <span class="mid">(conn=0x558dad992940, handler=&lt;optimized out&gt;) </span>at /root/bugs/redis-6.0.9/src/connhelpers.h:79</div><div class="f more" data-v="run.answer.16">#6  <span class="mid"></span><b>connSocketEventHandler</b> <span class="mid">(el=&lt;optimized out&gt;, fd=&lt;optimized out&gt;, clientData=0x558dad992940, mask=&lt;optimized out&gt;) </span>at connection.c:296</div><div class="f more" data-v="run.answer.17">#7  <span class="mid">0x0000558d74d121b0 in </span><b>aeProcessEvents</b> <span class="mid">(eventLoop=eventLoop@entry=0x558dad39a9c0, flags=flags@entry=27) </span>at ae.c:479</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:41586</b>, sent at <b>00:18:37.554</b></div><div data-v="run.answer.19">checked: <b>3 of 3 replays</b> ended as that copy stood there: the same replies and the same writable memory, word for word; <b>59.2 s in all</b></div></div>
-  <p class="key">On the lawn: the request itself, from its shaded side.</p>
+<section data-from=".65" data-to=".80" data-rest=".72">
+  <div class="q">
+    <p class="kick">The request, and the line it reached</p>
+    <h2 data-words>This one.</h2>
   </div>
+  <div class="note">
+    <p class="say">Take a thousand million members out of a set that has three: Redis takes the three, and adds a thousand million to its count of changes.</p>
+    <div class="out"><div data-v="run.answer.9">server.dirty was set to 1001692085 by spopWithCountCommand at <b>t_set.c:432</b></div><div data-v="run.answer.19">checked: <b>3 of 3 replays</b> ended as that copy stood there: the same replies and the same writable memory, word for word; <b>59.2 s in all</b></div></div>
+  </div>
+  <figure class="src" id="src">
+    <pre><code><span class="l far"><i>428</i>size = setTypeSize(set);</span><span class="l far"><i>429</i></span><span class="l edge"><i>430</i>/* Generate an SPOP keyspace notification */</span><span class="l"><i>431</i>notifyKeyspaceEvent(NOTIFY_SET,"spop",c-&gt;argv[1],c-&gt;db-&gt;id);</span><span class="l hit"><i>432</i>server.dirty += <b class="red">count</b>;</span><span class="l near"><i>433</i></span><span class="l near"><i>434</i>/* CASE 1:</span><span class="l near"><i>435</i> * The number of requested elements is greater than or equal to</span><span class="l near"><i>436</i> * the number of elements inside the set: simply return the whole set. */</span><span class="l near"><i>437</i>if (count &gt;= size) {</span><span class="l far"><i>438</i>    /* We just return the entire set */</span><span class="l far"><i>439</i>    sunionDiffGenericCommand(c,c-&gt;argv+1,1,NULL,SET_OP_UNION);</span></code></pre>
+    <figcaption><a href="https://github.com/redis/redis/blob/6.0.9/src/t_set.c#L432">src/t_set.c</a>, Redis 6.0.9, under the three-clause BSD licence</figcaption>
+  </figure>
 </section>
 <section data-from=".93" data-to="2" data-rest="1">
-  <h2 data-words>Without that client</h2>
+  <div class="q">
+    <p class="kick">The same packets without that client</p>
+    <h2 data-words>Without it: <span class="n" data-v="run.without.value">1,709,909</span>.</h2>
+  </div>
   <div class="note">
-  <p class="say">One more copy gets the same packets without the <b data-v="run.without.packets">7</b> of that client, and runs by itself. There the number does not jump.</p>
-  <div class="out"><div data-v="run.answer.25">one more copy got the same packets <b>without the 7 of 10.9.0.1:41586</b> and ran by itself: at its end server.dirty is <b>1709909</b></div><div data-v="run.answer.26">so without that client it is not so</div></div>
-  <p class="key">On the lawn: the same ten minutes without that client. No request stands there, and nothing lies in its shade.</p>
-  <p class="next"><a href="#answer">All that it printed</a> <a href="#ten">Ten old mistakes</a> <a href="#top" data-goto="0">Back to the end</a></p>
+    <p class="say">One more copy gets the same packets without the <b data-v="run.without.packets">7</b> of that client, and there the number does not jump.</p>
+    <div class="out"><div data-v="run.answer.25">one more copy got the same packets <b>without the 7 of 10.9.0.1:41586</b> and ran by itself: at its end server.dirty is <b>1709909</b></div><div data-v="run.answer.26">so without that client it is not so</div></div>
+    <p class="next"><a href="#answer">All that it printed</a> <a href="#ten">Ten old mistakes</a> <a href="#top" data-goto="0">Back to the start</a></p>
   </div>
 </section>
 </main>
-<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>.<span class="wide"> One stripe of lawn is one second, one band a minute.</span></p>
+<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>. <span class="wide">The points are set evenly: the output gives counts, and one time. </span><span id="scale">One point is 100 requests.</span></p>
+<p class="hint" aria-hidden="true">Drag the field, or press the arrow keys, to move in time</p>
 <div class="journey" id="top"></div>
-<div class="stripes" aria-hidden="true"></div>
 
 <section class="plain" id="answer">
   <h2>What it printed</h2>
@@ -127,6 +142,7 @@
 
 <footer class="foot">
   <p>Recorded runs, not live. Every figure on this page is copied from the outputs in <a href="https://github.com/itssaharsh/whodunit/tree/main/results">results/</a> by site/data.py, and <code>python3 site/data.py check</code> fails when one differs.</p>
+  <p>The twelve lines of <a href="https://github.com/redis/redis/blob/6.0.9/src/t_set.c#L428-L439">src/t_set.c</a> are from Redis 6.0.9, Copyright (c) 2009-2012, Salvatore Sanfilippo, under the <a href="https://github.com/redis/redis/blob/6.0.9/COPYING">three-clause BSD licence</a>. Where a point stands inside its second is not in the outputs: site/field.js sets the points evenly, and <code>node site/field.js</code> counts them.</p>
   <p>Type: Saira, Bricolage Grotesque and Red Hat Mono, under the SIL Open Font License.</p>
 </footer>
 <script src="data.js"></script>
