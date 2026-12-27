@@ -18,18 +18,20 @@ const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) +
 
 const cv = document.getElementById("scene"), g = cv.getContext("2d");
 const INK = [246, 245, 241], FIELD = "#0e0f12", RED = "#d4200f", inkOf = (a) => `rgba(${INK},${a})`;
-let Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
+let snap = false, Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
   const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
   if (!Wd || !Hd) return; if (cv.width !== Wd || cv.height !== Hd) { cv.width = Wd; cv.height = Hd; }
   narrow = Wc < 900; head = Math.round(30 * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
-  step = rows * 0.78 / ROWS; if (Math.floor(step) >= step * 0.82) step = Math.floor(step); whole = step % 1 === 0;   // a row is a whole number of pixels high where that still fills the place
+  step = rows * 0.78 / ROWS; step = step >= 2 ? Math.floor(step) : step >= 1.8 && 2 * ROWS <= rows * 0.88 ? 2 : step >= 1.22 ? step : 1; whole = step % 1 === 0;   // a row is a whole number of pixels high wherever two fit
   img = g.createImageData(Wd, rows); pix = img.data; out = new Uint32Array(pix.buffer);
-  const m = LONG * (narrow ? 0.035 : 0.02), far = [-m, LONG + m], near = narrow ? 0.0024 : 0.004, seat = narrow ? 0.5 : 0.2, row = APART * (SEVEN - 1) / 2 + (narrow ? 0.004 : 0.008);
+  // the far view: the places of the finest level that has room stand a whole number of pixels apart, so that each point is whole pixels. A narrower window shows fewer points, and says so.
+  const room = Wd - 2 * Math.round((narrow ? 13 : 28) * dpr); let each; base = 1; do each = Math.floor(room / cols(--base)); while (each < 2 && base > -2);
+  each = Math.max(1, each); P = each / dpr;                                                    // P: how far apart the places of the far view stand, in pixels
+  const wide = LONG * Wd / (each * cols(base)), left = -Math.round((Wd - each * cols(base)) / 2) * wide / Wd, far = [left, left + wide], near = narrow ? 0.0024 : 0.004, seat = narrow ? 0.5 : 0.2, row = APART * (SEVEN - 1) / 2 + (narrow ? 0.004 : 0.008);
   WIN = [far, [XA - 2.1, XB + 2.1], [S0 - 0.07, S1 + 0.07], [XR - row, XR + row], [XR - seat * near, XR + (1 - seat) * near], far];   // what each stop shows, from when to when
   const nodes = []; STOPS.forEach((s, i) => nodes.push([Math.max(0, s - REST), Math.log(WIN[i][1] - WIN[i][0])], [Math.min(1, s + REST), Math.log(WIN[i][1] - WIN[i][0])]));
-  zoom = track(nodes); base = 1; do P = LONG / cols(--base) * Wc / (far[1] - far[0]); while (P < 1.5 && base > -2);    // P: how far apart the places of the far view stand, in pixels: a narrower window shows fewer, and says so
-  drawn = "";
+  zoom = track(nodes); drawn = "";
 }
 /** The moment in the middle of the picture and how many seconds it shows: between two stops the zoom keeps one moment of the recording in its place. */
 function view(p) {
@@ -61,9 +63,9 @@ function line(q0, x, s, end, d, v) {
 }
 /** The points of one row: every s pixels from x to end, their middle at height y, each d pixels across and as dark as a (of 255). */
 function row(y, x, s, end, d, a) {
-  const W4 = Wd * 4, half = d / 2; x -= half; end = Math.min(end - half, Wd - d - 2); if (x < 0) x += Math.ceil(-x / s) * s; if (x > end) return;
+  const W4 = Wd * 4, half = d / 2; x -= half; end = Math.min(end - half, Wd - d - 2); if (x < 0) x += Math.ceil(-x / s) * s; if (snap) x = Math.round(x); if (x > end) return;
   if (d <= 2) {
-    const tall = d < 1.5 ? 1 : 2, v = a * Math.min(1, d / tall), top = y - tall / 2, yi = Math.floor(top + 0.01), over = top - yi;
+    const tall = d < 1.5 || step < 3 ? 1 : 2, v = a * Math.min(1, d / tall), top = y - tall / 2, yi = Math.floor(top + 0.01), over = top - yi;   // a line of pixels stays free between two rows
     if (whole && a > 0) for (let k = 0; k < tall; k++) quick((yi + k) * Wd, x, s, end, d, v);
     else if (whole || over < 0.03) for (let k = 0; k < tall; k++) line((yi + k) * W4 + 3, x, s, end, d, v);
     else { line(yi * W4 + 3, x, s, end, d, v * (1 - over)); if (tall === 2) line((yi + 1) * W4 + 3, x, s, end, d, v); line((yi + tall) * W4 + 3, x, s, end, d, v * over); }
@@ -79,7 +81,7 @@ function row(y, x, s, end, d, a) {
 function splat(xs, us, i0, i1, sx, ox, tops, d, a, x0 = 0, x1 = Wd, part = 2) {
   const W4 = Wd * 4, lo = Math.max(0, x0), hi = Math.min(Wd - d - 2, x1), half = d / 2, n = tops.length;
   if (d <= 2) {
-    const tall = d < 1.5 ? 1 : 2, v = a * Math.min(1, d / tall), D = Math.round(d * 256), V = v | 0;
+    const tall = d < 1.5 || step < 3 ? 1 : 2, v = a * Math.min(1, d / tall), D = Math.round(d * 256), V = v | 0;
     for (let i = i0; i < i1; i++) {
       const u = us[i]; if (u >= part) continue; const x = xs[i] * sx + ox - half; if (x < lo || x > hi) continue;
       const mid = ((u * ROWS) | 0) * step + step / 2 - tall / 2;
@@ -112,16 +114,17 @@ function draw(j) {
   const p = j.p, [mid, w] = view(p);
   if (!held && Math.abs(j.v) > 0.004) panTo *= Math.exp(-j.dt * 5);                         // the zoom takes the picture back to its own way
   pan = held || j.still ? panTo : mix(panTo, pan, Math.exp(-j.dt * 14));
-  const lo = 0.46 * w, hi = LONG - 0.46 * w, c = lo > hi ? LONG / 2 : clamp(mid + pan, lo, hi); pan = c - mid; if (held || lo > hi) panTo = pan; else panTo = clamp(mid + panTo, lo, hi) - mid;
+  const lo = 0.46 * w, hi = LONG - 0.46 * w, c = lo > hi ? mid : clamp(mid + pan, lo, hi); pan = c - mid; if (held || lo > hi) panTo = pan; else panTo = clamp(mid + panTo, lo, hi) - mid;
   shown = w; j.mid = c;                                                                     // the moment in the middle, for the checks
   const key = [p.toFixed(6), pan.toPrecision(9), hover, held, Wd, Hd, j.ready].join(); if (key === drawn) return; drawn = key;
 
   const pps = Wd / w, tl = c - w / 2, X = (t) => (t - tl) * pps, px = (n) => n * dpr, apart = (lv) => LONG / cols(lv) * pps / dpr;      // apart: how far apart the places of a level stand now, in pixels
   let full = base; while (full < FINE - 1 && apart(full + 1) >= P) full++;                  // the finest level that is all there; the next one is coming in between its places
+  snap = whole && full === base && Math.abs(apart(full) * dpr - Math.round(apart(full) * dpr)) < 1e-6;   // at the far stops each point is whole pixels
   const grow = smooth(P * 0.5, P, apart(full + 1)), fine = apart(FINE), one = smooth(P * 0.5, P, fine), high = step / dpr;   // one: 0 to 1 as each packet gets its own point
-  let d = px(clamp(0.4 * Math.sqrt(Math.max(P, fine) * high), DOT * Math.sqrt(P * high), narrow ? 3.4 : 4.2)); if ((d > 1 && d < 1.3) || (d > 2 && d < 2.6)) d = Math.floor(d);   // a point is as large as the room around it allows
+  let d = px(clamp(0.4 * Math.sqrt(Math.max(P, fine) * high), DOT * Math.sqrt(P * high), narrow ? 3.4 : 4.2)); if (d < 2.6) d = d < 1.5 ? 1 : Math.min(2, Math.max(1, Math.round(P * dpr) - 1));   // a point is as large as the room around it allows, and a small one is whole pixels
   const dim = smooth(0.4, 0.5, p) * (1 - smooth(0.8, 0.88, p)), dark = 236 * (1 - 0.56 * dim), small = (k) => d * (0.45 + 0.55 * k);
-  const lower = smooth(0.11, 0.17, p) * (1 - smooth(0.44, 0.52, p)), once = smooth(0.12, 0.18, p) * (1 - smooth(0.22, 0.29, p)), thrice = smooth(0.3, 0.37, p) * (1 - smooth(0.42, 0.5, p));
+  const lower = smooth(0.11, 0.17, p) * (1 - smooth(0.44, 0.52, p)) + smooth(0.9, 0.97, p), once = smooth(0.12, 0.18, p) * (1 - smooth(0.22, 0.29, p)), thrice = smooth(0.3, 0.37, p) * (1 - smooth(0.42, 0.5, p));
   const fieldH = ROWS * step, spare = rows - fieldH, gap = px(22), top = Math.round(spare / 2 * (1 - lower)) + 2, n = thrice > 0 ? 3 : once > 0 ? 1 : 0;
   const lines = n ? Math.max(2, Math.floor(((spare - gap) / n - (n > 1 ? gap * 0.7 : 0)) / step)) : 0, tops = []; for (let s = 0; s < n; s++) tops.push(Math.round(fieldH + gap + s * (lines * step + gap * 0.7)));   // a copy: so many of the field's upper rows, in each strip
   const x0 = X(n === 3 ? S0 : XA), x1 = X(n === 3 ? S1 : XB), pale = (n === 3 ? thrice : once) * 200, dc = Math.min(d, 2);
@@ -130,7 +133,7 @@ function draw(j) {
   out.fill((INK[2] << 16) | (INK[1] << 8) | INK[0], 0, used * Wd);                           // paper with nothing of it showing yet
   const wide = LONG / cols(full), s = wide * pps, comes = full + 1 < FINE && grow > 0.02;
   for (let r = 0; r < ROWS; r++) {
-    const f = phase(r, full), first = ((Math.max(0, Math.ceil(tl / wide - f)) + f) * wide - tl) * pps, last = Math.min(Wd, ((cols(full) - 1 + f) * wide - tl) * pps) + 0.5, between = f < 0.5 ? s / 2 : -s / 2, y = top + (r + 0.5) * step;
+    const f = phase(r, full), first = ((Math.max(0, Math.ceil(tl / wide - f)) + f) * wide - tl) * pps, last = Math.min(Wd, ((cols(full) - 1 + f) * wide - tl) * pps) + 0.75, between = f < 0.5 ? s / 2 : -s / 2, y = top + (r + 0.5) * step;
     row(y, first, s, last, d, dark); if (comes) row(y, first + between, s, last + between, small(grow), dark * grow);
     if (r < lines && x1 > x0) for (const t of tops) { const from = first + Math.max(0, Math.ceil((x0 - first) / s)) * s; row(t + (r + 0.5) * step, from, s, Math.min(last, x1), dc, pale); if (comes) row(t + (r + 0.5) * step, from + between + (from + between < x0 ? s : 0), s, Math.min(last + between, x1), Math.min(small(grow), 2), pale * grow); }
   }
@@ -158,8 +161,10 @@ function draw(j) {
     if (clear) { g.fillStyle = FIELD; g.globalAlpha = Math.min(1, a * 2); g.fillRect(left - clear, y0, wide + 2 * clear, y1 - y0); g.globalAlpha = 1; }
     g.fillStyle = inkOf(a); g.fillRect(left, y0, wide, y1 - y0);
   };
-  const label = (text, x, y, a, align = "center", whole = false) => {   // whole: only where all of it has room at its own place
-    if (a <= 0 || x < -px(30) || x > Wd + px(30)) return; g.textAlign = align; const half = align === "center" ? g.measureText(text).width / 2 + px(6) : px(6); if (whole && (x < half || x > Wd - half)) return; g.fillStyle = inkOf(a); g.fillText(text, clamp(x, half, Wd - half), y); };
+  const label = (text, x, y, a, align = "center", whole = false, plate = false) => {   // whole: only where all of it has room at its own place; plate: the points behind it are covered
+    if (a <= 0 || x < -px(30) || x > Wd + px(30)) return; g.textAlign = align; const wide = g.measureText(text).width, half = align === "center" ? wide / 2 + px(6) : px(6); if (whole && (x < half || x > Wd - half)) return;
+    if (plate) { g.fillStyle = FIELD; g.globalAlpha = a; g.fillRect(clamp(x, half, Wd - half) - (align === "center" ? wide / 2 : 0) - px(4), y - px(12), wide + px(8), px(17)); g.globalAlpha = 1; }
+    g.fillStyle = inkOf(a); g.fillText(text, clamp(x, half, Wd - half), y); };
   const fieldTop = head + top, fieldBottom = fieldTop + fieldH, under = n ? head + tops[n - 1] + lines * step + px(3) : fieldBottom + px(5);
   const pair = smooth(0.03, 0.1, p) * (1 - smooth(0.9, 0.97, p)), second = smooth(0.2, 0.3, p) * (1 - smooth(0.46, 0.54, p));
   const free = Math.round(px(1.5)), near = pps / dpr > 7;                                   // the newest thirty stand a second apart: free only where there is room between them
@@ -168,6 +173,16 @@ function draw(j) {
   for (const t of [S0, S1]) rule(t, fieldTop - px(9), n === 3 ? under : fieldBottom + px(5), px(1.4), second, free);
   if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
   mono(11, 600); g.textBaseline = "alphabetic"; const over = fieldTop - px(14);
+  const first = 1 - smooth(0.02, 0.07, p), count = (v) => v.toLocaleString("en-US"), upper = fieldTop - px(32);
+  label(count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`), Math.max(px(6), X(0)), upper, first, "left");             // the first screen names what stands in it
+  label(narrow ? "lines: snapshots" : "upright lines: the snapshots that were kept", Math.min(Wd - px(6), X(LONG)), upper, first, "right");
+  const bracket = (a, b, text, al) => {                              // what the next stop looks into
+    if (al <= 0) return; const xa = Math.round(X(a)), xb = Math.round(X(b)), y = fieldTop - px(9), t = Math.max(1, Math.round(px(1.4)));
+    g.fillStyle = inkOf(al); g.fillRect(xa, y, xb - xa + t, t); g.fillRect(xa, y, t, px(9)); g.fillRect(xb, y, t, px(9)); label(text, (xa + xb) / 2, over, al);
+  };
+  bracket(XA, XB, count(R.walk.packets) + " packets", first);
+  bracket(S0, S1, count(R.replays[0].packets) + " packets", smooth(0.1, 0.16, p) * (1 - smooth(0.2, 0.26, p)));
+  bracket(XR - APART * 3, XR + APART * 3, SEVEN + " of one client", smooth(0.28, 0.34, p) * (1 - smooth(0.4, 0.46, p)));
   label(R.half.since, X(XA), over, pair * (1 - second)); label(R.half.until, X(XB), over, pair * (1 - second));
   label(R.second.since, X(S0), over, second); label(R.second.until, X(S1), over, second);
   mono(10.5); for (let k = 0; k < n; k++) label(n === 3 ? "replay " + (k + 1) : "a copy plays it again", Math.max(x0, 0) + px(8), head + tops[k] - px(5), (n === 3 ? thrice : once) * 0.8, "left");
@@ -176,13 +191,19 @@ function draw(j) {
   if (there > 0) {
     if (alone > 0) { g.fillStyle = inkOf(0.5 * alone * there * (1 - close)); g.fillRect(X(XR - APART * 3), Math.round(ry - px(0.5)), X(XR + APART * 3) - X(XR - APART * 3), Math.max(1, px(1))); }
     for (let i = 0; i < SEVEN; i++) { if (i === 3) continue; g.fillStyle = inkOf(there); g.beginPath(); g.arc(X(XR + (i - 3) * APART), ry, small(one) / 2 * (1 + 0.9 * alone), 0, 7); g.fill(); }
-    g.globalAlpha = there; g.fillStyle = RED; g.beginPath(); g.arc(rx, ry, Math.max(small(one) * 0.85, px(2.2)) * (1 + 0.5 * alone + 0.9 * close), 0, 7); g.fill(); g.globalAlpha = 1;
-    mono(11, 600); label(R.request.client, X(XR - APART * 3), ry - px(16), alone * (1 - close) * there, "left");
+    g.globalAlpha = there; g.fillStyle = RED; g.beginPath(); g.arc(rx, ry, Math.max(small(one) * 0.85, px(3)) * (1 + 0.5 * alone + 0.9 * close), 0, 7); g.fill();
+    g.globalAlpha = there * (1 - close); g.strokeStyle = RED; g.lineWidth = px(1.5); g.beginPath(); g.arc(rx, ry, px(10), 0, 7); g.stroke(); g.globalAlpha = 1;
+    mono(11, 600); label(R.request.client, X(XR - APART * 3), ry - px(16), alone * (1 - close) * there, "left", false, true);
   }
   const gone = smooth(0.92, 0.98, p);
   // where they stood, nothing stands
   if (gone > 0) { g.globalAlpha = gone; g.fillStyle = FIELD; g.beginPath(); g.arc(rx, ry, px(9), 0, 7); g.fill(); g.strokeStyle = RED; g.lineWidth = px(2.2); g.stroke(); g.globalAlpha = 1; mono(11, 600); label("these " + SEVEN + " left out", rx + px(14), fieldTop - px(14), gone, "left"); rule(XR, fieldTop - px(9), ry - px(8), px(1), gone * 0.8); }
 
+  if (gone > 0) {                                                     // the two numbers, to one scale
+    const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(30), thick = Math.round(px(6)); mono(11, 600);
+    label("with it, server.dirty is " + count(R.last.value), x0, y - px(6), gone, "left"); g.fillRect(x0, y, all, thick);
+    label("without it, " + count(R.without.value) + ", on the same scale", x0, y + px(26), gone, "left"); g.fillRect(x0, y + px(32), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
+  }
   // the times under the field: a finer step comes in as the zoom makes room for its labels
   const shows = []; let places = -1; TICKS.forEach((every, i) => { const room = px(26 + 6.8 * (PLACES[i] < 0 ? 5 : 8 + (PLACES[i] && PLACES[i] + 1))), a = smooth(room * 0.86, room, every * pps); if (a > 0) { shows.push([every, a, PLACES[i]]); places = PLACES[i]; } });
   mono(11); const floor = head + rows, done = new Set();

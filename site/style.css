@@ -5,7 +5,7 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--canvas);-webkit-text-size-adjust:100%}
-body{margin:0;font:400 18px/1.45 var(--ff-body);color:var(--ink);--edge:44px;--band:56svh}
+body{margin:0;font:400 18px/1.45 var(--ff-body);color:var(--ink);--edge:44px;--band:60svh}
 h1,h2,h3,p,ol,ul,dl,dd,pre,figure{margin:0}
 a{color:inherit;text-decoration-thickness:1.5px;text-underline-offset:.18em}
 code,pre,.out{font-family:var(--ff-mono)}
@@ -66,7 +66,7 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 /* the request as text where its point stands, and the line it reached in the code around it */
 .pins #req span{transform:translate(24px,-50%);font:700 clamp(20px,2.1vw,30px)/1 var(--ff-mono);color:var(--accent)}
 .src{position:fixed;right:var(--edge);bottom:72px;width:min(44vw,640px);background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-2);overflow:hidden}
-.src pre{font-size:12.5px;line-height:1.62;padding:12px 0;border:0;border-radius:0;background:none;white-space:pre;overflow-x:auto;overflow-wrap:normal}
+.src pre{font-size:12px;line-height:1.62;padding:12px 0;border:0;border-radius:0;background:none;white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .src .l{display:block;padding-right:16px;min-height:1.62em}
 .src .l i{display:inline-block;width:4.4ch;margin-right:1.6ch;text-align:right;font-style:normal;color:var(--ink-muted);user-select:none}
 .src .hit{background:color-mix(in oklch,var(--surface-2) 50%,var(--surface-1));font-weight:700}
@@ -116,7 +116,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   /* a narrow window: the words in one column over the field */
   [data-from]{top:52px;grid-template-columns:minmax(0,1fr);gap:10px}
   h1,[data-from] h2{font-size:clamp(33px,min(9.4vw,6.2svh),56px)}
-  h1{font-size:clamp(33px,min(11.4vw,6.2svh),56px)}
+  h1{font-size:clamp(33px,min(11.4vw,5.6svh),56px)}
   .kick{font-size:11px;margin-bottom:8px}
   .say{font-size:16px}
   .q .say{margin-top:10px}
@@ -134,7 +134,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   .hint{display:none}
   .pins #req span{transform:translate(-50%,calc(-100% - 16px));font-size:clamp(19px,5.4vw,24px)}
   .src{left:var(--edge);right:var(--edge);width:auto;bottom:90px}
-  .src pre{font-size:10.5px;line-height:1.5;padding:8px 0}
+  .src pre{font-size:11px;line-height:1.5;padding:8px 0}
   .src .far{display:none}
   .src figcaption{font-size:11.5px;padding:6px 12px}
   .plain{padding-top:56px}
@@ -144,6 +144,6 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   #five th:nth-child(2),#five td:nth-child(2){display:none}   /* the same in all five rows, and in the answer above */
   th,td{font-size:13.5px;padding-left:10px}
 }
-@media (max-width:899px) and (max-height:760px){.out > div:nth-child(n+2),.src .near,.q .say{display:none}}   /* a phone with the browser's bars showing */
-@media (max-width:899px) and (max-height:600px){.kick,.src .edge{display:none}}
+@media (max-width:899px) and (max-height:760px){.out > div:nth-child(n+2),.src .near,.q .say,.big .tail{display:none}}   /* a phone with the browser's bars showing */
+@media (max-width:899px) and (max-height:640px){.kick,.src .edge{display:none}}
 @media (prefers-reduced-motion:reduce){.ask,.rail [data-goto]::after{transition:none}}

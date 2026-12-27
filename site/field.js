@@ -1,8 +1,8 @@
 // field.js: where each point of the field stands. The outputs in results/ give counts and one time, not a place for every packet,
-// so the points are set evenly: 160 rows, and in each row a place every so often. A nearer view shows the places between them:
+// so the points are set evenly: 175 rows, and in each row a place every so often. A nearer view shows the places between them:
 // each level halves the spacing. A far view shows the levels up to 0 on a wide window (one point for every 100 requests), up to -1
 // or -2 on a narrower one (one for every 200 or 400); with level 7 each packet has its point. `node site/field.js` counts them against site/data.js.
-export const ROWS = 160, COLS = 752, TILE = 256, LOW = -4, FINE = 7;
+export const ROWS = 175, COLS = 688, TILE = 256, LOW = -4, FINE = 7;
 export const hash = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b + 0x165667b1) | 0, 0xc2b2ae35) ^ Math.imul((c + 0x27d4eb2f) | 0, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
 export const cols = (j) => (j <= 0 ? COLS >> -j : COLS << j);       // how many places a row has from the first snapshot to the last, with the levels up to j
 const PHASE = new Uint32Array(ROWS).map((_, r) => hash(977, r, 3));  // where a row's first place is, as a part of the widest spacing: no two rows stand in step
@@ -10,7 +10,7 @@ const PHASE = new Uint32Array(ROWS).map((_, r) => hash(977, r, 3));  // where a 
 export const phase = (r, j) => (j > LOW ? (PHASE[r] << (j - LOW)) >>> 0 : PHASE[r]) / 4294967296;
 const own = (j, m, r) => j === LOW || (((m - (PHASE[r] >>> (32 - (j - LOW)))) & 1) === 1);   // false where place m is a coarser level's
 // a place is left empty where its second number is under these: so many that a far view holds one point for every 400, 200 or 100 requests, and the named second its packets
-export const KEEP = { farther: 16531288, far: 15680080, field: 14017665, fine: 1808941706 };
+export const KEEP = { farther: 17808430, far: 18469524, field: 17425949, fine: 1835559851 };
 const keep = (j) => (j < -1 ? KEEP.farther : j === -1 ? KEEP.far : j === 0 ? KEEP.field : j === FINE ? KEEP.fine : 0);
 /** The points that level j adds in 256 places: xs in places from the tile's first, us from 0 (top) to 1, start[c] the first point of place c.
  *  Only the finest level stands a little off its places along its row (a sixth of the spacing at most): the others are exactly on them. */
