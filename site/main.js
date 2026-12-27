@@ -16,13 +16,14 @@ const HOLES = holes(), STOPS = [0, 0.18, 0.36, 0.54, 0.72, 1], REST = 0.028;
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) + 1e-6) / 10 ** Math.max(0, n), s = a % 60; return two(Math.floor(a / 3600)) + ":" + two(Math.floor(a / 60) % 60) + (n < 0 ? "" : ":" + (n ? s.toFixed(n).padStart(n + 3, "0") : two(Math.floor(s)))); };
 
-const cv = document.getElementById("scene"), g = cv.getContext("2d");
+const cv = document.getElementById("scene"), g = cv.getContext("2d"), ZONE = document.querySelector("main [data-from]:not(.first)");
 const INK = [246, 245, 241], FIELD = "#0e0f12", RED = "#d4200f", inkOf = (a) => `rgba(${INK},${a})`;
 let snap = false, Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
   const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
   if (!Wd || !Hd) return; if (cv.width !== Wd || cv.height !== Hd) { cv.width = Wd; cv.height = Hd; }
-  narrow = Wc < 900; head = Math.round(30 * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
+  // the sky: the words of a stop stand in the window's upper part, and the field begins under them
+  narrow = Wc < 900; head = Math.round((30 + Math.max(0, ZONE.getBoundingClientRect().bottom - box.top)) * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
   step = rows * 0.78 / ROWS; step = step >= 2 ? Math.floor(step) : 2 * ROWS <= rows * 0.88 ? 2 : step >= 1.22 ? step : 1; whole = step % 1 === 0;   // a row is a whole number of pixels high wherever two fit
   img = g.createImageData(Wd, rows); pix = img.data; out = new Uint32Array(pix.buffer);
   // the far view: the places of the finest level that has room stand a whole number of pixels apart, so that each point is whole pixels. A narrower window shows fewer points, and says so.
@@ -176,7 +177,7 @@ function draw(j) {
   if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
   mono(11, 600); g.textBaseline = "alphabetic"; const over = fieldTop - px(14);
   const first = 1 - smooth(0.02, 0.07, p), count = (v) => v.toLocaleString("en-US"), upper = fieldTop - px(32);
-  label(count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`), Math.max(px(6), X(0)), upper, first, "left");             // the first screen names what stands in it
+  label((narrow ? "" : "Redis 6.0.9 under load: ") + count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`), Math.max(px(6), X(0)), upper, first, "left");             // the first screen names what stands in it
   label(narrow ? "lines: snapshots" : "upright lines: the snapshots that were kept, the newest a second apart", Math.min(Wd - px(6), X(LONG)), upper, first, "right");
   const bracket = (a, b, text, al) => {                              // what the next stop looks into
     if (al <= 0) return; const xa = Math.round(X(a)), xb = Math.round(X(b)), y = fieldTop - px(9), t = Math.max(1, Math.round(px(1.4)));
