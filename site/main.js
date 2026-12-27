@@ -171,7 +171,8 @@ function draw(j) {
   const fieldTop = head + top, fieldBottom = fieldTop + fieldH, under = n ? head + tops[n - 1] + lines * step + px(3) : fieldBottom + px(5);
   const pair = smooth(0.03, 0.1, p) * (1 - smooth(0.9, 0.97, p)), second = smooth(0.2, 0.3, p) * (1 - smooth(0.46, 0.54, p));
   const free = Math.round(px(1.5)), near = pps / dpr > 7;                                   // the newest thirty stand a second apart: free only where there is room between them
-  KEPT.forEach((t, i) => rule(t, fieldTop - px(6), fieldBottom + px(6), px(1), 0.6, i >= 30 || near ? free : 0));
+  const thin = 0.6 * clamp(pps / dpr / 7, 0.3, 1);                                          // where the newest thirty stand closer than they are wide, they are fainter: a band, not the brightest thing
+  KEPT.forEach((t, i) => rule(t, fieldTop - px(6), fieldBottom + px(6), px(1), i < 30 ? thin : 0.6, i >= 30 || near ? free : 0));
   for (const t of [XA, XB]) rule(t, fieldTop - px(9), n === 1 ? Math.round(mix(fieldBottom + px(5), under, once)) : fieldBottom + px(5), px(mix(1, 1.6, pair)), mix(0.6, 1, pair), free);
   for (const t of [S0, S1]) rule(t, fieldTop - px(9), n === 3 ? Math.round(mix(fieldBottom + px(5), under, thrice)) : fieldBottom + px(5), px(1.4), second, free);
   if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
@@ -215,8 +216,8 @@ function draw(j) {
 
   if (gone > 0) {                                                     // the two numbers, to one scale
     const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(27), thick = Math.round(px(12)); mono(12.5, 600);
-    label("with it, server.dirty is " + count(R.last.value), x0, y - px(7), gone, "left"); g.fillRect(x0, y, all, thick);
-    label("without it, " + count(R.without.value) + ", on the same scale", x0, y + px(33), gone, "left"); g.fillStyle = inkOf(0.16 * gone); g.fillRect(x0, y + px(40), all, thick); g.fillStyle = inkOf(gone); g.fillRect(x0, y + px(40), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
+    label("with them, server.dirty is " + count(R.last.value), x0, y - px(7), gone, "left"); g.fillRect(x0, y, all, thick);
+    label("without them, " + count(R.without.value) + ", on the same scale", x0, y + px(33), gone, "left"); g.fillStyle = inkOf(0.16 * gone); g.fillRect(x0, y + px(40), all, thick); g.fillStyle = inkOf(gone); g.fillRect(x0, y + px(40), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
   }
   // the times under the field: a finer step comes in as the zoom makes room for its labels
   const shows = []; let places = -1; TICKS.forEach((every, i) => { const room = px(26 + 6.8 * (PLACES[i] < 0 ? 5 : 8 + (PLACES[i] && PLACES[i] + 1))), a = smooth(room * 0.86, room, every * pps); if (a > 0) { shows.push([every, a, PLACES[i]]); places = PLACES[i]; } });
