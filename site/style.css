@@ -13,7 +13,7 @@ code,pre,.out{font-family:var(--ff-mono)}
 .bar :focus-visible,[data-from] :focus-visible{outline-color:var(--field-ink)}.skip{position:fixed;left:12px;top:-60px;z-index:9;background:var(--surface-1);padding:10px 14px;border-radius:var(--r-sm)}
 .skip:focus{top:70px}
 @media (min-width:900px){.skip:focus{top:11px;left:176px}}
-[data-from].on > *{transition-delay:0s}   /* the next words come as the last ones go: the place for words is never empty */
+[data-from].on > :not([data-words]){transition-delay:0s}   /* the next words come as the last ones go: the place for words is never empty (the selector must weigh as much as world.css's) */
 
 /* the bar: the stops are the numbers the zoom passes */
 .bar{position:fixed;z-index:6;left:0;right:0;top:0;height:64px;padding:0 var(--edge);display:flex;align-items:center;gap:28px;font:600 15px/1 var(--ff-body);color:var(--field-ink);transition:opacity var(--dur-short-4) var(--ease-standard)}

@@ -195,7 +195,7 @@ function draw(j) {
   };
   // on a narrow window a bracket's words can stand where a line's time stands: there the time gives way
   const claimed = [], spanOf = (text, x) => { const wide = g.measureText(text).width, half = wide / 2 + px(6), c = clamp(x, half, Wd - half); return [c - wide / 2 - px(8), c + wide / 2 + px(8)]; };
-  const yields = (text, x) => { const [lo, hi] = spanOf(text, x); let k = 1; for (const [a, b, al] of claimed) if (lo < b && hi > a) k = Math.min(k, 1 - al); return k; };
+  const yields = (text, x) => { const [lo, hi] = spanOf(text, x); let k = 1; for (const [a, b, al] of claimed) if (lo < b && hi > a) k = Math.min(k, clamp(1 - 2.5 * al)); return k; };   // it comes when the words are nearly gone: two texts in one place read as a misprint
   bracket(XA, XB, count(R.walk.packets) + " packets", first);
   bracket(S0, S1, count(R.replays[0].packets) + " packets", smooth(0.1, 0.16, p) * (1 - smooth(0.2, 0.26, p)));
   bracket(XR - APART * 3, XR + APART * 3, SEVEN + " of one client", smooth(0.28, 0.34, p) * (1 - smooth(0.4, 0.46, p)));
