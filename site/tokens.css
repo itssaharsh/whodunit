@@ -15,7 +15,7 @@
   /* placeholder values: the concept replaces every one. The canvas is the neutral beside the colour, never the colour */
   --canvas:#F6F5F1; --surface-1:#FFFFFF; --surface-2:#ECEAE3;
   --surface-sunken: color-mix(in oklch, var(--canvas), black 4%);
-  --field:#0E0F12; --field-ink:#F6F5F1;   /* the page's colour, from the world, at full strength: the whole page, a panel or a band */
+  --field:#0E0F12; --field-ink:#F6F5F1; --field-muted:#B5B4AF; --field-2:#17191E; --field-line:#34363C; --accent-field:#FF3B2B;   /* the page's colour, from the world, at full strength: the whole page, a panel or a band */
   --line:#DAD8CF;                                        /* dividers: decorative, exempt from 3:1 */
   --hairline: color-mix(in oklch, var(--ink) 8%, transparent);   /* 1 px separators where space alone can't separate */
   --line-input:#75736B;                                  /* field/control boundaries: >=3:1 on canvas AND surface-1 */

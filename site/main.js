@@ -17,7 +17,7 @@ const two = (n) => String(n).padStart(2, "0");
 const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) + 1e-6) / 10 ** Math.max(0, n), s = a % 60; return two(Math.floor(a / 3600)) + ":" + two(Math.floor(a / 60) % 60) + (n < 0 ? "" : ":" + (n ? s.toFixed(n).padStart(n + 3, "0") : two(Math.floor(s)))); };
 
 const cv = document.getElementById("scene"), g = cv.getContext("2d"), ZONE = document.querySelector("main [data-from]:not(.first)");
-const INK = [246, 245, 241], FIELD = "#0e0f12", RED = "#d4200f", inkOf = (a) => `rgba(${INK},${a})`;
+const INK = [246, 245, 241], FIELD = "#0e0f12", RED = "#ff3b2b", inkOf = (a) => `rgba(${INK},${a})`;
 let snap = false, Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
   const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
@@ -211,12 +211,12 @@ function draw(j) {
   }
   const gone = smooth(0.92, 0.98, p);
   // where they stood, nothing stands
-  if (gone > 0) { g.globalAlpha = gone; g.fillStyle = FIELD; g.beginPath(); g.arc(rx, ry, px(9), 0, 7); g.fill(); g.strokeStyle = RED; g.lineWidth = px(2.2); g.stroke(); g.globalAlpha = 1; mono(11, 600); label("these " + SEVEN + " left out", rx + px(14), fieldTop - px(14), gone, "left"); rule(XR, fieldTop - px(9), ry - px(8), px(1), gone * 0.8); }
+  if (gone > 0) { g.globalAlpha = gone; g.fillStyle = FIELD; g.beginPath(); g.arc(rx, ry, px(9), 0, 7); g.fill(); g.strokeStyle = RED; g.lineWidth = px(2.2); g.stroke(); g.globalAlpha = 1; mono(11, 600); label("here stood the " + SEVEN + " that are left out", rx + px(14), fieldTop - px(14), gone, "left"); rule(XR, fieldTop - px(9), ry - px(8), px(1), gone * 0.8); }
 
   if (gone > 0) {                                                     // the two numbers, to one scale
     const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(27), thick = Math.round(px(12)); mono(12.5, 600);
     label("with it, server.dirty is " + count(R.last.value), x0, y - px(7), gone, "left"); g.fillRect(x0, y, all, thick);
-    label("without it, " + count(R.without.value) + ", on the same scale", x0, y + px(33), gone, "left"); g.fillRect(x0, y + px(40), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
+    label("without it, " + count(R.without.value) + ", on the same scale", x0, y + px(33), gone, "left"); g.fillStyle = inkOf(0.16 * gone); g.fillRect(x0, y + px(40), all, thick); g.fillStyle = inkOf(gone); g.fillRect(x0, y + px(40), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
   }
   // the times under the field: a finer step comes in as the zoom makes room for its labels
   const shows = []; let places = -1; TICKS.forEach((every, i) => { const room = px(26 + 6.8 * (PLACES[i] < 0 ? 5 : 8 + (PLACES[i] && PLACES[i] + 1))), a = smooth(room * 0.86, room, every * pps); if (a > 0) { shows.push([every, a, PLACES[i]]); places = PLACES[i]; } });

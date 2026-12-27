@@ -5,14 +5,12 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--field);-webkit-text-size-adjust:100%}   /* the field is the ground of the page: the plain pages lie on it as paper */
-body{margin:0;font:400 18px/1.45 var(--ff-body);color:var(--ink);--edge:32px;--band:clamp(300px,calc(100svh - 330px),60svh);--field-muted:#B5B4AF}
+body{margin:0;font:400 18px/1.45 var(--ff-body);color:var(--ink);--edge:32px;--band:clamp(300px,calc(100svh - 330px),60svh)}
 h1,h2,h3,p,ol,ul,dl,dd,pre,figure{margin:0}
 a{color:inherit;text-decoration-thickness:1.5px;text-underline-offset:.18em}
 code,pre,.out{font-family:var(--ff-mono)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:4px}
-.bar :focus-visible,[data-from] :focus-visible{outline-color:var(--field-ink)}
-.note :focus-visible{outline-color:var(--focus)}
-.skip{position:fixed;left:12px;top:-60px;z-index:9;background:var(--surface-1);padding:10px 14px;border-radius:var(--r-sm)}
+.bar :focus-visible,[data-from] :focus-visible{outline-color:var(--field-ink)}.skip{position:fixed;left:12px;top:-60px;z-index:9;background:var(--surface-1);padding:10px 14px;border-radius:var(--r-sm)}
 .skip:focus{top:70px}
 @media (min-width:900px){.skip:focus{top:11px;left:176px}}
 [data-from].on > *{transition-delay:0s}   /* the next words come as the last ones go: the place for words is never empty */
@@ -54,12 +52,13 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 .ask{font:800 20px/1 var(--ff-display);font-stretch:112%;color:var(--field);background:var(--field-ink);border:0;border-radius:999px;padding:17px 46px;cursor:pointer;transition:transform var(--dur-spring-spatial-fast) var(--ease-spring-spatial-fast),background var(--dur-hover) var(--ease-standard)}
 .ask:hover{background:#fff}
 .ask:active{transform:scale(.96)}
-.note{color:var(--ink);background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-1);padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.out{font-size:12.5px;line-height:1.55;padding-top:12px;border-top:1px solid var(--line);overflow-wrap:anywhere;min-width:0;display:grid;gap:5px}
+.note{background:var(--field-2);border:1px solid var(--field-line);border-radius:var(--r-md);padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.out{font-size:12.5px;line-height:1.55;padding-top:12px;border-top:1px solid var(--field-line);overflow-wrap:anywhere;min-width:0;display:grid;gap:5px}
 .out > div{padding-left:2ch;text-indent:-2ch}
 .out b{font-weight:700}
 .red{color:var(--accent);font-weight:700}
-.next{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;font-weight:600;padding-top:10px;border-top:1px solid var(--line)}
+[data-from] .red{color:var(--accent-field)}   /* the same red, as bright as small type on the dark field needs */
+.next{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;font-weight:600;padding-top:10px;border-top:1px solid var(--field-line)}
 .next a{display:inline-block;padding:2px 0}
 .legend,.hint{position:fixed;z-index:4;bottom:9px;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--field-ink);transition:opacity var(--dur-short-4) var(--ease-standard)}
 .legend a{color:inherit}
@@ -70,14 +69,14 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 .deep .hint{opacity:1}
 
 /* the request as text where its point stands, and the line it reached in the code around it */
-.pins #req span{transform:translate(24px,-50%);font:700 clamp(20px,2.1vw,30px)/1 var(--ff-mono);color:var(--accent);background:var(--field);padding:.22em .4em;border-radius:6px}
-.src{color:var(--ink);position:fixed;right:var(--edge);bottom:72px;width:min(44vw,640px);background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-2);overflow:hidden}
+.pins #req span{transform:translate(24px,-50%);font:700 clamp(20px,2.1vw,30px)/1 var(--ff-mono);color:var(--accent-field);background:var(--field);padding:.22em .4em;border-radius:6px}
+.src{position:fixed;right:var(--edge);bottom:72px;width:min(44vw,640px);background:var(--field-2);border:1px solid var(--field-line);border-radius:var(--r-md);overflow:hidden}
 .src pre{font-size:12px;line-height:1.62;padding:12px 0;border:0;border-radius:0;background:none;white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .src .l{display:block;padding-right:16px;min-height:1.62em}
-.src .l i{display:inline-block;width:4.4ch;margin-right:1.6ch;text-align:right;font-style:normal;color:var(--ink-muted);user-select:none}
-.src .hit{background:color-mix(in oklch,var(--surface-2) 50%,var(--surface-1));font-weight:700;font-size:1.25em;box-shadow:inset 3px 0 0 var(--accent)}
+.src .l i{display:inline-block;width:4.4ch;margin-right:1.6ch;text-align:right;font-style:normal;color:var(--field-muted);user-select:none}
+.src .hit{background:#25272D;font-weight:700;font-size:1.25em;box-shadow:inset 3px 0 0 var(--accent-field)}
 .src .hit i{font-size:.8em}
-.src figcaption{font-size:12.5px;font-weight:500;color:var(--ink-muted);padding:9px 16px;border-top:1px solid var(--line)}
+.src figcaption{font-size:12.5px;font-weight:500;color:var(--field-muted);padding:9px 16px;border-top:1px solid var(--field-line)}
 
 /* after the field: plain pages, laid out when they come near */
 .plain,.foot{content-visibility:auto;contain-intrinsic-block-size:auto 900px}
@@ -117,15 +116,15 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
 /* the first screen: the question from edge to edge, the wrong number where the field ends */
 @media (min-width:900px){
   .first{grid-template:"q q" auto "say big" auto "go big" auto / minmax(0,1fr) auto;gap:0 48px;bottom:calc(var(--band) - 20px)}   /* its last line stands 20px into the field's part, over the labels there */
-  .first .q{margin-bottom:12px}
-  .first .kick{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* said over the field instead, so that the corner is the name alone; still read out */
+  .first .q{margin-bottom:22px}
+  .first .kick{position:absolute;left:0;bottom:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* said over the field instead, so that the corner is the name alone; still read out */
   .first h1{font-size:clamp(40px,min(6.1vw,9.8svh),104px)}
   .first h1 .ln{display:block}
   .first > .say{align-self:end;margin-bottom:10px}
   .first .go{align-self:start}
-  .first .big{justify-items:end;text-align:right}
+  .first .big{align-self:end;justify-items:end;text-align:right}
+  .first .big .means::after{content:"\A";white-space:pre}
 }
-@media (min-width:900px) and (max-height:660px){.first .tail{display:none}}   /* a short window: the last line would touch what stands over the field */
 @media (max-width:1279px){.hint{display:none}}
 @media (max-width:1180px){.rail{gap:7px}.rail li + li::before{margin-right:7px}.bar,.isle{gap:14px;font-size:14px}body{--edge:32px}[data-from]{gap:10px 40px}}
 @media (max-width:899px){
@@ -143,7 +142,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   .first{grid-template:"q q" auto "say say" auto "big go" auto / minmax(0,1fr) auto}
   .first .big,.first .go{align-self:end}
   .big span{font-size:12px}
-  .big b{font-size:clamp(30px,9.4vw,60px)}
+  .big b{font-size:clamp(30px,8.6vw,60px)}
   .ask{font-size:18px;padding:14px 26px}
   .note{padding:12px 14px;gap:8px}
   .out{font-size:11.5px;padding-top:8px}
@@ -164,6 +163,6 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   #five th:nth-child(2),#five td:nth-child(2){display:none}   /* the same in all five rows, and in the answer above */
   th,td{font-size:13.5px;padding-left:10px}
 }
-@media (max-width:899px) and (max-height:760px){.out > div:nth-child(n+2),.src .near,.first > .say,.big .tail{display:none}.first{grid-template:"q q" auto "big go" auto / minmax(0,1fr) auto}}   /* a phone with the browser's bars showing */
+@media (max-width:899px) and (max-height:760px){.out > div:nth-child(n+2),.src .near,.first > .say,.big .means{display:none}.first{grid-template:"q q" auto "big go" auto / minmax(0,1fr) auto}}   /* a phone with the browser's bars showing */
 @media (max-width:899px) and (max-height:640px){.kick,.src .edge{display:none}}
 @media (prefers-reduced-motion:reduce){.ask,.rail [data-goto]::after{transition:none}}
