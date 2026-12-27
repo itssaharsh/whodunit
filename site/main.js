@@ -265,11 +265,11 @@ addEventListener("scroll", () => { const h = root.classList; h.toggle("past", sc
 
 /* ---- travelling by itself: a stop of the rail, and Ask, which zooms in stop by stop; anything the visitor does takes over ---- */
 let walk = 0;
-const halt = () => { walk++; aimed = -1; };
+const halt = () => { walk++; aimed = -1; trip.follow = 5; };
 for (const kind of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(kind, (e) => { if (!e.target.closest?.("#ask")) halt(); }, { passive: true });
 const glide = (to, secs, then) => {                                   // it leaves at once and lands softly
-  const me = ++walk, from = scrollY, began = performance.now();
-  const step = (now) => { if (me !== walk) return; const k = clamp((now - began) / 1000 / secs); scrollTo({ top: mix(from, to, 1 - (1 - k) ** 2.4), behavior: "instant" }); if (k < 1) requestAnimationFrame(step); else then?.(me); };
+  const me = ++walk, from = scrollY, began = performance.now(); trip.follow = 14;   // its own way is smooth already: the picture keeps close to it, and a press is answered at once
+  const step = (now) => { if (me !== walk) return; const k = clamp((now - began) / 1000 / secs); scrollTo({ top: mix(from, to, 1 - (1 - k) ** 2.4), behavior: "instant" }); if (k < 1) requestAnimationFrame(step); else { trip.follow = 5; then?.(me); } };
   requestAnimationFrame(step);
 };
 trip.goto = (p) => trip.still ? scrollTo({ top: p * trip.long }) : glide(p * trip.long, clamp(0.9 + 1.6 * Math.abs(p - trip.p), 0.9, 2.2));
