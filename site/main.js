@@ -16,14 +16,13 @@ const HOLES = holes(), STOPS = [0, 0.18, 0.36, 0.54, 0.72, 1], REST = 0.028;
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) + 1e-6) / 10 ** Math.max(0, n), s = a % 60; return two(Math.floor(a / 3600)) + ":" + two(Math.floor(a / 60) % 60) + (n < 0 ? "" : ":" + (n ? s.toFixed(n).padStart(n + 3, "0") : two(Math.floor(s)))); };
 
-const cv = document.getElementById("scene"), g = cv.getContext("2d"), ZONE = document.querySelector("main [data-from]:not(.first)");
+const cv = document.getElementById("scene"), g = cv.getContext("2d");
 const INK = [246, 245, 241], FIELD = "#0e0f12", RED = "#ff3b2b", inkOf = (a) => `rgba(${INK},${a})`;
 let snap = false, Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
   const box = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); Wc = box.width; Hc = box.height; Wd = Math.round(Wc * dpr); Hd = Math.round(Hc * dpr);
   if (!Wd || !Hd) return; if (cv.width !== Wd || cv.height !== Hd) { cv.width = Wd; cv.height = Hd; }
-  // the sky: the words of a stop stand in the window's upper part, and the field begins under them
-  narrow = Wc < 900; head = Math.round((30 + Math.max(0, ZONE.getBoundingClientRect().bottom - box.top)) * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
+  narrow = Wc < 900; head = Math.round(30 * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
   step = rows * 0.78 / ROWS; step = step >= 2 ? Math.floor(step) : 2 * ROWS <= rows * 0.88 ? 2 : step >= 1.22 ? step : 1; whole = step % 1 === 0;   // a row is a whole number of pixels high wherever two fit
   img = g.createImageData(Wd, rows); pix = img.data; out = new Uint32Array(pix.buffer);
   // the far view: the places of the finest level that has room stand a whole number of pixels apart, so that each point is whole pixels. A narrower window shows fewer points, and says so.

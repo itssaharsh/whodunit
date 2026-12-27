@@ -32,8 +32,10 @@ code,pre,.out{font-family:var(--ff-mono)}
 .isle a{text-decoration:none;padding:10px 0}
 .isle a:hover{text-decoration:underline}
 
-/* the field fills the window: its points lie in the lower part (--band), the words of a stop in the sky over them */
-.scene{height:100%;z-index:2;background:var(--field);touch-action:pan-y;cursor:crosshair;transition:opacity var(--dur-short-4) var(--ease-standard)}
+/* the field is the whole window: its ground is .ground, its points are drawn in the lower part (--band), and the words of a stop stand in the sky over them.
+   The canvas is only as large as what is drawn, so that a frame costs no more than its points */
+.ground{position:fixed;inset:0;z-index:1;background:var(--field)}
+.scene{inset:auto 0 0 0;height:var(--band);z-index:2;background:var(--field);touch-action:pan-y;cursor:crosshair;transition:opacity var(--dur-short-4) var(--ease-standard)}
 .deep .scene{cursor:grab}
 .scene.held{cursor:grabbing}
 [data-from]{left:var(--edge);right:var(--edge);width:auto;top:64px;bottom:var(--band);color:var(--field-ink);display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr);gap:10px 64px;align-content:center;align-items:center}
