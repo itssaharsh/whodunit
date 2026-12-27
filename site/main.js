@@ -21,8 +21,8 @@ const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) +
 const cv = document.getElementById("scene"), g = cv.getContext("2d", { alpha: false });
 const INK = [246, 245, 241], GROUND = [14, 15, 18], FIELD = "#0e0f12", RED = "#ff3b2b", inkOf = (a) => `rgba(${INK},${a})`;
 // a pixel is written as its colour: the field's, and for each 255th of paper that shows in it so much more of red, green and blue
-const BASE = ((255 << 24) | (GROUND[2] << 16) | (GROUND[1] << 8) | GROUND[0]) >>> 0, [PR, PG, PB] = INK.map((v, k) => (v - GROUND[k]) / 255);
-const ADD = Uint32Array.from({ length: 256 }, (_, a) => (Math.round(PB * a) << 16) | (Math.round(PG * a) << 8) | Math.round(PR * a));
+const BASE = (255 << 24) | (GROUND[2] << 16) | (GROUND[1] << 8) | GROUND[0], [PR, PG, PB] = INK.map((v, k) => (v - GROUND[k]) / 255);
+const ADD = Int32Array.from({ length: 256 }, (_, a) => (Math.round(PB * a) << 16) | (Math.round(PG * a) << 8) | Math.round(PR * a));
 const put = (q, w) => { pix[q - 3] += w * PR | 0; pix[q - 2] += w * PG | 0; pix[q - 1] += w * PB | 0; };   // q: the fourth number of the pixel
 let snap = false, Wc = 0, Hc = 0, dpr = 1, Wd = 0, Hd = 0, head = 0, rows = 0, step = 2, whole = true, img, out, pix, narrow = false, WIN, zoom, base = 0, P = 1, drawn = "";
 function size() {
@@ -30,7 +30,7 @@ function size() {
   if (!Wd || !Hd) return; if (cv.width !== Wd || cv.height !== Hd) { cv.width = Wd; cv.height = Hd; }
   narrow = Wc < 900; head = Math.round(30 * dpr); rows = Hd - head - Math.round((narrow ? 84 : 58) * dpr);
   step = rows * 0.78 / ROWS; step = step >= 2 ? Math.floor(step) : 2 * ROWS <= rows * 0.88 ? 2 : step >= 1.22 ? step : 1; whole = step % 1 === 0;   // a row is a whole number of pixels high wherever two fit
-  img = g.createImageData(Wd, rows); pix = img.data; out = new Uint32Array(pix.buffer);
+  img = g.createImageData(Wd, rows); pix = img.data; out = new Int32Array(pix.buffer);   // Int32: a whole pixel stays a small number, which the browser adds fastest before it has made the loops fast
   // the far view: the places of the finest level that has room stand a whole number of pixels apart, so that each point is whole pixels. A narrower window shows fewer points, and says so.
   const room = Wd - 2 * Math.round((narrow ? 13 : 28) * dpr); let each; base = 1; do each = Math.floor(room / cols(--base)); while (each < 2 && base > -2);
   each = Math.max(1, each); P = each / dpr;                                                    // P: how far apart the places of the far view stand, in pixels
