@@ -20,7 +20,7 @@
   --hairline: color-mix(in oklch, var(--ink) 8%, transparent);   /* 1 px separators where space alone can't separate */
   --line-input:#75736B;                                  /* field/control boundaries: >=3:1 on canvas AND surface-1 */
   --ink:#0E0F12; --ink-muted:#4A4C54;                    /* muted = secondary text, >=4.5:1 at any size >=12px */
-  --accent:#CF3000; --accent-ink:#FFFFFF;
+  --accent:#D4200F; --accent-ink:#FFFFFF;
   --accent-hover: oklch(from var(--accent) calc(l - .06) c h);
   --accent-press: oklch(from var(--accent) calc(l - .12) c h);
   --accent-container: color-mix(in oklch, var(--accent) 14%, var(--surface-1));

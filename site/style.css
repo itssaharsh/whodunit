@@ -21,7 +21,7 @@ code,pre,.out{font-family:var(--ff-mono)}
 .logo{font:900 21px/1 var(--ff-display);font-stretch:118%;letter-spacing:-.01em;text-decoration:none;margin-right:auto;padding:8px 0}
 .isle{display:flex;align-items:center;gap:22px}
 .rail{list-style:none;padding:0;display:flex;gap:20px;font-variant-numeric:tabular-nums}
-.rail [data-goto]{position:relative;font:inherit;color:inherit;background:none;border:0;padding:10px 0;cursor:pointer;opacity:.62;transition:opacity var(--dur-hover) var(--ease-standard)}
+.rail [data-goto]{position:relative;min-width:24px;font:inherit;color:inherit;background:none;border:0;padding:10px 0;cursor:pointer;opacity:.62;transition:opacity var(--dur-hover) var(--ease-standard)}
 .rail [data-goto]::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:3px;border-radius:3px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform var(--dur-spring-spatial) var(--ease-spring-spatial)}
 .rail [data-goto]:hover,.rail [aria-current]{opacity:1}
 .rail [aria-current]::after{transform:scaleX(1)}
@@ -30,7 +30,7 @@ code,pre,.out{font-family:var(--ff-mono)}
 .isle a:hover{text-decoration:underline}
 
 /* the field lies in the lower part of the window, the words of a stop above it */
-.scene{inset:auto 0 0 0;height:var(--band);z-index:2;touch-action:pan-y;cursor:crosshair;transition:opacity var(--dur-short-4) var(--ease-standard)}
+.scene{inset:auto 0 0 0;height:var(--band);z-index:2;background:var(--field);touch-action:pan-y;cursor:crosshair;transition:opacity var(--dur-short-4) var(--ease-standard)}
 .deep .scene{cursor:grab}
 .scene.held{cursor:grabbing}
 [data-from]{left:var(--edge);right:var(--edge);width:auto;top:64px;bottom:var(--band);display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr);gap:10px 64px;align-content:center;align-items:center}
@@ -56,7 +56,9 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 .red{color:var(--accent);font-weight:700}
 .next{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;font-weight:600;padding-top:10px;border-top:1px solid var(--line)}
 .next a{display:inline-block;padding:2px 0}
-.legend,.hint{position:fixed;z-index:4;bottom:9px;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--ink-muted);transition:opacity var(--dur-short-4) var(--ease-standard)}
+.legend,.hint{position:fixed;z-index:4;bottom:9px;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--field-ink);transition:opacity var(--dur-short-4) var(--ease-standard)}
+.legend a{color:inherit}
+.legend a:focus-visible{outline-color:var(--field-ink)}
 .legend{left:var(--edge);max-width:calc(100vw - 2*var(--edge))}
 .hint{right:var(--edge);opacity:0}
 .deep .hint{opacity:1}
@@ -67,7 +69,7 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 .src pre{font-size:12.5px;line-height:1.62;padding:12px 0;border:0;border-radius:0;background:none;white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .src .l{display:block;padding-right:16px;min-height:1.62em}
 .src .l i{display:inline-block;width:4.4ch;margin-right:1.6ch;text-align:right;font-style:normal;color:var(--ink-muted);user-select:none}
-.src .hit{background:var(--surface-2);font-weight:700}
+.src .hit{background:color-mix(in oklch,var(--surface-2) 50%,var(--surface-1));font-weight:700}
 .src figcaption{font-size:12.5px;font-weight:500;color:var(--ink-muted);padding:9px 16px;border-top:1px solid var(--line)}
 
 /* after the field: plain pages */
@@ -114,6 +116,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   /* a narrow window: the words in one column over the field */
   [data-from]{top:52px;grid-template-columns:minmax(0,1fr);gap:10px}
   h1,[data-from] h2{font-size:clamp(33px,min(9.4vw,6.2svh),56px)}
+  h1{font-size:clamp(33px,min(11.4vw,6.2svh),56px)}
   .kick{font-size:11px;margin-bottom:8px}
   .say{font-size:16px}
   .q .say{margin-top:10px}
@@ -129,7 +132,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
   .legend{bottom:6px;font-size:11.5px}
   .legend .wide{display:none}
   .hint{display:none}
-  .pins #req span{transform:translate(-50%,calc(-100% - 16px));font-size:clamp(17px,5.4vw,24px)}
+  .pins #req span{transform:translate(-50%,calc(-100% - 16px));font-size:clamp(19px,5.4vw,24px)}
   .src{left:var(--edge);right:var(--edge);width:auto;bottom:90px}
   .src pre{font-size:10.5px;line-height:1.5;padding:8px 0}
   .src .far{display:none}
