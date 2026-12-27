@@ -59,7 +59,8 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 .legend,.hint{position:fixed;z-index:4;bottom:9px;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--field-ink);transition:opacity var(--dur-short-4) var(--ease-standard)}
 .legend a{color:inherit}
 .legend a:focus-visible{outline-color:var(--field-ink)}
-.legend{left:var(--edge);max-width:calc(100vw - 2*var(--edge))}
+.legend{left:var(--edge);right:var(--edge);pointer-events:none}   /* as wide as the window, so that it stands still when its last sentence changes */
+.legend a{pointer-events:auto}
 .hint{right:var(--edge);opacity:0}
 .deep .hint{opacity:1}
 
@@ -72,7 +73,8 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 .src .hit{background:color-mix(in oklch,var(--surface-2) 50%,var(--surface-1));font-weight:700}
 .src figcaption{font-size:12.5px;font-weight:500;color:var(--ink-muted);padding:9px 16px;border-top:1px solid var(--line)}
 
-/* after the field: plain pages */
+/* after the field: plain pages, laid out when they come near */
+.plain,.foot{content-visibility:auto;contain-intrinsic-block-size:auto 900px}
 .plain{background:var(--canvas);padding:84px max(var(--edge),calc(50vw - 560px)) 0}
 .plain:last-of-type{padding-bottom:96px}
 .plain h2{font-size:clamp(30px,3.6vw,52px);margin-bottom:18px}
@@ -107,6 +109,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
 .foot p + p{margin-top:8px}
 
 
+@media (max-width:1279px){.hint{display:none}}
 @media (max-width:1180px){.rail{gap:14px}.bar,.isle{gap:14px;font-size:14px}body{--edge:32px}[data-from]{gap:10px 40px}}
 @media (max-width:899px){
   body{--edge:20px;font-size:17px;--band:50svh}

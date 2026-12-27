@@ -138,7 +138,7 @@ function draw(j) {
     if (r < lines && x1 > x0) for (const t of tops) { const from = first + Math.max(0, Math.ceil((x0 - first) / s)) * s; row(t + (r + 0.5) * step, from, s, Math.min(last, x1), dc, pale); if (comes) row(t + (r + 0.5) * step, from + between + (from + between < x0 ? s : 0), s, Math.min(last + between, x1), Math.min(small(grow), 2), pale * grow); }
   }
   const ta = performance.now();
-  for (const [lv, m, r] of HOLES) {                                      // the far view's empty places: what was drawn there is taken away again
+  for (const [lv, m, r] of HOLES) {                                      // the far view's empty places: what was drawn there is claimed away again
     if (lv > full + (comes ? 1 : 0)) continue; const x = ((m + phase(r, lv)) * LONG / cols(lv) - tl) * pps; if (x < 2 || x > Wd - 2) continue;
     const k = lv > full ? grow : 1; row(top + (r + 0.5) * step, x, Wd, x + 0.5, lv > full ? small(k) : d, -dark * k); if (r < lines && x >= x0 && x <= x1) for (const t of tops) row(t + (r + 0.5) * step, x, Wd, x + 0.5, lv > full ? Math.min(small(k), 2) : dc, -pale * k);
   }
@@ -156,7 +156,7 @@ function draw(j) {
   // over the points: snapshots as upright lines, the times, that client's packets
   g.clearRect(0, 0, Wd, head); g.clearRect(0, head + rows, Wd, Hd - head - rows);
   const mono = (size, weight = 500) => { g.font = `${weight} ${Math.round(size * dpr)}px "Red Hat Mono", ui-monospace, monospace`; };
-  const rule = (t, y0, y1, thick, a, clear = 0) => {                // clear: so much of the points beside the line is taken away, and it stands free
+  const rule = (t, y0, y1, thick, a, clear = 0) => {                // clear: so much of the points beside the line is claimed away, and it stands free
     const x = X(t); if (x < -2 || x > Wd + 2 || a <= 0) return; const wide = Math.max(1, Math.round(thick)), left = Math.round(x - thick / 2);
     if (clear) { g.fillStyle = FIELD; g.globalAlpha = Math.min(1, a * 2); g.fillRect(left - clear, y0, wide + 2 * clear, y1 - y0); g.globalAlpha = 1; }
     g.fillStyle = inkOf(a); g.fillRect(left, y0, wide, y1 - y0);
@@ -178,14 +178,16 @@ function draw(j) {
   label(narrow ? "lines: snapshots" : "upright lines: the snapshots that were kept", Math.min(Wd - px(6), X(LONG)), upper, first, "right");
   const bracket = (a, b, text, al) => {                              // what the next stop looks into
     if (al <= 0) return; const xa = Math.round(X(a)), xb = Math.round(X(b)), y = fieldTop - px(9), t = Math.max(1, Math.round(px(1.4)));
-    g.fillStyle = inkOf(al); g.fillRect(xa, y, xb - xa + t, t); g.fillRect(xa, y, t, px(9)); g.fillRect(xb, y, t, px(9)); label(text, (xa + xb) / 2, over, al);
+    g.fillStyle = inkOf(al); g.fillRect(xa, y, xb - xa + t, t); g.fillRect(xa, y, t, px(9)); g.fillRect(xb, y, t, px(9)); label(text, (xa + xb) / 2, over, al); claimed.push([...spanOf(text, (xa + xb) / 2), al]);
   };
+  // on a narrow window a bracket's words can stand where a line's time stands: there the time gives way
+  const claimed = [], spanOf = (text, x) => { const wide = g.measureText(text).width, half = wide / 2 + px(6), c = clamp(x, half, Wd - half); return [c - wide / 2 - px(8), c + wide / 2 + px(8)]; };
+  const yields = (text, x) => { const [lo, hi] = spanOf(text, x); let k = 1; for (const [a, b, al] of claimed) if (lo < b && hi > a) k = Math.min(k, 1 - al); return k; };
   bracket(XA, XB, count(R.walk.packets) + " packets", first);
   bracket(S0, S1, count(R.replays[0].packets) + " packets", smooth(0.1, 0.16, p) * (1 - smooth(0.2, 0.26, p)));
   bracket(XR - APART * 3, XR + APART * 3, SEVEN + " of one client", smooth(0.28, 0.34, p) * (1 - smooth(0.4, 0.46, p)));
-  label(R.half.since, X(XA), over, pair * (1 - second)); label(R.half.until, X(XB), over, pair * (1 - second));
-  label(R.second.since, X(S0), over, second); label(R.second.until, X(S1), over, second);
-  mono(10.5); for (let k = 0; k < n; k++) label(n === 3 ? "replay " + (k + 1) : "a copy plays it again", Math.max(x0, 0) + px(8), head + tops[k] - px(5), (n === 3 ? thrice : once) * 0.8, "left");
+  for (const [text, t, al] of [[R.half.since, XA, pair * (1 - second)], [R.half.until, XB, pair * (1 - second)], [R.second.since, S0, second], [R.second.until, S1, second]]) label(text, X(t), over, al * yields(text, X(t)));
+  mono(10.5); for (let k = 0; k < n; k++) label(n === 3 ? "replay " + (k + 1) : "a copy plays it again", Math.max(x0, 0) + px(8), head + tops[k] - px(5), (n === 3 ? thrice : once) * 0.8, "left", false, n === 3);
 
   const there = one * (1 - smooth(0.8, 0.86, p)), alone = smooth(0.42, 0.52, p), close = smooth(0.6, 0.7, p), ry = fieldTop + ROW7 * step, rx = X(XR);
   if (there > 0) {
@@ -257,9 +259,10 @@ document.getElementById("ask").addEventListener("click", () => {
   next();
 });
 
-/* ---- the plain pages after the field, from the same recorded outputs ---- */
+/* ---- the plain pages after the field, from the same recorded outputs: filled once the field is drawn, so that no frame has all of it to do ---- */
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SRC = "https://github.com/itssaharsh/whodunit/blob/main/";
+function fill() {
 document.getElementById("printed").textContent = R.answer.join("\n");
 for (const r of window.WHODUNIT.five) {
   const tr = el("tr"), file = el("a", "", r.output.split("/").pop()), first = el("td"); file.href = SRC + r.output; first.append(file); tr.append(first);
@@ -275,8 +278,13 @@ window.WHODUNIT.ten.forEach((m, i) => {
   src.href = SRC + m.output; from.append("Recorded in ", src, ".");
   more.append(req, fix, pre, from); d.append(s, more); document.getElementById("list").append(d);
 });
+open();
+}
 const open = () => { const d = /^#m\d$/.test(location.hash) && document.querySelector(location.hash); if (d) { halt(); d.open = true; d.scrollIntoView({ block: "start" }); } };
-addEventListener("hashchange", open); open();
-const ask = new URLSearchParams(location.search);
-trip.ready = false; if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) trip.go();           // the field is there before the type is
-document.fonts.ready.then(() => { size(); trip.ready = true; if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else { trip.wake(); if (!trip.still) warm(); } });
+addEventListener("hashchange", open);
+const ask = new URLSearchParams(location.search); trip.ready = false;
+// the page is painted once, then the field is drawn (before the type is there), then the plain pages are filled: three frames' work is not put into one
+// the field is a picture until it is touched: after its first frame the loop rests (awake = 0), and anything the visitor does wakes it
+trip.t = 4;
+const begun = new Promise((done) => requestAnimationFrame(() => setTimeout(() => { if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else if (!ask.has("shot")) { trip.go(); trip.awake = 0; } setTimeout(fill, 80); done(); })));
+Promise.all([begun, document.fonts.ready]).then(() => { size(); trip.ready = true; if (ask.has("p")) trip.shot(+ask.get("p"), +(ask.get("t") || 4)); else { if (!ask.has("shot")) trip.render(); if (!trip.still) warm(); } });
