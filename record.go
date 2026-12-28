@@ -22,45 +22,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// A machine's memory on virtax 0.1.19 has at most 64 layers, one for each capture, and every point holds all the
-// layers below its own. So layers can only go from the top, and points come in chapters. A chapter that is over keeps its
-// first point only; the layers of the others melt into one before the next point is taken, which leaves two layers for a
-// chapter. When the layers run out, all chapters become one old one in the same way: the past gets coarser, not shorter.
-// shortcut: a point a second fills them in 11 minutes, then all that is one step. The virtax after 0.1.19 merges the layers
-// under a machine's own points too: then thin out the points instead.
-const (
-	mostLayers = 58
-	perChapter = 30
-)
-
-// Points, from old to new. late are those that came too late to be used. They stay until their chapter goes: virtax merges the
-// layer of a point as soon as it is removed, the next capture waits for that, and then it is late too, and so on.
-type chapters struct{ old, firsts, now, late []string }
-
-func (c *chapters) layers() int { return 2*len(c.old) + 2*len(c.firsts) + len(c.now) + len(c.late) }
-
-// room makes room for the next point: it says which points must go, and whether that is the whole past. squeeze ends the
-// chapter early.
-func (c *chapters) room(squeeze bool) (gone []string, over bool) {
-	if n := len(c.now) + len(c.late); n == 0 || n < perChapter && c.layers() < mostLayers && !squeeze {
-		return nil, false
-	}
-	gone, c.late = c.late, nil
-	if len(c.now) == 0 {
-		return gone, false
-	}
-	c.firsts, gone, c.now = append(c.firsts, c.now[0]), append(gone, c.now[1:]...), nil
-	if c.layers()+2 <= mostLayers {
-		return gone, false
-	}
-	c.old, gone, c.firsts = append(c.old, c.firsts[0]), append(gone, c.firsts[1:]...), nil
-	if c.layers()+2 <= mostLayers {
-		return gone, false
-	}
-	gone, c.old = append(gone, c.old...), nil
-	return gone, true
-}
-
 // kept is how many of the last packets for the server can be sent again.
 const kept = 1 << 16
 
@@ -86,7 +47,6 @@ type recorder struct {
 	heardTo  map[uint64]uint64 // for each thread: up to where its answers are here
 	acked    map[uint64]uint64
 	asked    uint64      // how often the gate was asked to shut
-	failed   int         // how many captures in a row virtax did not take: it may be out of layers
 	crowded  bool        // it has been said that the server has had as many threads as are recorded
 	late     bool        // the gate opened before the capture came: the point is not at the place it was meant for
 	ended    chan uint64 // the server dies of this signal, or has ended (0)
@@ -418,7 +378,6 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		return 0
 	}
 	full := ""
-	var past chapters
 	for n, died := 0, uint64(0); died == 0; n++ {
 		if n == 1 {
 			fmt.Printf("recording %s: the server is at %s, a snapshot every %s\n", r.rec.Machine, serverSide, every)
@@ -443,11 +402,6 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		gone := r.gone
 		r.gone = nil
 		r.mu.Unlock()
-		removePoints(gone)
-		gone, over := past.room(r.failed > 1)
-		if over {
-			fmt.Fprintln(os.Stderr, "whodunit: the recording starts over: virtax holds no more layers of this machine's memory, so the past up to here goes")
-		}
 		removePoints(gone)
 
 		// A full pool stops every disk, the recorded server's too. So whodunit stops first.
@@ -474,43 +428,36 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 			fmt.Fprintln(os.Stderr, "whodunit: the log cannot be written:", err)
 			return taken
 		}
-		p, err := r.capture(c)
-		if err != nil {
+		if err := r.capture(c); err != nil {
 			fmt.Fprintln(os.Stderr, "whodunit: no snapshot this time:", err)
-			if errors.Is(err, errLate) {
-				past.late = append(past.late, p)
-			}
 			continue
 		}
 		taken++
-		past.now = append(past.now, p)
 	}
 	return taken
 }
 
-var errLate = errors.New("virtax took it too late, the server did not wait for it")
-
-// capture takes one point and notes it. A late one it only names, with errLate.
-func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
+// capture takes one point and notes it. One that came too late is not noted. It stays until forget: virtax merges the memory of a
+// point that is removed, the next capture waits for that, and then it is late too, and so on.
+func (r *recorder) capture(c *net.UDPConn) error {
 	r.mu.Lock()
 	r.shutAt, r.late = time.Now(), false
 	r.mu.Unlock()
 	r.asked++
 	s, err := ask(c, r.token, message{kind: 'H', a: r.asked}, 'S', time.Second)
 	if err != nil {
-		return "", err
+		return err
 	}
 	at := time.Now().UnixNano()
-	if id, err = takePoint(r.rec.Machine, r.rec.ID); err != nil {
-		r.failed++
-		return "", err
+	id, err := takePoint(r.rec.Machine, r.rec.ID)
+	if err != nil {
+		return err
 	}
-	r.failed = 0
 	r.mu.Lock()
 	late := r.late
 	r.mu.Unlock()
 	if late {
-		return id, errLate
+		return errors.New("virtax took it too late, the server did not wait for it")
 	}
 	here := stop{ID: id, Still: s.c&1 == 1}
 	json.Unmarshal(s.body, &here.standing)
@@ -531,7 +478,7 @@ func (r *recorder) capture(c *net.UDPConn) (id string, err error) {
 	last.points = append(last.points, id)
 	r.mu.Unlock()
 	r.note(entry{'P', at, s.a, s.b, body})
-	return id, nil
+	return nil
 }
 
 func removePoints(all []string) {

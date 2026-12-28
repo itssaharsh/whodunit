@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -125,56 +124,6 @@ func TestShutsOnce(t *testing.T) {
 			t.Errorf("word %d: shut is %v", c.word, a.shut)
 		}
 	}
-}
-
-// When the agent is gone the points stay: only what virtax does not take may end a chapter early.
-func TestSilentAgent(t *testing.T) {
-	c, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	var r recorder
-	if _, err := r.capture(c); err == nil || r.failed != 0 {
-		t.Fatalf("%v, and %d captures failed", err, r.failed)
-	}
-}
-
-func TestChapters(t *testing.T) {
-	var c chapters
-	there, layers, first := map[string]bool{}, 0, ""
-	for n := range 20000 {
-		gone, over := c.room(n == 100)
-		for _, p := range gone {
-			if !there[p] {
-				t.Fatal("a point went twice:", p)
-			}
-			delete(there, p)
-		}
-		if over {
-			if n < 2*3600 || len(there) != 0 { // two hours at a point a second
-				t.Fatalf("it started over at point %d, with %d points left", n, len(there))
-			}
-			return
-		}
-		if first != "" && !there[first] {
-			t.Fatalf("at point %d the first one is gone", n)
-		}
-		if n == 600 && len(c.old) != 0 {
-			t.Fatal("ten minutes at a point a second have no chapters any more")
-		}
-		p := fmt.Sprint(n)
-		there[p] = true
-		if n < 70 || n%97 == 0 { // it is late
-			c.late = append(c.late, p)
-		} else if c.now = append(c.now, p); first == "" {
-			first = p
-		}
-		if layers = max(layers, c.layers()); layers > mostLayers || len(there) != len(c.old)+len(c.firsts)+len(c.now)+len(c.late) {
-			t.Fatalf("%d layers and %d points at point %d, and %d known", c.layers(), len(there), n, len(c.old)+len(c.firsts)+len(c.now))
-		}
-	}
-	t.Fatal("it never started over; the most layers were", layers)
 }
 
 // Without root there is no device and no recording. That must come out before the server is started in the machine.

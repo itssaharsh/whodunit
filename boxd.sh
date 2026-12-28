@@ -2,7 +2,7 @@
 # Puts virtax on this boxd machine (4 vCPUs, 16 GB), as docs.virtax.dev/setup/one-server says. After ". ~/.profile", and in every
 # new login, "make demo" works, as often as you like. It can be run again.
 set -e -o pipefail
-version=0.1.19 sum=9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4
+version=0.1.24 sum=e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869
 [[ $(uname -r) == *boxd* ]] || { echo "this is for a boxd machine: it turns off sshd, which boxd does without"; exit 1; }
 
 # virtax-install reaches its server over SSH, also when that is the computer it runs on: with a key made here, and sshd on only until this ends
@@ -38,7 +38,7 @@ chmod +x virtax-install
 [ -f cluster.toml ] || ./virtax-install init --example single-node
 sed -i "s/ubuntu@192.0.2.10/$(id -un)@$address/; s/192\.0\.2\.10/$address/; s/^outside = .*/outside = \"$card\"/; s/^version = .*/version = \"$version\"/" cluster.toml
 ./virtax-install up cluster.toml
-curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | VIRTAX_VERSION=$version sh
 
 # The control node's own address, which stays the same in a copy of this machine; the key stays in its file. And Debian from Google's
 # mirror of Docker Hub, the same image: Docker Hub counts what an address fetches without a sign-in, and this one may not be ours alone.

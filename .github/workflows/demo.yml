@@ -9,7 +9,7 @@ defaults:
   run:
     shell: bash
 env:
-  VIRTAX_VERSION: 0.1.19
+  VIRTAX_VERSION: 0.1.24
 jobs:
   demo:
     runs-on: ubuntu-26.04
@@ -37,7 +37,7 @@ jobs:
 
           mkdir ~/cluster && cd ~/cluster
           curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/$VIRTAX_VERSION/virtax-install-linux-x86_64
-          echo '9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4  virtax-install-linux-x86_64' | sha256sum -c
+          echo 'e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869  virtax-install-linux-x86_64' | sha256sum -c
           chmod +x virtax-install-linux-x86_64
           ./virtax-install-linux-x86_64 init --example single-node
 
