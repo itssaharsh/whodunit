@@ -4,7 +4,7 @@
 went wrong and shows you the line of code that wrote it, and the request that line was working on.**
 
 You start a C or C++ server under whodunit, on Linux, and let it work. When something looks wrong, you ask.
-[Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q), or
+[Watch it: 2 minutes 28](https://youtu.be/B0ddj3SRoDA), or
 [see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/52286542502): it names the line and the request, shows that a one-line fix helps,
 and after one byte of the recording was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own machines.
 
