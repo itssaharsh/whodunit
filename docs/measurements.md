@@ -164,9 +164,9 @@ last ten kept the server waiting for more than 80 ms (median). With that program
 - Five recordings on the AWS machine, 27 to 31, and everything else in the list above.
 - Three on the boxd machine, 32 to 34, with virtax's storage large enough for every snapshot (200 GiB). It is asked for 20,000 requests a second too; how many it reaches is in the table.
 
-**After run 27: it was the upgrade.** We had brought this machine from 0.1.19 to 0.1.24 at 09:01 UTC and began run 26 at 09:02 and run 27 at 09:55. virtax ends such an upgrade
-[an hour after the last node has the new release](https://docs.virtax.dev/setup/upgrades), by raising its rules. Since then the same program on the same machine waits 41 ms at a snapshot, with 134 of them.
-So 26 and 27 are of a machine whose upgrade was not finished. They stay in the table. The program stays as it is, and there is one more recording, 35, so that five are of a finished upgrade: 28 to 31 and 35.
+**After run 27: the upgrade had not been finished.** We had brought this machine from 0.1.19 to 0.1.24 at 09:01 UTC and began run 26 at 09:02 and run 27 at 09:55. virtax ends such an upgrade
+[an hour after the last node has the new release](https://docs.virtax.dev/setup/upgrades), by raising its rules. After that, and after we had removed an older machine with its recording from the pool (30.3 GiB used before run 27, 6.4 before run 28), the same program on the same machine waited 41 ms at a
+snapshot, with 134 of them. We did not test which of the two made the difference. So 26 and 27 are of a machine whose upgrade was not finished and whose pool held more. They stay in the table. The program stays as it is, and there is one more recording, 35, so that five are of a finished upgrade: 28 to 31 and 35.
 The rest of the list, the ten old mistakes, the ten fixes, the windows and `make demo`, runs on the boxd machine, at the same time, so that it all ends sooner.
 
 **What came out**, 28 December. All ten recordings, 26 to 35, name the right line and the right request, with no word of memory different. The five of a finished upgrade on the AWS machine, 28 to 31 and 35, were
