@@ -129,6 +129,20 @@ the whole log twice, 6 GB, and that depends on how much of the log the computer 
 With a log of 1.0 GB that step took it 8.0 seconds when the log had to come from the disk, and 0.3 when it was in memory.
 Now `ask` reads only the beginning of each part of the log for it: 0.25 and 0.02 seconds ([output](../results/long/reading.txt)).
 
+## On virtax 0.1.24
+
+virtax 0.1.24 is of 27 December. Up to 0.1.19 a machine with more than 64 layers of memory could not go on, and each snapshot is one, so whodunit thinned out all snapshots
+but the newest 30. Since 0.1.20 virtax merges these layers under a machine's own snapshots. So whodunit now keeps every snapshot, a second apart, and thins out the oldest only
+when virtax's storage runs short.
+
+**The rule, written before the first counted run.** The program is the one of the commit that brings this text, on the same AWS machine as before.
+
+- Five recordings of ten minutes, 26 to 30, with the load, the mistake and the question of the runs before. A run is right if it names `spopWithCountCommand`, t_set.c:432, and the SPOP of
+  the client that sent it, and if no word of memory and no byte of the replies differs in any copy that is compared. The time is the one that whodunit prints.
+- The ten old mistakes and the ten public fixes once more, one run each, by the rules of [unseen/](../unseen/README.md) and [fixes/](../fixes/README.md); the lines must be the ten lines of before.
+- The windows between two snapshots, also with snapshots half a minute apart, and `make demo`.
+- Every run is in `results/` and below, whatever it shows. If the program has to be changed after a counted run, that run stays here and all of them are done again.
+
 ## Ten old mistakes in released servers
 
 **The current version**, one run each: the six of [unseen/](../unseen/README.md) (`results/unseen/sixth.txt`) and the four of

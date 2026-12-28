@@ -14,7 +14,7 @@ windows() { # each second of a minute replayed and compared; then again with one
   record -for 60s -- $redis ''; clients 60; whodunit prove
   echo "-- one byte changed in each"; whodunit prove -spoil | tee spoil.txt; python3 -I $here/trace.py; }
 expiring() { record -for 30s -- $redis ''; clients 30 ttl; whodunit prove; echo "keys that expired: $(in_ redis-cli -s /tmp/r.sock info stats | grep -oP 'expired_keys:\K\d+')"; }
-chapters() { record -for 150s -- $redis ''; clients 146; whodunit prove; }
+coarse() { record -for 150s -every 30s -- $redis ''; clients 146; whodunit prove; } # as far apart as when old ones are thinned out
 rates() { for rate in 10000 20000 30000 50000; do record -for 15s -log 12 -- $redis ''; echo "-- asked for $rate a second"; load 5 11 $rate; wait $recorder; cat said; whodunit prove -windows 8; done; }
 
 planted() { # the planted bug of examples/victim.c, at three moments or at those that AT names
