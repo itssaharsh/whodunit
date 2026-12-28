@@ -144,12 +144,16 @@ when virtax's storage runs short.
 - Every run is in `results/` and below, whatever it shows. If the program has to be changed after a counted run, that run stays here and all of them are done again.
 
 **What run 26 showed, and what was changed after it.** The line and the request were right and no word of memory differed, but Redis answered fewer than 20,000 requests a second, and the
-answer took 110.2 seconds. On this machine, a VM in a VM with 4 processors, a new snapshot keeps the server waiting the longer the more snapshots there are: 69 ms with 10 of them, 94 with 70, about 200 with
-270; and a copy takes longer to start. On a [boxd](https://boxd.sh) machine with 8 processors it does not: 41 ms with 604. So now the oldest snapshots are also thinned out when the
+answer took 110.2 seconds. A new snapshot kept the server waiting the longer the more snapshots there were: 69 ms with 10 of them, 94 with 70, about 200 with
+270; and a copy took longer to start. On a [boxd](https://boxd.sh) machine with 8 processors it did not: 41 ms with 604. So now the oldest snapshots are also thinned out when the
 last ten kept the server waiting for more than 80 ms (median). With that program, by the same rule and again committed before the first run:
 
 - Five recordings on the AWS machine, 27 to 31, and everything else in the list above.
 - Three on the boxd machine, 32 to 34, with virtax's storage large enough for every snapshot (200 GiB). It is asked for 20,000 requests a second too; how many it reaches is in the table.
+
+**After run 27: it was the upgrade.** We had brought this machine from 0.1.19 to 0.1.24 at 09:01 UTC and began run 26 at 09:02 and run 27 at 09:55. virtax ends such an upgrade
+[an hour after the last node has the new release](https://docs.virtax.dev/setup/upgrades), by raising its rules. Since then the same program on the same machine waits 41 ms at a snapshot, with 134 of them.
+So 26 and 27 are of a machine whose upgrade was not finished. They stay in the table. The program stays as it is, and there is one more recording, 35, so that five are of a finished upgrade: 28 to 31 and 35.
 
 ## Ten old mistakes in released servers
 
