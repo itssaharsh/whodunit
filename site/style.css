@@ -89,6 +89,7 @@ h1,[data-from] h2{font-size:clamp(40px,min(4.5vw,7.6svh),72px)}
 pre{font-size:12.5px;line-height:1.6;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 pre:focus-visible{outline-offset:-3px}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:30px;width:100%}
+table+.lead{margin-top:28px}
 caption{text-align:left;font-weight:600;padding-bottom:8px}
 th,td{text-align:right;padding:9px 0 9px 22px;border-bottom:1px solid var(--line);font-size:16px}
 th{font-weight:600;font-size:14px;color:var(--ink-muted);vertical-align:bottom}

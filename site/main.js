@@ -1,5 +1,5 @@
 // The field: ten recorded minutes of a server, and one unbroken zoom from all of its requests to the one that broke the number.
-// Everything comes from site/data.js (made from results/long/spop-25.txt); where the points stand is field.js. Scroll (journey.js) is the zoom.
+// Everything comes from site/data.js (made from results/long/spop-29.txt); where the points stand is field.js. Scroll (journey.js) is the zoom.
 // The points are written into the picture's own pixels, row by row, so a machine without a graphics chip draws them as fast as one with.
 import { Journey, track, clamp, mix, smooth } from "./journey.js";
 import { tile, cols, phase, holes, seconds, ROWS, LOW, FINE } from "./field.js";
@@ -7,11 +7,6 @@ import { tile, cols, phase, holes, seconds, ROWS, LOW, FINE } from "./field.js";
 const R = window.WHODUNIT.run, T0 = seconds(R.began), at = (t) => seconds(t) - T0;                       // seconds since the recording began
 const LONG = at(R.last.at), XA = at(R.half.since), XB = at(R.half.until), S0 = at(R.second.since), S1 = at(R.second.until), XR = at(R.request.sent);
 const SEVEN = R.without.packets, APART = 0.004, ROW7 = 32, DOT = 0.56;   // that client's packets: only the request's time is in the output, the others are set beside it, between two rows
-const KEPT = (() => {                                                // the snapshots that are left at the end: the newest 30 a second apart, the older ones half a minute apart (docs/limits.md)
-  const out = [], step = XB - XA; for (let i = 0; i < 30; i++) out.push(LONG - i * step / 30);
-  for (let x = XB + step; x < LONG - 29.5; x += step) out.push(x); for (let x = XA - step; x >= 0; x -= step) out.push(x);
-  return out;
-})();
 const HOLES = holes(), STOPS = [0, 0.18, 0.36, 0.54, 0.72, 1], REST = 0.028;
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t, n) => { const a = Math.floor((T0 + t) * 10 ** Math.max(0, n) + 1e-6) / 10 ** Math.max(0, n), s = a % 60; return two(Math.floor(a / 3600)) + ":" + two(Math.floor(a / 60) % 60) + (n < 0 ? "" : ":" + (n ? s.toFixed(n).padStart(n + 3, "0") : two(Math.floor(s)))); };
@@ -176,9 +171,7 @@ function draw(j) {
     g.fillStyle = inkOf(a); g.fillText(text, clamp(x, half, Wd - half), y); };
   const fieldTop = head + top, fieldBottom = fieldTop + fieldH, under = n ? head + tops[n - 1] + lines * step + px(3) : fieldBottom + px(5);
   const pair = smooth(0.03, 0.1, p) * (1 - smooth(0.9, 0.97, p)), second = smooth(0.2, 0.3, p) * (1 - smooth(0.46, 0.54, p));
-  const free = Math.round(px(1.5)), near = pps / dpr > 7;                                   // the newest thirty stand a second apart: free only where there is room between them
-  const thin = 0.6 * clamp(pps / dpr / 7, 0.3, 1);                                          // where the newest thirty stand closer than they are wide, they are fainter: a band, not the brightest thing
-  KEPT.forEach((t, i) => rule(t, fieldTop - px(6), fieldBottom + px(6), px(1), i < 30 ? thin : 0.6, i >= 30 || near ? free : 0));
+  const free = Math.round(px(1.5));
   for (const t of [XA, XB]) rule(t, fieldTop - px(9), n === 1 ? Math.round(mix(fieldBottom + px(5), under, once)) : fieldBottom + px(5), px(mix(1, 1.6, pair)), mix(0.6, 1, pair), free);
   for (const t of [S0, S1]) rule(t, fieldTop - px(9), n === 3 ? Math.round(mix(fieldBottom + px(5), under, thrice)) : fieldBottom + px(5), px(1.4), second, free);
   if (n === 3) rule(XR, head + tops[0] - px(4), under, px(1.4), thrice * (1 - smooth(0.4, 0.46, p)));
@@ -186,7 +179,7 @@ function draw(j) {
   const first = 1 - smooth(0.02, 0.07, p), count = (v) => v.toLocaleString("en-US"), upper = fieldTop - px(32);
   if (first > 0) {                                                  // the first screen names what stands in it; of the snapshots it says as much as has room beside that
     const far = Wd * LONG / (WIN[0][1] - WIN[0][0]), names = (narrow ? "" : "Redis 6.0.9 under load: ") + count(R.requests) + " requests" + (narrow ? "" : `, ${R.began} to ${R.last.at}`);
-    const marks = (narrow ? [] : ["upright lines: the snapshots that were kept, the newest a second apart", "upright lines: snapshots that were kept"]).find((t) => g.measureText(names).width + g.measureText(t).width + px(28) <= far) || "lines: snapshots";
+    const marks = (narrow ? [] : ["the two upright lines: snapshots, half a minute apart", "two upright lines: snapshots"]).find((t) => g.measureText(names).width + g.measureText(t).width + px(28) <= far) || "lines: snapshots";
     label(names, Math.max(px(6), X(0)), upper, first, "left"); label(marks, Math.min(Wd - px(6), X(LONG)), upper, first, "right");
   }
   const bracket = (a, b, text, al) => {                              // what the next stop looks into

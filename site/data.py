@@ -28,7 +28,8 @@ def ten_minutes(name):
     replays = [dict(packets=int(p), connections=int(c), reply_bytes=int(b), seconds=float(s), memory_mb=float(m), words=int(w)) for p, c, b, s, m, w in re.findall(
         r"^replay \d: spopWithCountCommand at t_set\.c:432; (\d+) packets, (\d+) new connections, 0 forced, replies (\d+) of \3 bytes the same, ([\d.]+) s; ([\d.]+) MB of memory, (\d+) words differ$", asked, re.M)]
     assert len(replays) == 3, name
-    walk = one(r"^a copy that stopped (\d+) times in between ended as the real machine did: (\d+) packets, (\d+) new connections, 0 forced, replies (\d+) of \4 bytes the same, ([\d.]+) s; ([\d.]+) MB of memory, (\d+) words differ$", asked)
+    # one copy goes through half a minute only where the old snapshots were thinned out; elsewhere the question gives the second at once
+    walk = "\na copy that stopped " in asked and one(r"^a copy that stopped (\d+) times in between ended as the real machine did: (\d+) packets, (\d+) new connections, 0 forced, replies (\d+) of \4 bytes the same, ([\d.]+) s; ([\d.]+) MB of memory, (\d+) words differ$", asked)
     half = one(r"^server\.dirty > 1000000000 was true from some moment between (\S+) and (\S+) \((\d+) copies, ([\d.]+) s\)$", asked)
     last = one(r"^server\.dirty is (\d+) \((\d+) bytes at (0x[0-9a-f]+)\) at the last snapshot, (\S+)$", asked)
     wrote = one(r"^server\.dirty was set to (\d+) by (\S+) at (\S+)$", asked)
@@ -52,8 +53,8 @@ def ten_minutes(name):
         question=one(r"^\$ (whodunit ask .*)$", asked),
         last=dict(value=int(last[0]), bytes=int(last[1]), address=last[2], at=last[3]),
         half=dict(since=half[0], until=half[1], copies=int(half[2]), seconds=float(half[3])),
-        walk=dict(stops=int(walk[0]), packets=int(walk[1]), connections=int(walk[2]), reply_bytes=int(walk[3]), seconds=float(walk[4]), memory_mb=float(walk[5]), words=int(walk[6])),
-        second=dict(zip(("since", "until"), re.findall(r"^server\.dirty > 1000000000 was true from some moment between (\S+) and (\S+)$", asked, re.M)[0])),
+        walk=walk and dict(stops=int(walk[0]), packets=int(walk[1]), connections=int(walk[2]), reply_bytes=int(walk[3]), seconds=float(walk[4]), memory_mb=float(walk[5]), words=int(walk[6])),
+        second=dict(zip(("since", "until"), re.findall(r"^server\.dirty > 1000000000 was true from some moment between (\S+) and (\S+)$", asked, re.M)[0] if walk else half[:2])),
         replays=replays,
         wrote=dict(value=int(wrote[0]), function=wrote[1], line=wrote[2]),
         stack=re.findall(r"^    (#\d.*)$", asked, re.M),
@@ -67,7 +68,7 @@ def ten_minutes(name):
 def old_mistakes():
     """The ten old mistakes with the current version: what tables.py reads, and the recorded answer itself."""
     texts = {}
-    for output in ("unseen/sixth.txt", "fresh/fifth.txt"):
+    for output in ("unseen/seventh.txt", "fresh/seventh.txt"):
         for found, text in tables.parts(tables.read(output), r"^== case (\d+): .*$"):
             texts[int(found[1])] = (output, text)
     rows = []
@@ -85,11 +86,14 @@ def old_mistakes():
 
 
 def build():
-    five = [ten_minutes("long/spop-%d.txt" % n) for n in range(21, 26)]
-    run = dict(five[-1])  # the page draws the last one, which is the one in the README
+    recordings = lambda *numbers: [ten_minutes("long/spop-%d.txt" % n) for n in numbers]
+    times = lambda some: sorted(r["checked"]["seconds"] for r in some)
+    five, upgrading, elsewhere = recordings(28, 29, 30, 31, 35), recordings(26, 27), recordings(32, 33, 34)
+    run = dict(five[1])  # the page draws this one: here the old snapshots were thinned out, so the way leads through half a minute
     for other in five:
         del other["answer"], other["stack"]
-    return dict(run=run, five=five, ten=old_mistakes())
+    return dict(run=run, five=five, times=times(five), middle=times(five)[2], upgrading=times(upgrading), elsewhere=times(elsewhere),
+                rates=sorted(r["a_second"] for r in elsewhere), ten=old_mistakes())
 
 
 class Page(html.parser.HTMLParser):

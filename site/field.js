@@ -10,7 +10,7 @@ const PHASE = new Uint32Array(ROWS).map((_, r) => hash(977, r, 3));  // where a 
 export const phase = (r, j) => (j > LOW ? (PHASE[r] << (j - LOW)) >>> 0 : PHASE[r]) / 4294967296;
 const own = (j, m, r) => j === LOW || (((m - (PHASE[r] >>> (32 - (j - LOW)))) & 1) === 1);   // false where place m is a coarser level's
 // a place is left empty where its second number is under these: so many that a far view holds one point for every 400, 200 or 100 requests, and the named second its packets
-export const KEEP = { farther: 17808430, far: 18469524, field: 17425949, fine: 1835559851 };
+export const KEEP = { farther: 16187391, far: 15728639, field: 15335423, fine: 1839923199 };
 const keep = (j) => (j < -1 ? KEEP.farther : j === -1 ? KEEP.far : j === 0 ? KEEP.field : j === FINE ? KEEP.fine : 0);
 /** The points that level j adds in 256 places: xs in places from the tile's first, us from 0 (top) to 1, start[c] the first point of place c.
  *  Only the finest level stands a little off its places along its row (a sixth of the spacing at most): the others are exactly on them. */

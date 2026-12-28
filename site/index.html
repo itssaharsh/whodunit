@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>whodunit: one of these 11,993,691 requests broke the number</title>
+<title>whodunit: one of these 12,000,000 requests broke the number</title>
 <meta name="description" content="whodunit finds the request that made a number in a server's memory wrong, and the line of code that request reached. A recorded run of ten minutes, to zoom into.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f6f5f1'/%3E%3Cg fill='%230e0f12'%3E%3Ccircle cx='8' cy='8' r='2.4'/%3E%3Ccircle cx='16' cy='8' r='2.4'/%3E%3Ccircle cx='24' cy='8' r='2.4'/%3E%3Ccircle cx='8' cy='16' r='2.4'/%3E%3Ccircle cx='24' cy='16' r='2.4'/%3E%3Ccircle cx='8' cy='24' r='2.4'/%3E%3Ccircle cx='16' cy='24' r='2.4'/%3E%3Ccircle cx='24' cy='24' r='2.4'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='3.4' fill='%23d4200f'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,9 +16,9 @@
   <a class="logo" href="#top" data-goto="0">whodunit</a>
   <div class="isle">
   <ol class="rail">
-    <li><button data-goto="0" data-bench="back" aria-label="All 11,993,691 requests">11,993,691</button></li>
-    <li><button data-goto=".18" data-bench="key" aria-label="The half minute: 603,290 packets">603,290</button></li>
-    <li><button data-goto=".36" aria-label="The second: 20,162 packets">20,162</button></li>
+    <li><button data-goto="0" data-bench="back" aria-label="All 12,000,000 requests">12,000,000</button></li>
+    <li><button data-goto=".18" data-bench="key" aria-label="The half minute: 603,627 packets">603,627</button></li>
+    <li><button data-goto=".36" aria-label="The second: 20,102 packets">20,102</button></li>
     <li><button data-goto=".54" aria-label="One client: 7 packets">7</button></li>
     <li><button data-goto=".72" aria-label="The one request">1</button></li>
     <li><button data-goto="1" aria-label="Without that client">without the 7</button></li>
@@ -34,40 +34,40 @@
 <section data-from="-1" data-to=".09" data-rest="0" class="on first">
   <div class="q">
     <p class="kick">Redis 6.0.9 under load, ten recorded minutes</p>
-    <h1><span class="ln">One of these <span class="n" data-v="run.requests">11,993,691</span></span> <span class="ln">requests broke the number.</span></h1>
+    <h1><span class="ln">One of these <span class="n" data-v="run.requests">12,000,000</span></span> <span class="ln">requests broke the number.</span></h1>
   </div>
   <p class="say">whodunit finds which one, and the line of code it reached.</p>
-  <p class="big" data-bench="result"><span>server.dirty<span class="means">, Redis's count of changes to its data,</span> at the last snapshot, <span data-v="run.last.at">00:27:03.098</span>:</span> <b data-v="run.last.value">1,010,735,115</b></p>
+  <p class="big" data-bench="result"><span>server.dirty<span class="means">, Redis's count of changes to its data,</span> at the last snapshot, <span data-v="run.last.at">10:51:26.437</span>:</span> <b data-v="run.last.value">1,010,744,445</b></p>
   <p class="go"><button class="ask" id="ask" type="button" data-bench="primary">Ask</button> <span class="cmd" data-v="run.answer.0">$ whodunit ask -without 'server.dirty &gt; 1000000000'</span></p>
 </section>
 <section data-from=".09" data-to=".27" data-rest=".18">
   <div class="q">
     <p class="kick">The half minute between two snapshots</p>
-    <h2>One of these <span class="n" data-v="run.walk.packets">603,290</span>.</h2>
+    <h2>One of these <span class="n" data-v="run.walk.packets">603,627</span>.</h2>
   </div>
   <div class="note">
-    <p class="say">Copies of the machine, started from snapshots, find the two between which the number went wrong, and one copy plays that half minute again.</p>
-    <div class="out"><div data-v="run.answer.2">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:32.778</b> and <b>00:19:02.800</b> (<b>11 copies</b>, 8.6 s)</div><div data-v="run.answer.3">a copy that stopped 29 times in between ended as the real machine did: <b>603290 packets</b>, 585 new connections, 0 forced, replies 32459993 of 32459993 bytes the same, 28.5 s; 14.0 MB of memory, <b>0 words differ</b></div></div>
+    <p class="say">The disk ran short, so old snapshots are half a minute apart. Copies find the two around the mistake, and one plays that time again.</p>
+    <div class="out"><div data-v="run.answer.2">server.dirty &gt; 1000000000 was true from some moment between <b>10:42:56.081</b> and <b>10:43:26.103</b> (<b>17 copies</b>, 55.6 s)</div><div data-v="run.answer.3">a copy that stopped 29 times in between ended as the real machine did: <b>603627 packets</b>, 605 new connections, 0 forced, replies 32502595 of 32502595 bytes the same, 28.9 s; 14.1 MB of memory, <b>0 words differ</b></div></div>
   </div>
 </section>
 <section data-from=".27" data-to=".45" data-rest=".36">
   <div class="q">
     <p class="kick">One second</p>
-    <h2>One of these <span class="n" data-v="run.replays.0.packets">20,162</span>.</h2>
+    <h2>One of these <span class="n" data-v="run.replays.0.packets">20,102</span>.</h2>
   </div>
   <div class="note">
     <p class="say">That copy stopped <b data-v="run.walk.stops">29</b> times on its way, which gives the second, and the packets of that second are played into a copy three times.</p>
-    <div class="out"><div data-v="run.answer.4">server.dirty &gt; 1000000000 was true from some moment between <b>00:18:37.394</b> and <b>00:18:38.396</b></div><div data-v="run.answer.5">replay 1: spopWithCountCommand at t_set.c:432; <b>20162 packets</b>, 22 new connections, 0 forced, replies 1080362 of 1080362 bytes the same, 3.7 s; 13.8 MB of memory, <b>0 words differ</b></div></div>
+    <div class="out"><div data-v="run.answer.4">server.dirty &gt; 1000000000 was true from some moment between <b>10:43:01.085</b> and <b>10:43:02.086</b></div><div data-v="run.answer.5">replay 1: spopWithCountCommand at t_set.c:432; <b>20102 packets</b>, 20 new connections, 0 forced, replies 1101477 of 1101477 bytes the same, 4.3 s; 14.0 MB of memory, <b>0 words differ</b></div></div>
   </div>
 </section>
 <section data-from=".45" data-to=".63" data-rest=".54">
   <div class="q">
-    <p class="kick">One client, <span data-v="run.without.client">10.9.0.1:41586</span></p>
+    <p class="kick">One client, <span data-v="run.without.client">10.9.0.1:58888</span></p>
     <h2>One of these <span class="n" data-v="run.without.packets">7</span>.</h2>
   </div>
   <div class="note">
     <p class="say">Each replay stops at the instruction that writes the number, and the thread that runs it is working on a request of one client.</p>
-    <div class="out"><div data-v="run.answer.10">#0  <b>spopWithCountCommand</b> (c=0x558dad468930) at t_set.c:432</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:41586</b>, sent at <b>00:18:37.554</b></div></div>
+    <div class="out"><div data-v="run.answer.10">#0  <b>spopWithCountCommand</b> (c=0x561db94bc690) at t_set.c:432</div><div data-v="run.answer.18">that thread was working on: "<span class="red">SPOP colours 1000000000</span>\r\n" from <b>10.9.0.1:58888</b>, sent at <b>10:43:01.265</b></div></div>
   </div>
 </section>
 <section data-from=".63" data-to=".82" data-rest=".72">
@@ -77,7 +77,7 @@
   </div>
   <div class="note">
     <p class="say">Take a thousand million members out of a set that has three: Redis takes the three, and adds a thousand million to its count of changes.</p>
-    <div class="out"><div data-v="run.answer.9">server.dirty was set to 1001692085 by spopWithCountCommand at <b>t_set.c:432</b></div><div data-v="run.answer.19">checked: <b>3 of 3 replays</b> ended as that copy stood there: the same replies and the same writable memory, word for word; <b>59.2 s in all</b></div></div>
+    <div class="out"><div data-v="run.answer.9">server.dirty was set to 1001691633 by spopWithCountCommand at <b>t_set.c:432</b></div><div data-v="run.answer.19">checked: <b>3 of 3 replays</b> ended as that copy stood there: the same replies and the same writable memory, word for word; <b>115.2 s in all</b></div></div>
   </div>
   <figure class="src" id="src">
     <pre tabindex="0" aria-label="Redis 6.0.9, src/t_set.c, lines 428 to 439"><code><span class="l far"><i>428</i>size = setTypeSize(set);</span><span class="l far"><i>429</i></span><span class="l edge"><i>430</i>/* Generate an SPOP keyspace notification */</span><span class="l"><i>431</i>notifyKeyspaceEvent(NOTIFY_SET,"spop",c-&gt;argv[1],c-&gt;db-&gt;id);</span><span class="l hit"><i>432</i>server.dirty += <b class="red">count</b>;</span><span class="l near"><i>433</i></span><span class="l near"><i>434</i>/* CASE 1:</span><span class="l near"><i>435</i> * The number of requested elements is greater than or equal to</span><span class="l near"><i>436</i> * the number of elements inside the set: simply return the whole set. */</span><span class="l near"><i>437</i>if (count &gt;= size) {</span><span class="l far"><i>438</i>    /* We just return the entire set */</span><span class="l far"><i>439</i>    sunionDiffGenericCommand(c,c-&gt;argv+1,1,NULL,SET_OP_UNION);</span></code></pre>
@@ -87,26 +87,27 @@
 <section data-from=".88" data-to="2" data-rest="1">
   <div class="q">
     <p class="kick">The same packets without that client</p>
-    <h2>Without <span class="n">those <span data-v="run.without.packets">7</span>:</span> <span class="n" data-v="run.without.value">1,709,909</span>.</h2>
+    <h2>Without <span class="n">those <span data-v="run.without.packets">7</span>:</span> <span class="n" data-v="run.without.value">1,709,119</span>.</h2>
   </div>
   <div class="note">
     <p class="say">One more copy gets the same packets without the <b data-v="run.without.packets">7</b> of that client, and there the number does not jump.</p>
-    <div class="out"><div data-v="run.answer.25">one more copy got the same packets <b>without the 7 of 10.9.0.1:41586</b> and ran by itself: at its end server.dirty is <b>1709909</b></div><div data-v="run.answer.26">so without that client it is not so</div></div>
+    <div class="out"><div data-v="run.answer.25">one more copy got the same packets <b>without the 7 of 10.9.0.1:58888</b> and ran by itself: at its end server.dirty is <b>1709119</b></div><div data-v="run.answer.26">so without that client it is not so</div></div>
     <p class="next"><a href="#answer">All that it printed</a> <a href="#ten">Ten old mistakes</a> <a href="#top" data-goto="0">Back to the start</a></p>
   </div>
 </section>
 </main>
-<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a>. <span class="wide">The points are set evenly: the output gives counts, and one time. </span><span id="scale">One point is 100 requests.</span></p>
+<p class="legend">Recorded run, not live: <a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-29.txt">results/long/spop-29.txt</a>. <span class="wide">The points are set evenly: the output gives counts, and one time. </span><span id="scale">One point is 100 requests.</span></p>
 <p class="hint" aria-hidden="true">Drag the field, or press the arrow keys, to move in time</p>
 <div class="journey" id="top"></div>
 
 <section class="plain" id="answer">
   <h2>What it printed</h2>
-  <p class="lead">The whole answer to that one question, as it was recorded. The server answered <b data-v="run.requests">11,993,691</b> requests in these ten minutes, <b data-v="run.a_second">19,989</b> a second, while whodunit took <b data-v="run.snapshots">604</b> snapshots of it.</p>
+  <p class="lead">The whole answer to that one question, as it was recorded. The server answered <b data-v="run.requests">12,000,000</b> requests in these ten minutes, <b data-v="run.a_second">20,000</b> a second, while whodunit took <b data-v="run.snapshots">604</b> snapshots of it.</p>
   <pre id="printed"></pre>
-  <noscript><p><a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-25.txt">results/long/spop-25.txt</a></p></noscript>
-  <table id="five"><caption>We recorded these ten minutes five times, and asked each time.</caption>
+  <noscript><p><a href="https://github.com/itssaharsh/whodunit/blob/main/results/long/spop-29.txt">results/long/spop-29.txt</a></p></noscript>
+  <table id="five"><caption>Five recordings of these ten minutes. The answer came after <span data-v="times.0">64.6</span>, <span data-v="times.1">76.2</span>, <span data-v="times.2">80.9</span>, <span data-v="times.3">115.2</span> and <span data-v="times.4">128.2</span> s, so <span data-v="middle">80.9</span> s in the middle.</caption>
     <thead><tr><th>recording</th><th>the line and the request</th><th>requests answered a second</th><th>server.dirty without that client</th><th>the answer came after</th></tr></thead><tbody></tbody></table>
+  <p class="lead">In the two slowest the disk ran short, so old snapshots were thinned out. Five more recordings gave the same line and request: two on this machine while its virtax was still being upgraded, after <span data-v="upgrading.0">110.2</span> and <span data-v="upgrading.1">129.9</span> seconds, and three on another machine, with 8 processors, after <span data-v="elsewhere.0">37.4</span>, <span data-v="elsewhere.1">39.5</span> and <span data-v="elsewhere.2">39.8</span> seconds at <span data-v="rates.0">15,242</span> to <span data-v="rates.2">16,150</span> requests a second.</p>
 </section>
 
 <section class="plain" id="ten">
@@ -127,11 +128,11 @@
 
 <section class="plain" id="run">
   <h2>Run it</h2>
-  <p class="lead">You need a Linux server on x86-64 with virtax on it, and there git, Go 1.26, gcc, make, jq and python3. This makes a machine, records a small server with a planted bug for half a minute, asks, tries a build in which one line is fixed, and removes the machine again. It takes about three minutes.</p>
+  <p class="lead">You need a Linux server on x86-64 with virtax on it, and there git, Go 1.26, gcc, make, jq and python3. This makes a machine, records a small server with a planted bug for half a minute, asks, tries a build in which one line is fixed, and removes the machine again. It takes about three minutes. This version was run on virtax 0.1.24.</p>
   <pre>git clone https://github.com/itssaharsh/whodunit &amp;&amp; cd whodunit &amp;&amp; make demo</pre>
   <ul class="links">
     <li><a href="https://youtu.be/Cqrkp6yRE8Q">Watch it: 2 minutes 16</a></li>
-    <li><a href="https://github.com/itssaharsh/whodunit/actions/runs/51680526251">See it run on virtax, on one of GitHub's free runners</a></li>
+    <li><a href="https://github.com/itssaharsh/whodunit/actions/runs/52286542502">See it run on virtax, on one of GitHub's free runners</a></li>
     <li><a href="https://github.com/itssaharsh/whodunit">The code</a></li>
     <li><a href="https://github.com/itssaharsh/whodunit/blob/main/docs/how.md">How it does that, step by step</a></li>
     <li><a href="https://github.com/itssaharsh/whodunit/blob/main/docs/measurements.md">Every measurement</a></li>
