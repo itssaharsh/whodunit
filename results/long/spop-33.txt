@@ -1,0 +1,57 @@
+whodunit 1fb81cc4ca06, seed 63, 600 s, set off after 95 s; 10:12:07
+SADD colours red green blue: :3
+set off at 10:13:43.321 from port 10.9.0.1:42090
+SPOP colours 1000000000: *3
+SPOP colours 1000000000: $3
+SPOP colours 1000000000: red
+SPOP colours 1000000000: $5
+SPOP colours 1000000000: green
+SPOP colours 1000000000: $4
+SPOP colours 1000000000: blue
+9336416 requests, 15560 a second; answers took 1.73ms (median), 20.32ms (99%), 910.2ms at worst
+the load ended at 10:22:09.214
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_e97027b3c02d2e6f7726: the server is at 10.9.0.2, a snapshot every 1s
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+whodunit: no snapshot this time: virtax took it too late, the server did not wait for it
+591 snapshots; 9390152 packets in, 9399436 out, 4689.5 MB of log
+the server heard nothing for 42 ms at a snapshot (median), 588 ms at worst
+4474 MB of recording; virtax's pool: 2.6 GiB used before, 82.5 GiB now
+2.3 of the 4.7 GB of the log are in the memory of this machine
+$ whodunit ask -without 'server.dirty > 1000000000'
+server.dirty is 1008360766 (8 bytes at 0x55f63490f400) at the last snapshot, 10:22:08.474
+server.dirty > 1000000000 was true from some moment between 10:13:43.206 and 10:13:44.205 (19 copies, 16.0 s)
+replay 1: spopWithCountCommand at t_set.c:432; 15512 packets, 21 new connections, 0 forced, replies 825269 of 825269 bytes the same, 5.0 s; 14.0 MB of memory, 0 words differ
+replay 2: spopWithCountCommand at t_set.c:432; 15512 packets, 21 new connections, 0 forced, replies 825269 of 825269 bytes the same, 5.2 s; 14.0 MB of memory, 0 words differ
+replay 3: spopWithCountCommand at t_set.c:432; 15512 packets, 21 new connections, 0 forced, replies 825269 of 825269 bytes the same, 5.2 s; 14.0 MB of memory, 0 words differ
+
+server.dirty was set to 1001438570 by spopWithCountCommand at t_set.c:432
+    #0  spopWithCountCommand (c=0x55f6733ecaf0) at t_set.c:432
+    #1  0x000055f6347d851f in call (c=c@entry=0x55f6733ecaf0, flags=flags@entry=15) at server.c:3354
+    #2  0x000055f6347d9094 in processCommand (c=c@entry=0x55f6733ecaf0) at server.c:3783
+    #3  0x000055f6347ecb3c in processCommandAndResetClient (c=0x55f6733ecaf0) at networking.c:1857
+    #4  processInputBuffer (c=0x55f6733ecaf0) at networking.c:1940
+    #5  0x000055f634870282 in callHandler (conn=0x55f673139e80, handler=<optimized out>) at /root/bugs/redis-6.0.9/src/connhelpers.h:79
+    #6  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x55f673139e80, mask=<optimized out>) at connection.c:296
+    #7  0x000055f6347d11b0 in aeProcessEvents (eventLoop=eventLoop@entry=0x55f6726c09c0, flags=flags@entry=27) at ae.c:479
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:42090, sent at 10:13:43.327
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 39.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  22480 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 279 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 16 words differed there in all
+one more copy got the same packets without the 7 of 10.9.0.1:42090 and ran by itself: at its end server.dirty is 1452247
+so without that client it is not so
+10:22:53

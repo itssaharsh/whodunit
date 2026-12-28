@@ -1042,7 +1042,7 @@ func finer(rec recording, w *window, stops []place, network string, v variable, 
 			} else if why != "" {
 				return from, to, "", drop, errors.New(why)
 			}
-			if !holds { // the ones before are of no use any more, and virtax holds only so many layers of a machine's memory
+			if !holds { // the ones before are of no use any more
 				removePoints(points)
 				points = nil
 			}

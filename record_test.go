@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,10 +19,10 @@ func TestRoom(t *testing.T) {
 	}{
 		// What a pool of 160 GiB said: 64 handed to the worker, 37.75 of them used.
 		{`{"reserve":68719476736,"volumes":[{"by":[{"handed":68719476736,"node":"worker-0","used":40533753856}],"handed":68719476736,"size":171798691840,"used":40533753856,"volume":"local"}]}`, 160*gib - 40533753856 - 64*gib},
-		// A small pool keeps half.
-		{`{"volumes":[{"size":34359738368,"by":[{"node":"a","handed":34359738368,"used":17179869184}]}]}`, 0},
+		// Nothing is left but the reserve.
+		{`{"reserve":17179869184,"volumes":[{"size":34359738368,"by":[{"node":"a","handed":34359738368,"used":17179869184}]}]}`, 0},
 		// The fuller of two workers counts, and neither has what the other was handed.
-		{`{"volumes":[{"size":429496729600,"by":[{"node":"a","handed":214748364800,"used":0},{"node":"b","handed":214748364800,"used":107374182400}]}]}`, 36 * gib},
+		{`{"reserve":68719476736,"volumes":[{"size":429496729600,"by":[{"node":"a","handed":214748364800,"used":0},{"node":"b","handed":214748364800,"used":107374182400}]}]}`, 36 * gib},
 	} {
 		var p pool
 		if err := json.Unmarshal([]byte(c.pool), &p); err != nil {
@@ -127,54 +128,55 @@ func TestShutsOnce(t *testing.T) {
 	}
 }
 
-// When the agent is gone the points stay: only what virtax does not take may end a chapter early.
-func TestSilentAgent(t *testing.T) {
-	c, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9})
-	if err != nil {
-		t.Fatal(err)
+// The past gets coarser from its old end, and neither the first point nor the newest go.
+func TestThin(t *testing.T) {
+	var p points
+	for n := range 100 {
+		p.all = append(p.all, fmt.Sprint(n))
 	}
-	defer c.Close()
-	var r recorder
-	if _, err := r.capture(c); err == nil || r.failed != 0 {
-		t.Fatalf("%v, and %d captures failed", err, r.failed)
+	went := map[string]bool{}
+	for _, want := range []int{29, 29, 0} { // of 100 points two stretches can go, and 42 are left
+		gone := p.thin()
+		if len(gone) != want {
+			t.Fatalf("%d points go, not %d", len(gone), want)
+		}
+		for _, id := range gone {
+			if went[id] {
+				t.Fatal("a point went twice:", id)
+			}
+			went[id] = true
+		}
+	}
+	if left := strings.Join(p.all[:3], " "); left != "0 30 60" || len(p.all) != 42 {
+		t.Fatalf("%d are left, first %s", len(p.all), left)
+	}
+	p.forget([]string{"0", "1", "30"}) // the log's oldest parts went; 1 had gone before
+	if p.all[0] != "60" || p.coarse != 0 {
+		t.Fatalf("%s is the first, after %d coarse ones", p.all[0], p.coarse)
 	}
 }
 
-func TestChapters(t *testing.T) {
-	var c chapters
-	there, layers, first := map[string]bool{}, 0, ""
-	for n := range 20000 {
-		gone, over := c.room(n == 100)
-		for _, p := range gone {
-			if !there[p] {
-				t.Fatal("a point went twice:", p)
-			}
-			delete(there, p)
+// Only the last captures count, and one slow one among them does not.
+func TestSlow(t *testing.T) {
+	var r recorder
+	for n, c := range []struct {
+		wait time.Duration
+		slow bool
+	}{{2 * longWait, false}, {longWait / 2, false}, {2 * longWait, true}} {
+		times := settle
+		if n == 0 {
+			times-- // too few to say
 		}
-		if over {
-			if n < 2*3600 || len(there) != 0 { // two hours at a point a second
-				t.Fatalf("it started over at point %d, with %d points left", n, len(there))
-			}
-			return
+		for range times {
+			r.shut = append(r.shut, c.wait)
 		}
-		if first != "" && !there[first] {
-			t.Fatalf("at point %d the first one is gone", n)
+		if n == 1 {
+			r.shut[len(r.shut)-1] = 5 * longWait
 		}
-		if n == 600 && len(c.old) != 0 {
-			t.Fatal("ten minutes at a point a second have no chapters any more")
-		}
-		p := fmt.Sprint(n)
-		there[p] = true
-		if n < 70 || n%97 == 0 { // it is late
-			c.late = append(c.late, p)
-		} else if c.now = append(c.now, p); first == "" {
-			first = p
-		}
-		if layers = max(layers, c.layers()); layers > mostLayers || len(there) != len(c.old)+len(c.firsts)+len(c.now)+len(c.late) {
-			t.Fatalf("%d layers and %d points at point %d, and %d known", c.layers(), len(there), n, len(c.old)+len(c.firsts)+len(c.now))
+		if r.slow() != c.slow {
+			t.Errorf("after %d waits of %s: slow is %v", len(r.shut), c.wait, !c.slow)
 		}
 	}
-	t.Fatal("it never started over; the most layers were", layers)
 }
 
 // Without root there is no device and no recording. That must come out before the server is started in the machine.

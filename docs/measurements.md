@@ -1,6 +1,6 @@
 # Measurements
 
-All of 23 to 25 December 2026. The raw output is in [results/](../results/), and every row below comes from `python3 results/tables.py`.
+All of 23 to 28 December 2026. The raw output is in [results/](../results/), and every row below comes from `python3 results/tables.py`.
 The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each output begins with the build that made it:
 
 | build, sha256 | commit | what it was measured for |
@@ -14,17 +14,20 @@ The scripts are `results/measure.sh`, `long/`, `bugs/` and `unseen/`. Each outpu
 | 47c109a | 07abb88 | recordings of ten minutes 11 to 15, the ten old mistakes, one more planted bug, `make demo`, two recordings in one machine, windows, speed |
 | 438e5bf | 2ab729b | the ten public fixes, the first run |
 | 573b8b4 | 38d0532 | recordings of ten minutes 16 to 20, the ten old mistakes, the ten public fixes again, `make demo` |
-| c911ee2 | 25bc80f, the current version | recordings of ten minutes 21 to 25, the ten old mistakes twice, the ten public fixes for the third time, windows, `make demo`; and small checks: [asking while the recording runs](../results/long/while-recording.txt), the time to read the log, twelve more of mistake 12 |
+| c911ee2 | 25bc80f | recordings of ten minutes 21 to 25, the ten old mistakes twice, the ten public fixes for the third time, windows, `make demo`; and small checks: [asking while the recording runs](../results/long/while-recording.txt), the time to read the log, twelve more of mistake 12 |
+| 579d208 | 95f23c6 | recording of ten minutes 26, on virtax 0.1.24 like all below |
+| 1fb81cc | d596c0b, the current version | recordings of ten minutes 27 to 35, the ten old mistakes, the ten public fixes for the fourth time, windows, `make demo` |
 
 In between came fixes and new parts: ask names the request, looks for a value that went away and came back, notices when two threads write at the
 same moment, and can leave a client out. The last one, `ask -without`, is all that the program of f79a79a has more than that of c98cd43. 07abb88
 has the fixes of a code review: ask finds the newest change and not some earlier one, reads C++ names, and refuses a `float`. 38d0532 has `ask -try`, which
 touches neither the recording nor the comparison, so windows and speed were not measured again. 25bc80f [answers faster](#faster-answers-about-a-moment-long-ago) about a moment
-long ago; that changed the replay and not the recording, so windows were measured again and speed was not. Outputs of earlier
+long ago; that changed the replay and not the recording, so windows were measured again and speed was not. 95f23c6 and d596c0b change only which old snapshots `record` thins out ([on virtax 0.1.24](#on-virtax-0124)). Outputs of earlier
 builds that led to a fix are in `results/failures/`, with the build in their names.
 
-**Where.** One m8i.xlarge on AWS (4 processors, 16 GiB) with virtax 0.1.19 on one server, so everything here runs one level of
-virtualization deeper than on a server of your own. The recorded machine has 2 processors, 1 GiB and Debian 13. The clients run
+**Where.** One m8i.xlarge on AWS (4 processors, 16 GiB) with virtax on one server, so everything here runs one level of
+virtualization deeper than on a server of your own. It is virtax 0.1.19 for every build up to c911ee2 and 0.1.24 for the last two. What was made on a [boxd](https://boxd.sh) machine instead
+(8 processors, 32 GB, virtax 0.1.24) is said where it stands: recordings 32 to 34, and the last run of the ten mistakes, the ten fixes, the windows and `make demo`. The recorded machine has 2 processors, 1 GiB and Debian 13. The clients run
 on the host.
 
 ## Ten minutes at 20,000 requests a second
@@ -56,6 +59,16 @@ on the host.
 | 23 | c911ee2 | 11,993,406 | 19,989 | 603 | 23:51:36.826 | 23:51:37.456 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,710,419 | 0 | 62.3 s |
 | 24 | c911ee2 | 11,992,889 | 19,988 | 604 | 00:09:20.811 | 00:09:21.630 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,711,984 | 0 | 59.9 s |
 | 25 | c911ee2 | 11,993,691 | 19,989 | 604 | 00:27:03.098 | 00:27:03.708 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,709,909 | 0 | 59.2 s |
+| 26 | 579d208 | 10,518,400 | 17,530 | 576 | 09:13:03.202 | 09:13:02.974 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,708,642 | 0 | 110.2 s |
+| 27 | 1fb81cc | 12,000,000 | 20,000 | 476 | 10:05:46.166 | 10:05:47.187 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,709,513 | 0 | 129.9 s |
+| 28 | 1fb81cc | 11,991,918 | 19,986 | 603 | 10:28:43.255 | 10:28:44.397 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,710,336 | 0 | 64.6 s |
+| 29 | 1fb81cc | 12,000,000 | 20,000 | 604 | 10:51:26.437 | 10:51:27.525 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,709,119 | 0 | 115.2 s |
+| 30 | 1fb81cc | 12,000,000 | 20,000 | 604 | 11:03:42.589 | 11:03:43.759 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,708,583 | 0 | 128.2 s |
+| 31 | 1fb81cc | 12,000,000 | 20,000 | 603 | 11:17:02.956 | 11:17:04.940 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,709,584 | 0 | 80.9 s |
+| 32 | 1fb81cc | 9,145,351 | 15,242 | 595 | 10:11:11.578 | 10:11:12.056 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,376,548 | 0 | 39.8 s |
+| 33 | 1fb81cc | 9,336,416 | 15,560 | 591 | 10:22:08.474 | 10:22:09.214 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,452,247 | 0 | 39.5 s |
+| 34 | 1fb81cc | 9,690,398 | 16,150 | 591 | 10:33:06.255 | 10:33:06.793 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,431,035 | 0 | 37.4 s |
+| 35 | 1fb81cc | 12,000,000 | 20,000 | 604 | 11:28:47.082 | 11:28:48.179 | `spopWithCountCommand`, t_set.c:432 | `SPOP colours 1000000000`, right | 1,707,786 | 0 | 76.2 s |
 
 The mistake is number 4 of [the six it was built on](#the-six-bugs-it-was-built-on). The question is `server.dirty > 1000000000`, fixed [before the first of these runs](https://github.com/itssaharsh/whodunit/commit/92faff6). The number grows
 by about 18,000 a second under this load, and is written in 85 lines in 19 files
@@ -78,7 +91,7 @@ let 1,391 requests a second through, and named the same line after 1,557 seconds
 
 ## Faster answers about a moment long ago
 
-whodunit thins out old snapshots to one for every half minute, so a question about a moment long ago means half a minute of traffic. Up to
+On virtax 0.1.19 whodunit thins out old snapshots to one for every half minute, and on later ones when the storage runs short, so a question about a moment long ago can mean half a minute of traffic. Up to
 build 573b8b4 that half minute was replayed three times with the variable watched, which takes five to six minutes at 20,000 requests a second.
 Now it is replayed once, without watching, in a copy that stops wherever a snapshot was. There virtax takes a snapshot of the copy before and
 after the change, the copy goes on to the end and must be what the real machine was, and only that second is replayed three times with the variable watched.
@@ -129,26 +142,60 @@ the whole log twice, 6 GB, and that depends on how much of the log the computer 
 With a log of 1.0 GB that step took it 8.0 seconds when the log had to come from the disk, and 0.3 when it was in memory.
 Now `ask` reads only the beginning of each part of the log for it: 0.25 and 0.02 seconds ([output](../results/long/reading.txt)).
 
+## On virtax 0.1.24
+
+virtax 0.1.24 is of 27 December. Up to 0.1.19 a machine with more than 64 layers of memory could not go on, and each snapshot is one, so whodunit thinned out all snapshots
+but the newest 30. Since 0.1.20 virtax merges these layers under a machine's own snapshots. So whodunit now keeps every snapshot, a second apart, and thins out the oldest only
+when virtax's storage runs short.
+
+**The rule, written before the first counted run.** The program is the one of the commit that brings this text (95f23c6), on the same AWS machine as before.
+
+- Five recordings of ten minutes, from 26 on, with the load, the mistake and the question of the runs before. A run is right if it names `spopWithCountCommand`, t_set.c:432, and the SPOP of
+  the client that sent it, and if no word of memory and no byte of the replies differs in any copy that is compared. The time is the one that whodunit prints.
+- The ten old mistakes and the ten public fixes once more, one run each, by the rules of [unseen/](../unseen/README.md) and [fixes/](../fixes/README.md); the lines must be the ten lines of before.
+- The windows between two snapshots, also with snapshots half a minute apart, and `make demo`.
+- Every run is in `results/` and below, whatever it shows. If the program has to be changed after a counted run, that run stays here and all of them are done again.
+
+**What run 26 showed, and what was changed after it.** The line and the request were right and no word of memory differed, but Redis answered fewer than 20,000 requests a second, and the
+answer took 110.2 seconds. A new snapshot kept the server waiting the longer the more snapshots there were: 69 ms with 10 of them, 94 with 70, about 200 with
+270; and a copy took longer to start. On a [boxd](https://boxd.sh) machine with 8 processors it did not: 41 ms with 604. So now the oldest snapshots are also thinned out when the
+last ten kept the server waiting for more than 80 ms (median). With that program, by the same rule and again committed before the first run:
+
+- Five recordings on the AWS machine, 27 to 31, and everything else in the list above.
+- Three on the boxd machine, 32 to 34, with virtax's storage large enough for every snapshot (200 GiB). It is asked for 20,000 requests a second too; how many it reaches is in the table.
+
+**After run 27: the upgrade had not been finished.** We had brought this machine from 0.1.19 to 0.1.24 at 09:01 UTC and began run 26 at 09:02 and run 27 at 09:55. virtax ends such an upgrade
+[an hour after the last node has the new release](https://docs.virtax.dev/setup/upgrades), by raising its rules. After that, and after we had removed an older machine with its recording from the pool (30.3 GiB used before run 27, 6.4 before run 28), the same program on the same machine waited 41 ms at a
+snapshot, with 134 of them. We did not test which of the two made the difference. So 26 and 27 are of a machine whose upgrade was not finished and whose pool held more. They stay in the table. The program stays as it is, and there is one more recording, 35, so that five are of a finished upgrade: 28 to 31 and 35.
+The rest of the list, the ten old mistakes, the ten fixes, the windows and `make demo`, runs on the boxd machine, at the same time, so that it all ends sooner.
+
+**What came out**, 28 December. All ten recordings, 26 to 35, name the right line and the right request, with no word of memory different. The five of a finished upgrade on the AWS machine, 28 to 31 and 35, were
+answered after 64.6, 115.2, 128.2, 80.9 and 76.2 seconds, so 80.9 in the middle. The answer was slower in these five than with build c911ee2 on virtax 0.1.19 (57.9 to 62.3 seconds), two of them, 29 and 30, ran with a short
+disk, so that old snapshots were thinned out, and the cause of the rest is not isolated. The three on the boxd machine took 37.4 to 39.8 seconds; it is another machine and reached fewer requests a second, 15,242 to
+16,150, so this does not compare the two releases.
+
+After recording 28 `ask -try` gave its packets to the build with the public fix: in 3 of 3 runs the number did not jump, and with the old build it did ([output](../results/long/try-28.txt)).
+
 ## Ten old mistakes in released servers
 
-**The current version**, one run each: the six of [unseen/](../unseen/README.md) (`results/unseen/sixth.txt`) and the four of
-[fresh/](../fresh/README.md) (`results/fresh/fifth.txt`). All are public mistakes with a public fix.
+**The current version**, 28 December, on virtax 0.1.24 and a boxd machine, one run each: the six of [unseen/](../unseen/README.md) (`results/unseen/seventh.txt`) and the four of
+[fresh/](../fresh/README.md) (`results/fresh/seventh.txt`). All are public mistakes with a public fix.
 
 | server | the mistake | the line whodunit named | the public fix changed | the same function | answer after |
 |---|---|---|---|---|---|
-| Redis 6.2.6 | DECRBY x -9223372036854775808 on a key that holds 100000 is answered with a number far below zero | `incrDecrCommand`, t_string.c:600 | [`decrbyCommand`](https://github.com/redis/redis/pull/9577) | no, in the call chain | 8.3 s |
-| Redis 7.2.6 | after an entry was deleted from a stream, XINFO GROUPS says that 3 entries are left to read; 2 are | `streamReplyWithRange`, t_stream.c:1708 | [`streamReplyWithRange`](https://github.com/redis/redis/pull/13338) | yes | 9.4 s |
-| Valkey 8.0.1 | after FUNCTION RESTORE ... REPLACE with the same library, INFO says that functions use less memory than before | `functionsLibCtxClear`, functions.c:174 | [`functionsLibCtxClear`](https://github.com/valkey-io/valkey/pull/1255) | yes | 29.6 s |
-| Mosquitto 2.1.4 | a client that got 20 queued messages of QoS 0 never gets a message of QoS 1 again: its send quota is used up | `db__message_dequeue_first`, database.c:411 | [`db__message_dequeue_first`](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706) | yes | 27.2 s |
-| memcached 1.5.22 | stats counts every connection that was accepted as rejected | `drive_machine`, memcached.c:6732 | [`drive_machine`](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb) | yes | 9.2 s |
-| beanstalkd 1.4.6 | a job that is put with 0 seconds to run should get 1 second; stats-job says 0 | `make_job_with_id`, job.c:144 | [`dispatch_cmd`](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c) | no, in the call chain | 8.3 s |
-| memcached 1.4.33 | cache_memlimit 5000 is answered OK, and the limit is 904 MB | `do_slabs_adjust_mem_limit`, slabs.c:605 | [`process_memlimit_command`](https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e) | no, in the call chain | 8.4 s |
-| Redis 7.2.4 | a client that waits at most 5 seconds for news waits 8, because a message that is not for it starts its time anew | `blockForKeys`, blocked.c:373 | [`blockForKeys`](https://github.com/redis/redis/pull/13004) | yes | 9.6 s |
-| Redis 4.0.14 | after one EXEC with two commands in it, INFO says that EXEC was called three times | `call`, server.c:2263 | [`call`](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | yes | 8.5 s |
-| Mosquitto 2.0.16 | the broker tells a client that it may have 20 unfinished messages, and keeps a limit of 1 | `context__init`, context.c:86 | [`context__init`](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | yes | 8.1 s |
+| Redis 6.2.6 | DECRBY x -9223372036854775808 on a key that holds 100000 is answered with a number far below zero | `incrDecrCommand`, t_string.c:600 | [`decrbyCommand`](https://github.com/redis/redis/pull/9577) | no, in the call chain | 11.6 s |
+| Redis 7.2.6 | after an entry was deleted from a stream, XINFO GROUPS says that 3 entries are left to read; 2 are | `streamReplyWithRange`, t_stream.c:1708 | [`streamReplyWithRange`](https://github.com/redis/redis/pull/13338) | yes | 13.5 s |
+| Valkey 8.0.1 | after FUNCTION RESTORE ... REPLACE with the same library, INFO says that functions use less memory than before | `functionsLibCtxClear`, functions.c:174 | [`functionsLibCtxClear`](https://github.com/valkey-io/valkey/pull/1255) | yes | 42.4 s |
+| Mosquitto 2.1.4 | a client that got 20 queued messages of QoS 0 never gets a message of QoS 1 again: its send quota is used up | `db__message_dequeue_first`, database.c:411 | [`db__message_dequeue_first`](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706) | yes | 36.3 s |
+| memcached 1.5.22 | stats counts every connection that was accepted as rejected | `drive_machine`, memcached.c:6732 | [`drive_machine`](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb) | yes | 12.6 s |
+| beanstalkd 1.4.6 | a job that is put with 0 seconds to run should get 1 second; stats-job says 0 | `make_job_with_id`, job.c:144 | [`dispatch_cmd`](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c) | no, in the call chain | 10.7 s |
+| memcached 1.4.33 | cache_memlimit 5000 is answered OK, and the limit is 904 MB | `do_slabs_adjust_mem_limit`, slabs.c:605 | [`process_memlimit_command`](https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e) | no, in the call chain | 11.8 s |
+| Redis 7.2.4 | a client that waits at most 5 seconds for news waits 8, because a message that is not for it starts its time anew | `blockForKeys`, blocked.c:373 | [`blockForKeys`](https://github.com/redis/redis/pull/13004) | yes | 13.1 s |
+| Redis 4.0.14 | after one EXEC with two commands in it, INFO says that EXEC was called three times | `call`, server.c:2263 | [`call`](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | yes | 11.2 s |
+| Mosquitto 2.0.16 | the broker tells a client that it may have 20 unfinished messages, and keeps a limit of 1 | `context__init`, context.c:86 | [`context__init`](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | yes | 10.8 s |
 
 It named the line that wrote the wrong value in 10 of 10. In 7 of 10 that line is in a function that the public fix changed; in the others the fix is further up, in the
-call chain that is printed with the line.
+call chain that is printed with the line. Build c911ee2 named the same ten lines on the AWS machine and virtax 0.1.19, after 8.1 to 29.6 seconds (`results/unseen/sixth.txt`, `results/fresh/fifth.txt`).
 
 ### Every run of these ten, first tries too
 
@@ -227,7 +274,7 @@ The second run, build 573b8b4 (`results/fixes/second.txt`):
 
 With the fix: right: 10, wrong: 0, cannot tell: 0; with no fix: right: 9, wrong: 0, cannot tell: 1.
 
-With the current version (`results/fixes/third.txt`):
+The third run, build c911ee2 (`results/fixes/third.txt`):
 
 |  | server and fix | the old build's number | with the public fix | answer | the old build's number, asked again | the old build, given as a fix | answer |
 |---|---|---|---|---|---|---|---|
@@ -245,6 +292,24 @@ With the current version (`results/fixes/third.txt`):
 With the fix: right: 8, wrong: 0, cannot tell: 2; with no fix: right: 8, wrong: 0, cannot tell: 2. In 14 the old build did not go wrong again in one of its copies. In 12 the replay differed from the real server in two words, so whodunit
 named no line and nothing was tried: memcached has a thread that moves items from one list to another, and another one that reads without the item's lock which list it is in, and that order
 is not recorded. Twelve more recordings of 12 gave the right line ([output](../results/unseen/twelve.txt)). [fixes/](../fixes/README.md) has the details.
+
+With the current version, on virtax 0.1.24 and a boxd machine (`results/fixes/fourth.txt`):
+
+|  | server and fix | the old build's number | with the public fix | answer | the old build's number, asked again | the old build, given as a fix | answer |
+|---|---|---|---|---|---|---|---|
+| 7 | [Redis 6.2.6](https://github.com/redis/redis/pull/9577) | -9223372036854675808 | 100000 | right | -9223372036854675808 | -9223372036854675808 | right |
+| 8 | [Redis 7.2.6](https://github.com/redis/redis/pull/13338) | 2 | -1 | right | 2 | 2 | right |
+| 10 | [Valkey 8.0.1](https://github.com/valkey-io/valkey/pull/1255) | 0 | 240 | right | 0 | 0 | right |
+| 11 | [Mosquitto 2.1.4](https://github.com/eclipse-mosquitto/mosquitto/commit/e538da4727d1ed98bc70ad5b3758262f7f538706) | 0 | 19 | right | 0 | 0 | right |
+| 12 | [memcached 1.5.22](https://github.com/memcached/memcached/commit/d5b1c3f5f8abc2f51ed493e5a41826d510f95cbb) | 15 | 0 | right | 15 | 15 | right |
+| 14 | [beanstalkd 1.4.6](https://github.com/beanstalkd/beanstalkd/commit/69c691b550dd34559674a733e3ed250a46181d5c) | 60000000 | - | cannot tell | 60000000 | - | cannot tell |
+| 15 | [memcached 1.4.33](https://github.com/memcached/memcached/commit/14595cce05304c611e160042c7c5d11f84ff150e) | 947912704 | 5242880000 | right | 947912704 | 947912704 | right |
+| 16 | [Redis 7.2.4](https://github.com/redis/redis/pull/13004) | 1798458113643; 1798458113644 | 1798458110643 | right | 1798458113644 | 1798458113644; 1798458113643 | right |
+| 17 | [Redis 4.0.14](https://github.com/redis/redis/commit/d6aeca862cb8a90adb0bf49ff2a002f81606d7e4) | 3 | 1 | right | 3 | 3 | right |
+| 18 | [Mosquitto 2.0.16](https://github.com/eclipse-mosquitto/mosquitto/commit/28d96d8ebca9f6bdb7f272f1095760953e62d828) | 1 | 20 | right | 1 | 1 | right |
+
+With the fix: right: 9, wrong: 0, cannot tell: 1; with no fix: right: 9, wrong: 0, cannot tell: 1. In 14 the old build did not go wrong again in one of its copies, as before. **All four runs together:** with the fix 36 of 40 right,
+none wrong, 4 "cannot tell"; with no fix the same.
 
 The numbers: in 8, -1 is how Redis marks "not known", and XINFO then shows none instead of a wrong one. 14 counts microseconds, and the fix, written for a later version, gives the job 1,000
 seconds. 16 is a time of day in milliseconds, with the fix 3 seconds earlier; there the question was whether it is more than 7 seconds after the client began to wait for 5.
@@ -271,7 +336,19 @@ time is for one run; in 3, 4 and 6 it is told to run forwards to the condition, 
 ## Does a copy end as the real server did?
 
 Redis 8.0.2, four clients at once, with connections that come and go. A window is the time between two snapshots; it counts as the same if
-every reply byte and every word of the server's writable memory are.
+every reply byte and every word of the server's writable memory are. With the current version, on virtax 0.1.24 and a boxd machine (`results/windows-1fb81cc.txt`):
+
+| 4,800 requests a second | the same | packets in the longest | keys expired |
+|---|---|---|---|
+| a minute, unchanged | 59 of 59 | 10,237 |  |
+| the minute again, one byte of one request changed in each | 1 of 59 | 10,237 |  |
+| half a minute with keys that expire | 29 of 29 | 10,982 | 4026 |
+| 150 seconds, a snapshot every half minute | 4 of 4 | 162,195 |  |
+
+For the second row one byte of one SET request was changed in every window, and whodunit noticed it in 58 of 59. In the last one three later requests SET the same key again before the next snapshot, so
+there was nothing left of the changed byte: that copy did end as the real server did.
+
+With build c911ee2 on the AWS machine and virtax 0.1.19, where after 30 snapshots only the first of them stayed (`results/windows-c911ee2.txt`):
 
 | 4,800 requests a second | the same | packets in the longest | keys expired |
 |---|---|---|---|
@@ -280,8 +357,7 @@ every reply byte and every word of the server's writable memory are.
 | half a minute with keys that expire | 29 of 29 | 16,095 | 4093 |
 | 150 seconds, so with old snapshots thinned out | 32 of 32 | 166,573 |  |
 
-After 30 snapshots only the first of them stays, so the longest windows are half a minute. For the second row one byte of one SET request was
-changed in every window, and whodunit noticed it in all 30.
+There whodunit noticed the changed byte in all 30.
 
 Higher rates, 50 connections, the first eight windows of each recording, build ae76895:
 
@@ -317,9 +393,9 @@ moments.
 | ae76895 | 3 of 3 | 16.5 s, 16.5 s, 16.5 s | 25.6 s |
 | 47c109a | 1 of 1 | 16.9 s | - |
 
-`make demo` does this once and removes everything again ([output](../results/demo-c911ee2.txt), 158 seconds with the machine): it asks, tries a build in which one line is
-fixed, changes one byte of the recording and asks again. So it ran on GitHub's free runners, with virtax on the runner itself, on four kinds of Intel and AMD processors: the right line, the
-right request and then `not proven`, each of the eleven times that whodunit ran there ([output of the last one](../results/public-run.txt), [workflow](../.github/workflows/demo.yml)).
+`make demo` does this once and removes everything again ([output](../results/demo-1fb81cc.txt), 163 seconds with the machine): it asks, tries a build in which one line is
+fixed, changes one byte of the recording and asks again. So it ran on GitHub's free runners, with virtax on the runner itself, on five kinds of Intel and AMD processors: the right line, the
+right request and then `not proven`, each of the fourteen times that whodunit ran there ([output of the last one](../results/public-run.txt), [workflow](../.github/workflows/demo.yml)).
 
 ## rr and Undo
 

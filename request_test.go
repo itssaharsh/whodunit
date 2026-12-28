@@ -173,7 +173,7 @@ int main(void) {
 		t.Fatal(err)
 	}
 	s, c := start(modeFreeze)
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(time.Second) // until it has started, on a busy machine too
 	s.again(t, was)
 	atomic.StoreUint32(&s.mode, modeReplay)
 	ended := make(chan error, 1)

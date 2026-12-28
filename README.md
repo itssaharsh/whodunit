@@ -5,8 +5,8 @@ went wrong and shows you the line of code that wrote it, and the request that li
 
 You start a C or C++ server under whodunit, on Linux, and let it work. When something looks wrong, you ask.
 [Watch it: 2 minutes 16](https://youtu.be/Cqrkp6yRE8Q), or
-[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/51680526251): it names the line and the request, shows that a one-line fix helps,
-and after one byte of the recording was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own server.
+[see it run on virtax, on one of GitHub's free runners](https://github.com/itssaharsh/whodunit/actions/runs/52286542502): it names the line and the request, shows that a one-line fix helps,
+and after one byte of the recording was changed it says `not proven` ([all of its output](results/public-run.txt)). That is a small run; the numbers here come from our own machines.
 
 ## Ten minutes under load
 
@@ -16,32 +16,33 @@ help: 85 lines in 19 files write that number, and here they do it about 18,000 t
 
 ```
 $ whodunit ask -without 'server.dirty > 1000000000'
-server.dirty is 1010735115 (8 bytes at 0x...) at the last snapshot, 00:27:03.098
-server.dirty > 1000000000 was true from some moment between 00:18:32.778 and 00:19:02.800 (11 copies, 8.6 s)
-a copy that stopped 29 times in between ended as the real machine did ...
-server.dirty > 1000000000 was true from some moment between 00:18:37.394 and 00:18:38.396
+server.dirty is 1010731382 (8 bytes at 0x...) at the last snapshot, 10:28:43.255
+server.dirty > 1000000000 was true from some moment between 10:20:17.890 and 10:20:18.891 (19 copies, 42.2 s)
 ...
-server.dirty was set to 1001692085 by spopWithCountCommand at t_set.c:432
+server.dirty was set to 1001692589 by spopWithCountCommand at t_set.c:432
     #0  spopWithCountCommand (c=...) at t_set.c:432
     #1  0x... in call (c=...) at server.c:3354
     ...
-that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:41586, sent at 00:18:37.554
-checked: 3 of 3 replays ended as that copy stood there: the same replies and the same writable memory, word for word; 59.2 s in all
+that thread was working on: "SPOP colours 1000000000\r\n" from 10.9.0.1:43810, sent at 10:20:18.024
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 64.6 s in all
 ...
-one more copy got the same packets without the 7 of 10.9.0.1:41586 and ran by itself: at its end server.dirty is 1709909
+one more copy got the same packets without the 7 of 10.9.0.1:43810 and ran by itself: at its end server.dirty is 1710336
 so without that client it is not so
 ```
 
-The line, the command, the client. (`...` marks where we shortened the output.) We recorded these ten minutes five times:
+The line, the command, the client. (`...` marks where we shortened the output.) In this run the answer took 64.6 seconds. Five recordings of these ten minutes:
 
 | five recordings of ten minutes, the current version | |
 |---|---|
 | the right line, `spopWithCountCommand`, t_set.c:432 | **5 of 5** |
 | the right request of the right client | **5 of 5** |
 | words of memory in which a copy differed from the real server | **0** |
-| `server.dirty` in a copy without that client | 1,702,619 to 1,711,984, and not above 1,000,000,000 |
-| requests Redis answered while it was recorded | 19,988 to 19,995 a second |
-| the answer came after | 58 to 62 s |
+| `server.dirty` in a copy without that client | 1,707,786 to 1,710,336, and not above 1,000,000,000 |
+| requests Redis answered while it was recorded | 19,986 to 20,000 a second |
+| the answer came after | 64.6, 76.2, 80.9, 115.2 and 128.2 s, so 80.9 s in the middle |
+
+In the two slowest the disk ran short, so old snapshots were thinned out. Five more recordings gave the same line and request: two on this machine while its virtax was still being upgraded, after 110.2 and 129.9
+seconds, and three on another machine, with 8 processors, after 37.4, 39.5 and 39.8 seconds at 15,242 to 16,150 requests a second. [Every recording](docs/measurements.md#ten-minutes-at-20000-requests-a-second)
 
 The last copy is the counter-check: it got the same packets without that client's, and there the number does not jump. This is
 [a real mistake](https://github.com/redis/redis/pull/8140), long fixed, and one of the six that we built whodunit on.
@@ -50,13 +51,22 @@ The last copy is the counter-check: it got the same packets without that client'
 
 The server runs in a small virtual machine of [virtax](https://virtax.dev). Every second whodunit has virtax take a snapshot of it
 while it works, and in between it writes down each network packet. When you ask, it starts copies from the snapshots and finds the two between which the
-number went wrong. They are a second apart; those of long ago are thinned out to one for every half minute, and there one copy first plays that half minute and
-finds the second in it. Then whodunit plays the packets of that second into a copy again, and stops at the instruction that writes the number.
+number went wrong. They are a second apart. (When virtax's storage runs short, the oldest are thinned out to one for every half minute; there one copy first
+plays that half minute and finds the second in it.) Then whodunit plays the packets of that second into a copy again, and stops at the instruction that writes the number.
+
+| virtax gives | whodunit makes of it |
+|---|---|
+| a snapshot of a machine that goes on running, memory and disk | a place to go back to in every second, while Redis answers 20,000 requests a second |
+| a new machine from any snapshot | in the run above 19 copies found the second in ten minutes in which the number went wrong |
+| the same snapshot as often as you like | the second that counts is played three times, and once more without the client that did it |
+| the memory in a snapshot, as it was | the answer sheet: a copy must end with the same writable memory, word for word |
+| a network of its own for each group of machines | the copies get the recorded packets, and what they say reaches nobody |
 
 The real snapshots are the answer sheet: a copy must arrive at the next one with the same replies and the same writable memory as the real
 server, word for word. And the second that counts is played three times, each time with the same end. Only then does whodunit name a
-line; otherwise it says "not proven". We tested that check with Redis 8.0.2 at 4,800 requests a second: 91 of 91 stretches between two
-snapshots ended the same, up to 166,573 packets long, and when we changed one byte of one request in each of 30, it noticed all 30. [Step by step](docs/how.md)
+line; otherwise it says "not proven". We tested that check with Redis 8.0.2 at 4,800 requests a second: 92 of 92 stretches between two
+snapshots ended the same, up to 162,195 packets long. When we changed one byte of one request in each of 59, it noticed 58; in the last one that key was written anew before the next
+snapshot, so nothing of the byte was left. [Step by step](docs/how.md)
 
 ## Ten old mistakes in released servers
 
@@ -72,36 +82,28 @@ public and all with a public fix, each recorded for 24 seconds and asked about o
 | beanstalkd 1.4.6 | 1 | 1 | 0 |
 | **together** | **10** | **10** | **7** |
 
-In the other three the function that the fix changed is in the call chain, which whodunit prints with the line. An answer came after 8 to 30
+In the other three the function that the fix changed is in the call chain, which whodunit prints with the line. An answer came after 11 to 42
 seconds. whodunit has learned from some of these since it first met them; every run, the first tries too, is in
 [docs/measurements.md](docs/measurements.md#ten-old-mistakes-in-released-servers).
 
 ## Does the fix help?
 
 With the line and the request in hand you write a fix. `-try` gives your build the very packets that spoiled the number. Here it is Redis 6.0.9 with
-[the public fix](https://github.com/redis/redis/pull/8140) put in, after one of the ten-minute recordings above:
+[the public fix](https://github.com/redis/redis/pull/8140) put in, after the ten-minute recording above:
 
 ```
 $ whodunit ask -without -try ./redis-fixed 'server.dirty > 1000000000'
 ...
-for each of 3 runs two more copies start the server anew at 22:56:23.403 and get all 1919328 packets up to 22:57:59.463, at the pace of then
-run 1: with the old build it is 1001702474
-run 1: with ./redis-fixed it is 1702982
+for each of 3 runs two more copies start the server anew at 10:18:42.747 and get all 1929121 packets up to 10:20:18.891, at the pace of then
+run 1: with the old build it is 1001710344
+run 1: with ./redis-fixed it is 1710350
 ...
 so with ./redis-fixed it is not so
 ```
 
 The old build, started in the same way, is the control: if it does not go wrong again in each of three runs, whodunit says that nothing can be said. We asked this
-about the ten mistakes above, with their public fixes and with the old build given as if it were one. The list and the rule were [committed before the first run](fixes/README.md):
-
-| ten recordings in each run, two questions about each | right | wrong | cannot tell |
-|---|---|---|---|
-| the build with the public fix, first run, each build started once | 9 | 0 | 1 |
-| the build with the public fix, second run, each build started three times | 10 | 0 | 0 |
-| the build with the public fix, third run, the current version | 8 | 0 | 2 |
-| the old build given as a fix, first run, each build started once | 10 | 0 | 0 |
-| the old build given as a fix, second run, each build started three times | 9 | 0 | 1 |
-| the old build given as a fix, third run, the current version | 8 | 0 | 2 |
+about the ten mistakes above, with their public fixes, in four runs: 36 of 40 right, none wrong, 4 "cannot tell". The list and the rule were
+[committed before the first run](fixes/README.md), and [every run is in docs/measurements.md](docs/measurements.md#does-the-fix-help).
 
 ## Speed
 
@@ -113,7 +115,7 @@ about the ten mistakes above, with their public fixes and with the old build giv
 | rr 5.10.0 on the host itself | 7,133 | 7,189 |
 | nothing recording | 102,459 | 111,545 |
 
-That is Redis with `redis-benchmark` flat out over 50 connections, median of three runs. [rr](https://rr-project.org) is the well-known recorder for
+That is Redis with `redis-benchmark` flat out over 50 connections, median of three runs, on virtax 0.1.19. [rr](https://rr-project.org) is the well-known recorder for
 one program. On the same machine Redis does 30 times as many SETs and 24 times as many GETs under whodunit, and virtax takes a snapshot of it each second. That
 machine is a virtual machine inside a virtual machine, which slows rr down, so its number on the host itself stands beside it. In
 the ten minutes above rr let 1,407 requests a second through, and whodunit the full 20,000.
@@ -122,7 +124,8 @@ the ten minutes above rr let 1,407 requests a second through, and whodunit the f
 ## Try it
 
 You need a Linux server on x86-64 with virtax on it ([one server is enough](https://docs.virtax.dev/setup/one-server)), and there
-git, Go 1.26, gcc, make, jq and python3.
+git, Go 1.26, gcc, make, jq and python3. This version was run on virtax 0.1.24, the earlier ones on 0.1.19; each number in
+[docs/measurements.md](docs/measurements.md) stands with the release it was measured on.
 
 ```
 git clone https://github.com/itssaharsh/whodunit && cd whodunit && make demo
@@ -179,8 +182,9 @@ one processor and a guest kernel of its own that make each run repeatable. [Resp
 [TCPCopy](https://github.com/session-replay-tools/tcpcopy) and [GoReplay](https://github.com/probelabs/goreplay) send the traffic of one server to another version of it. `-try` asks both builds
 for the variable inside.
 
-What we have not seen elsewhere: whodunit does not need a machine that is repeatable. The server runs at speed on two processors of an ordinary
-hypervisor, which can promise nothing about a replay. A real snapshot, taken during the run, proves the replay or throws it away.
+What we have not seen elsewhere is this: whodunit gives a copy the recorded traffic packet by packet, compares the copy's writable memory word for word with a
+real snapshot from the run, and answers with a line of code. So the machine need not be repeatable. The server runs at speed on two processors of an ordinary
+hypervisor, which can promise nothing about a replay; the real snapshot proves the replay or throws it away.
 
 ## More
 

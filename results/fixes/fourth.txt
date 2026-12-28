@@ -1,0 +1,731 @@
+whodunit 1fb81cc4ca06, virtax 0.1.24, 2026-12-28 11:14:24 UTC
+== case 7: Redis 6.2.6, seed 7011
+set off at 11:14:35
+> SET x 100000
+   b'+OK'
+> DECRBY x -9223372036854775808
+   -9223372036854675808
+> GET x
+   b'-9223372036854675808'
+SYMPTOM: 100000 minus a negative number gave -9223372036854675808 (expected: larger than 100000, or an overflow error)
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9931 packets in, 9917 out, 4.7 MB of log
+the server heard nothing for 38 ms at a snapshot (median), 51 ms at worst
+$ whodunit ask -try ./with-the-fix '*(long *)&((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht[0].table[0] | (unsigned long)server.db[0].dict->ht[0].table[1] | (unsigned long)server.db[0].dict->ht[0].table[2] | (unsigned long)server.db[0].dict->ht[0].table[3]))->v.val)->ptr'
+*(long *)&((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht[0].table[0] | (unsigned long)server.db[0].dict->ht[0].table[1] | (unsigned long)server.db[0].dict->ht[0].table[2] | (unsigned long)server.db[0].dict->ht[0].table[3]))->v.val)->ptr is -9223372036854675808 (8 bytes at 0x55b131ccb468) at the last snapshot, 11:14:46.299
+it was -9223372036854675808 from some moment between 11:14:35.288 and 11:14:36.288 (9 copies, 5.6 s)
+replay 1: incrDecrCommand at t_string.c:600; 507 packets, 1 new connections, 0 forced, replies 20962 of 20962 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+replay 2: incrDecrCommand at t_string.c:600; 507 packets, 1 new connections, 0 forced, replies 20962 of 20962 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+replay 3: incrDecrCommand at t_string.c:600; 507 packets, 1 new connections, 0 forced, replies 20962 of 20962 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+
+*(long *)&((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht[0].table[0] | (unsigned long)server.db[0].dict->ht[0].table[1] | (unsigned long)server.db[0].dict->ht[0].table[2] | (unsigned long)server.db[0].dict->ht[0].table[3]))->v.val)->ptr was set to -9223372036854675808 by incrDecrCommand at t_string.c:600
+    #0  0x000055b107cd8081 in incrDecrCommand (c=c@entry=0x55b131cbee70, incr=-9223372036854775808) at t_string.c:600
+    #1  0x000055b107cd8150 in decrbyCommand (c=0x55b131cbee70) at t_string.c:636
+    #2  0x000055b107ca5051 in call (c=c@entry=0x55b131cbee70, flags=flags@entry=15) at server.c:3721
+    #3  0x000055b107ca6ef4 in processCommand (c=c@entry=0x55b131cbee70) at server.c:4241
+    #4  0x000055b107cba203 in processCommandAndResetClient (c=0x55b131cbee70) at networking.c:2039
+    #5  processInputBuffer (c=0x55b131cbee70) at networking.c:2140
+    #6  0x000055b107d517f2 in callHandler (conn=0x55b131c880b0, handler=<optimized out>) at /root/unseen/redis-6.2.6/src/connhelpers.h:79
+    #7  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x55b131c880b0, mask=<optimized out>) at connection.c:295
+that thread was working on: "*3\r\n$6\r\nDECRBY\r\n$1\r\nx\r\n$20\r\n-9223372036854775808\r\n" from 10.9.0.1:45006, sent at 11:14:35.415
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  22432 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 180 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:14:25.282 and get all 5363 packets up to 11:14:36.288, at the pace of then
+run 1: with the old build it is -9223372036854675808
+run 1: with ./with-the-fix it is 100000
+run 2: with the old build it is -9223372036854675808
+run 2: with ./with-the-fix it is 100000
+run 3: with the old build it is -9223372036854675808
+run 3: with ./with-the-fix it is 100000
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it '*(long *)&((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht[0].table[0] | (unsigned long)server.db[0].dict->ht[0].table[1] | (unsigned long)server.db[0].dict->ht[0].table[2] | (unsigned long)server.db[0].dict->ht[0].table[3]))->v.val)->ptr'
+*(long *)&((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht[0].table[0] | (unsigned long)server.db[0].dict->ht[0].table[1] | (unsigned long)server.db[0].dict->ht[0].table[2] | (unsigned long)server.db[0].dict->ht[0].table[3]))->v.val)->ptr is -9223372036854675808 (8 bytes at 0x55b131ccb468) at the last snapshot, 11:14:46.299
+it was -9223372036854675808 from some moment between 11:14:35.288 and 11:14:36.288 (9 copies, 5.2 s)
+replay 1: incrDecrCommand at t_string.c:600; 507 packets, 1 new connections, 0 forced, replies 20962 of 20962 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+replay 2: incrDecrCommand at t_string.c:600; 507 packets, 1 new connections, 0 forced, replies 20962 of 20962 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+replay 3: incrDecrCommand at t_string.c:600; 507 packets, 1 new connections, 0 forced, replies 20962 of 20962 bytes the same, 0.2 s; 1.4 MB of memory, 0 words differ
+
+*(long *)&((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht[0].table[0] | (unsigned long)server.db[0].dict->ht[0].table[1] | (unsigned long)server.db[0].dict->ht[0].table[2] | (unsigned long)server.db[0].dict->ht[0].table[3]))->v.val)->ptr was set to -9223372036854675808 by incrDecrCommand at t_string.c:600
+    #0  0x000055b107cd8081 in incrDecrCommand (c=c@entry=0x55b131cbee70, incr=-9223372036854775808) at t_string.c:600
+    #1  0x000055b107cd8150 in decrbyCommand (c=0x55b131cbee70) at t_string.c:636
+    #2  0x000055b107ca5051 in call (c=c@entry=0x55b131cbee70, flags=flags@entry=15) at server.c:3721
+    #3  0x000055b107ca6ef4 in processCommand (c=c@entry=0x55b131cbee70) at server.c:4241
+    #4  0x000055b107cba203 in processCommandAndResetClient (c=0x55b131cbee70) at networking.c:2039
+    #5  processInputBuffer (c=0x55b131cbee70) at networking.c:2140
+    #6  0x000055b107d517f2 in callHandler (conn=0x55b131c880b0, handler=<optimized out>) at /root/unseen/redis-6.2.6/src/connhelpers.h:79
+    #7  connSocketEventHandler (el=<optimized out>, fd=<optimized out>, clientData=0x55b131c880b0, mask=<optimized out>) at connection.c:295
+that thread was working on: "*3\r\n$6\r\nDECRBY\r\n$1\r\nx\r\n$20\r\n-9223372036854775808\r\n" from 10.9.0.1:45006, sent at 11:14:35.415
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.6 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  22432 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 180 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:14:25.282 and get all 5363 packets up to 11:14:36.288, at the pace of then
+run 1: with the old build it is -9223372036854675808
+run 1: with ./without-it it is -9223372036854675808
+run 2: with the old build it is -9223372036854675808
+run 2: with ./without-it it is -9223372036854675808
+run 3: with the old build it is -9223372036854675808
+run 3: with ./without-it it is -9223372036854675808
+so with ./without-it it is the same
+== case 8: Redis 7.2.6, seed 8022
+set off at 11:18:32
+> XADD s 1-0 f v
+   b'1-0'
+> XADD s 2-0 f v
+   b'2-0'
+> XADD s 3-0 f v
+   b'3-0'
+> XADD s 4-0 f v
+   b'4-0'
+> XADD s 5-0 f v
+   b'5-0'
+> XGROUP CREATE s g 0
+   b'+OK'
+> XREADGROUP GROUP g c COUNT 1 STREAMS s >
+   [[b's', [[b'1-0', [b'f', b'v']]]]]
+> XDEL s 2-0
+   1
+> XREADGROUP GROUP g c COUNT 1 STREAMS s >
+   [[b's', [[b'3-0', [b'f', b'v']]]]]
+> XINFO GROUPS s
+   [[b'name', b'g', b'consumers', 1, b'pending', 2, b'last-delivered-id', b'3-0', b'entries-read', 2, b'lag', 3]]
+> XRANGE s (3-0 +
+   [[b'4-0', [b'f', b'v']], [b'5-0', [b'f', b'v']]]
+SYMPTOM: entries-read 2, lag 3, but 2 entries are left to read
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9930 packets in, 9918 out, 5.3 MB of log
+the server heard nothing for 37 ms at a snapshot (median), 53 ms at worst
+$ whodunit ask -try ./with-the-fix '((streamCG *)*(void **)((char *)*(raxNode **)((char *)((stream *)((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht_table[0][0] | (unsigned long)server.db[0].dict->ht_table[0][1] | (unsigned long)server.db[0].dict->ht_table[0][2] | (unsigned long)server.db[0].dict->ht_table[0][3]))->val)->ptr)->cgroups->head + 8) + 8))->entries_read'
+((streamCG *)*(void **)((char *)*(raxNode **)((char *)((stream *)((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht_table[0][0] | (unsigned long)server.db[0].dict->ht_table[0][1] | (unsigned long)server.db[0].dict->ht_table[0][2] | (unsigned long)server.db[0].dict->ht_table[0][3]))->val)->ptr)->cgroups->head + 8) + 8))->entries_read is 2 (8 bytes at 0x55b24ebb46c0) at the last snapshot, 11:18:43.787
+it was 2 from some moment between 11:18:32.784 and 11:18:33.781 (9 copies, 5.7 s)
+replay 1: streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708; 515 packets, 1 new connections, 0 forced, replies 25124 of 25124 bytes the same, 0.6 s; 1.9 MB of memory, 0 words differ
+replay 2: streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708; 515 packets, 1 new connections, 0 forced, replies 25124 of 25124 bytes the same, 0.6 s; 1.9 MB of memory, 0 words differ
+replay 3: streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708; 515 packets, 1 new connections, 0 forced, replies 25124 of 25124 bytes the same, 0.6 s; 1.9 MB of memory, 0 words differ
+
+((streamCG *)*(void **)((char *)*(raxNode **)((char *)((stream *)((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht_table[0][0] | (unsigned long)server.db[0].dict->ht_table[0][1] | (unsigned long)server.db[0].dict->ht_table[0][2] | (unsigned long)server.db[0].dict->ht_table[0][3]))->val)->ptr)->cgroups->head + 8) + 8))->entries_read was set to 2 by streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708
+    #0  streamReplyWithRange (c=c@entry=0x55b24ecd38f0, s=s@entry=0x55b24ec992d0, start=start@entry=0x7ffd4b2aa5c0, end=end@entry=0x0, count=count@entry=1, rev=rev@entry=0, group=0x55b24ebb46b0, consumer=0x55b24ece9140, flags=0, spi=0x7ffd4b2aa5b0) at /root/unseen/redis-7.2.6/src/t_stream.c:1708
+    #1  0x000055b24cd6d8e0 in xreadCommand (c=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/t_stream.c:2392
+    #2  0x000055b24cc8a22d in call (c=c@entry=0x55b24ecd38f0, flags=flags@entry=3) at /root/unseen/redis-7.2.6/src/server.c:3524
+    #3  0x000055b24cc8af7c in processCommand (c=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/server.c:4168
+    #4  0x000055b24cca58c0 in processCommandAndResetClient (c=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/networking.c:2466
+    #5  processInputBuffer (c=c@entry=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/networking.c:2574
+    #6  0x000055b24cca5df8 in readQueryFromClient (conn=<optimized out>) at /root/unseen/redis-7.2.6/src/networking.c:2713
+    #7  0x000055b24cd7b982 in callHandler (conn=0x55b24ecd38a0, handler=<optimized out>) at /root/unseen/redis-7.2.6/src/connhelpers.h:79
+that thread was working on: "*9\r\n$10\r\nXREADGROUP\r\n$5\r\nGROUP\r\n$1\r\ng\r\n$1\r\nc\r\n$5\r\nCOUNT\r\n$1\r\n1\r\n$7\r\nSTREAMS\r\n$1\r\ns\r\n$1\r\n>\r\n" from 10.9.0.1:40192, sent at 11:18:32.898
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 13.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  29312 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 186 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:18:22.778 and get all 5383 packets up to 11:18:33.781, at the pace of then
+run 1: with the old build it is 2
+run 1: with ./with-the-fix it is -1
+run 2: with the old build it is 2
+run 2: with ./with-the-fix it is -1
+run 3: with the old build it is 2
+run 3: with ./with-the-fix it is -1
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it '((streamCG *)*(void **)((char *)*(raxNode **)((char *)((stream *)((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht_table[0][0] | (unsigned long)server.db[0].dict->ht_table[0][1] | (unsigned long)server.db[0].dict->ht_table[0][2] | (unsigned long)server.db[0].dict->ht_table[0][3]))->val)->ptr)->cgroups->head + 8) + 8))->entries_read'
+((streamCG *)*(void **)((char *)*(raxNode **)((char *)((stream *)((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht_table[0][0] | (unsigned long)server.db[0].dict->ht_table[0][1] | (unsigned long)server.db[0].dict->ht_table[0][2] | (unsigned long)server.db[0].dict->ht_table[0][3]))->val)->ptr)->cgroups->head + 8) + 8))->entries_read is 2 (8 bytes at 0x55b24ebb46c0) at the last snapshot, 11:18:43.787
+it was 2 from some moment between 11:18:32.784 and 11:18:33.781 (9 copies, 5.6 s)
+replay 1: streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708; 515 packets, 1 new connections, 0 forced, replies 25124 of 25124 bytes the same, 0.6 s; 1.9 MB of memory, 0 words differ
+replay 2: streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708; 515 packets, 1 new connections, 0 forced, replies 25124 of 25124 bytes the same, 0.6 s; 1.9 MB of memory, 0 words differ
+replay 3: streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708; 515 packets, 1 new connections, 0 forced, replies 25124 of 25124 bytes the same, 0.6 s; 1.9 MB of memory, 0 words differ
+
+((streamCG *)*(void **)((char *)*(raxNode **)((char *)((stream *)((robj *)((dictEntry *)((unsigned long)server.db[0].dict->ht_table[0][0] | (unsigned long)server.db[0].dict->ht_table[0][1] | (unsigned long)server.db[0].dict->ht_table[0][2] | (unsigned long)server.db[0].dict->ht_table[0][3]))->val)->ptr)->cgroups->head + 8) + 8))->entries_read was set to 2 by streamReplyWithRange at /root/unseen/redis-7.2.6/src/t_stream.c:1708
+    #0  streamReplyWithRange (c=c@entry=0x55b24ecd38f0, s=s@entry=0x55b24ec992d0, start=start@entry=0x7ffd4b2aa5c0, end=end@entry=0x0, count=count@entry=1, rev=rev@entry=0, group=0x55b24ebb46b0, consumer=0x55b24ece9140, flags=0, spi=0x7ffd4b2aa5b0) at /root/unseen/redis-7.2.6/src/t_stream.c:1708
+    #1  0x000055b24cd6d8e0 in xreadCommand (c=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/t_stream.c:2392
+    #2  0x000055b24cc8a22d in call (c=c@entry=0x55b24ecd38f0, flags=flags@entry=3) at /root/unseen/redis-7.2.6/src/server.c:3524
+    #3  0x000055b24cc8af7c in processCommand (c=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/server.c:4168
+    #4  0x000055b24cca58c0 in processCommandAndResetClient (c=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/networking.c:2466
+    #5  processInputBuffer (c=c@entry=0x55b24ecd38f0) at /root/unseen/redis-7.2.6/src/networking.c:2574
+    #6  0x000055b24cca5df8 in readQueryFromClient (conn=<optimized out>) at /root/unseen/redis-7.2.6/src/networking.c:2713
+    #7  0x000055b24cd7b982 in callHandler (conn=0x55b24ecd38a0, handler=<optimized out>) at /root/unseen/redis-7.2.6/src/connhelpers.h:79
+that thread was working on: "*9\r\n$10\r\nXREADGROUP\r\n$5\r\nGROUP\r\n$1\r\ng\r\n$1\r\nc\r\n$5\r\nCOUNT\r\n$1\r\n1\r\n$7\r\nSTREAMS\r\n$1\r\ns\r\n$1\r\n>\r\n" from 10.9.0.1:40192, sent at 11:18:32.898
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 13.6 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  29312 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 186 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:18:22.778 and get all 5383 packets up to 11:18:33.781, at the pace of then
+run 1: with the old build it is 2
+run 1: with ./without-it it is 2
+run 2: with the old build it is 2
+run 2: with ./without-it it is 2
+run 3: with the old build it is 2
+run 3: with ./without-it it is 2
+so with ./without-it it is the same
+== case 10: Valkey 8.0.1, seed 10033
+set off at 11:22:36
+> FUNCTION LOAD #!lua name=lib1\nredis.register_function('f1', function(keys, args) return 1 end)
+   b'lib1'
+   {'number_of_functions': '1', 'number_of_libraries': '1', 'used_memory_functions': '512'}
+> FUNCTION DUMP
+   b"\xf5@P#!lua name=lib1\nredis.register_function('f1', function(keys, args) return 1 end)\x0b\x00\xd3lB\xc7\xfb\x99\x9a#"
+> FUNCTION RESTORE \xf5@P#!lua name=lib1\nredis.register_function('f1', function(keys, args) return 1 end)\x0b\x00\xd3lB\xc7\xfb\x99\x9a# REPLACE
+   b'+OK'
+   {'number_of_functions': '1', 'number_of_libraries': '1', 'used_memory_functions': '272'}
+SYMPTOM: used_memory_functions went from 512 to 272 with the same library loaded
+whodunit: the server can call select, getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9934 packets in, 9921 out, 5.3 MB of log
+the server heard nothing for 38 ms at a snapshot (median), 76 ms at worst
+$ whodunit ask -try ./with-the-fix 'curr_functions_lib_ctx->cache_memory'
+curr_functions_lib_ctx->cache_memory is 0 (8 bytes at 0x55780ed11670) at the last snapshot, 11:22:47.127
+it was 0 at the first snapshot too, and at 20 after it: now the time between them is replayed, the newest first
+it was 0 from some moment between 11:22:36.121 and 11:22:37.121 (23 copies, 34.3 s)
+replay 1: functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174; 510 packets, 1 new connections, 0 forced, replies 27487 of 27487 bytes the same, 0.7 s; 1.9 MB of memory, 0 words differ
+replay 2: functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174; 510 packets, 1 new connections, 0 forced, replies 27487 of 27487 bytes the same, 0.7 s; 1.9 MB of memory, 0 words differ
+replay 3: functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174; 510 packets, 1 new connections, 0 forced, replies 27487 of 27487 bytes the same, 0.7 s; 1.9 MB of memory, 0 words differ
+
+curr_functions_lib_ctx->cache_memory was set to 0 by functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174
+    #0  0x00005577e2c0c5af in functionsLibCtxClear (lib_ctx=lib_ctx@entry=0x55780ed8bc80) at /root/unseen/valkey-8.0.1/src/functions.c:174
+    #1  0x00005577e2c0f4e6 in libraryJoin (functions_lib_ctx_dst=<optimized out>, functions_lib_ctx_src=0x55780ed8bc80, replace=1, err=0x7ffca89c7218) at /root/unseen/valkey-8.0.1/src/functions.c:373
+    #2  functionRestoreCommand (c=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/functions.c:774
+    #3  0x00005577e2aed004 in call (c=c@entry=0x55780ed74860, flags=flags@entry=3) at /root/unseen/valkey-8.0.1/src/server.c:3515
+    #4  0x00005577e2aedeb5 in processCommand (c=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/server.c:4149
+    #5  0x00005577e2b0de7c in processCommandAndResetClient (c=c@entry=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/networking.c:2960
+    #6  0x00005577e2b0fdef in processInputBuffer (c=c@entry=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/networking.c:3088
+    #7  0x00005577e2b11122 in readQueryFromClient (conn=<optimized out>) at /root/unseen/valkey-8.0.1/src/networking.c:3193
+that thread was working on: "*4\r\n$8\r\nFUNCTION\r\n$7\r\nRESTORE\r\n$93\r\n\xf5@P#!lua name=lib1\nredis.register_function('f1', function(keys, args) return 1 end)\v" (the first of 144 bytes) from 10.9.0.1:39964, sent at 11:22:36.321
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 42.3 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  208320 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 186 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 14 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:22:26.120 and get all 5334 packets up to 11:22:37.121, at the pace of then
+run 1: with the old build it is 0
+run 1: with ./with-the-fix it is 240
+run 2: with the old build it is 0
+run 2: with ./with-the-fix it is 240
+run 3: with the old build it is 0
+run 3: with ./with-the-fix it is 240
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it 'curr_functions_lib_ctx->cache_memory'
+curr_functions_lib_ctx->cache_memory is 0 (8 bytes at 0x55780ed11670) at the last snapshot, 11:22:47.127
+it was 0 at the first snapshot too, and at 20 after it: now the time between them is replayed, the newest first
+it was 0 from some moment between 11:22:36.121 and 11:22:37.121 (23 copies, 35.5 s)
+replay 1: functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174; 510 packets, 1 new connections, 0 forced, replies 27487 of 27487 bytes the same, 0.8 s; 1.9 MB of memory, 0 words differ
+replay 2: functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174; 510 packets, 1 new connections, 0 forced, replies 27487 of 27487 bytes the same, 0.7 s; 1.9 MB of memory, 0 words differ
+replay 3: functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174; 510 packets, 1 new connections, 0 forced, replies 27487 of 27487 bytes the same, 0.7 s; 1.9 MB of memory, 0 words differ
+
+curr_functions_lib_ctx->cache_memory was set to 0 by functionsLibCtxClear at /root/unseen/valkey-8.0.1/src/functions.c:174
+    #0  0x00005577e2c0c5af in functionsLibCtxClear (lib_ctx=lib_ctx@entry=0x55780ed8bc80) at /root/unseen/valkey-8.0.1/src/functions.c:174
+    #1  0x00005577e2c0f4e6 in libraryJoin (functions_lib_ctx_dst=<optimized out>, functions_lib_ctx_src=0x55780ed8bc80, replace=1, err=0x7ffca89c7218) at /root/unseen/valkey-8.0.1/src/functions.c:373
+    #2  functionRestoreCommand (c=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/functions.c:774
+    #3  0x00005577e2aed004 in call (c=c@entry=0x55780ed74860, flags=flags@entry=3) at /root/unseen/valkey-8.0.1/src/server.c:3515
+    #4  0x00005577e2aedeb5 in processCommand (c=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/server.c:4149
+    #5  0x00005577e2b0de7c in processCommandAndResetClient (c=c@entry=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/networking.c:2960
+    #6  0x00005577e2b0fdef in processInputBuffer (c=c@entry=0x55780ed74860) at /root/unseen/valkey-8.0.1/src/networking.c:3088
+    #7  0x00005577e2b11122 in readQueryFromClient (conn=<optimized out>) at /root/unseen/valkey-8.0.1/src/networking.c:3193
+that thread was working on: "*4\r\n$8\r\nFUNCTION\r\n$7\r\nRESTORE\r\n$93\r\n\xf5@P#!lua name=lib1\nredis.register_function('f1', function(keys, args) return 1 end)\v" (the first of 144 bytes) from 10.9.0.1:39964, sent at 11:22:36.321
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 44.1 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  208320 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 186 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:22:26.120 and get all 5334 packets up to 11:22:37.121, at the pace of then
+run 1: with the old build it is 0
+run 1: with ./without-it it is 0
+run 2: with the old build it is 0
+run 2: with ./without-it it is 0
+run 3: with the old build it is 0
+run 3: with ./without-it it is 0
+so with ./without-it it is the same
+== case 11: Mosquitto 2.1.4, seed 11044
+set off at 11:27:43
+client c subscribed to t/# with QoS 1 and went offline
+20 QoS 0 messages published
+client c is back and received 20 queued messages
+one QoS 1 message published, the broker acknowledged it to the publisher
+SYMPTOM: client c received None for the QoS 1 message (None = nothing); its ping got (13, 0, b'')
+whodunit: the server can call getaddrinfo, recvmsg, select, recvmmsg, pthread_rwlock_rdlock, pthread_rwlock_wrlock, recvfrom. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9567 packets in, 9559 out, 2.6 MB of log
+the server heard nothing for 42 ms at a snapshot (median), 51 ms at worst
+$ whodunit ask -try ./with-the-fix '((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_out.inflight_quota'
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_out.inflight_quota is 0 (4 bytes at 0x5628a11b2218) at the last snapshot, 11:27:53.896
+it was 0 at the first snapshot too, and at 20 after it: now the time between them is replayed, the newest first
+it was 0 from some moment between 11:27:42.891 and 11:27:43.886 (23 copies, 32.2 s)
+replay 1: db__message_dequeue_first at database.c:411; 502 packets, 4 new connections, 0 forced, replies 295 of 295 bytes the same, 0.1 s; 1.0 MB of memory, 0 words differ
+replay 2: db__message_dequeue_first at database.c:411; 502 packets, 4 new connections, 0 forced, replies 295 of 295 bytes the same, 0.1 s; 1.0 MB of memory, 0 words differ
+replay 3: db__message_dequeue_first at database.c:411; 502 packets, 4 new connections, 0 forced, replies 295 of 295 bytes the same, 0.1 s; 1.0 MB of memory, 0 words differ
+
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_out.inflight_quota was set to 0 by db__message_dequeue_first at database.c:411
+    #0  db__message_dequeue_first (context=context@entry=0x5628a11b2000, msg_data=msg_data@entry=0x5628a11b21d8) at database.c:411
+    #1  0x000056287701e1bd in db__fill_inflight_out_from_queue (context=context@entry=0x5628a11b2000) at database.c:396
+    #2  0x000056287701efc9 in db__message_reconnect_reset_outgoing (context=context@entry=0x5628a11b2000) at database.c:1117
+    #3  db__message_reconnect_reset (context=context@entry=0x5628a11b2000) at database.c:1189
+    #4  0x00005628770210d6 in connect__on_authorised (context=context@entry=0x5628a11b2000, auth_data_out=auth_data_out@entry=0x0, auth_data_out_len=auth_data_out_len@entry=0) at handle_connect.c:140
+    #5  0x0000562877022a27 in handle__connect (context=context@entry=0x5628a11b2000) at handle_connect.c:1289
+    #6  0x0000562877035c9d in handle__packet (context=context@entry=0x5628a11b2000) at read_handle.c:72
+    #7  0x0000562877042831 in packet__read_single (local__read=<optimized out>, mosq=0x5628a11b2000, state=mosq_cs_new) at ../lib/packet_mosq.c:634
+that thread was working on: "\x10\r\x00\x04MQTT\x04\x00\x00<\x00\x01c" from 10.9.0.1:49078, sent at 11:27:43.196
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 38.8 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  12672 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 249 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 0 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:27:32.893 and get all 5115 packets up to 11:27:43.886, at the pace of then
+run 1: with the old build it is 0
+run 1: with ./with-the-fix it is 19
+run 2: with the old build it is 0
+run 2: with ./with-the-fix it is 19
+run 3: with the old build it is 0
+run 3: with ./with-the-fix it is 19
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it '((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_out.inflight_quota'
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_out.inflight_quota is 0 (4 bytes at 0x5628a11b2218) at the last snapshot, 11:27:53.896
+it was 0 at the first snapshot too, and at 20 after it: now the time between them is replayed, the newest first
+it was 0 from some moment between 11:27:42.891 and 11:27:43.886 (23 copies, 31.6 s)
+replay 1: db__message_dequeue_first at database.c:411; 502 packets, 4 new connections, 0 forced, replies 295 of 295 bytes the same, 0.1 s; 1.0 MB of memory, 0 words differ
+replay 2: db__message_dequeue_first at database.c:411; 502 packets, 4 new connections, 0 forced, replies 295 of 295 bytes the same, 0.2 s; 1.0 MB of memory, 0 words differ
+replay 3: db__message_dequeue_first at database.c:411; 502 packets, 4 new connections, 0 forced, replies 295 of 295 bytes the same, 0.2 s; 1.0 MB of memory, 0 words differ
+
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_out.inflight_quota was set to 0 by db__message_dequeue_first at database.c:411
+    #0  db__message_dequeue_first (context=context@entry=0x5628a11b2000, msg_data=msg_data@entry=0x5628a11b21d8) at database.c:411
+    #1  0x000056287701e1bd in db__fill_inflight_out_from_queue (context=context@entry=0x5628a11b2000) at database.c:396
+    #2  0x000056287701efc9 in db__message_reconnect_reset_outgoing (context=context@entry=0x5628a11b2000) at database.c:1117
+    #3  db__message_reconnect_reset (context=context@entry=0x5628a11b2000) at database.c:1189
+    #4  0x00005628770210d6 in connect__on_authorised (context=context@entry=0x5628a11b2000, auth_data_out=auth_data_out@entry=0x0, auth_data_out_len=auth_data_out_len@entry=0) at handle_connect.c:140
+    #5  0x0000562877022a27 in handle__connect (context=context@entry=0x5628a11b2000) at handle_connect.c:1289
+    #6  0x0000562877035c9d in handle__packet (context=context@entry=0x5628a11b2000) at read_handle.c:72
+    #7  0x0000562877042831 in packet__read_single (local__read=<optimized out>, mosq=0x5628a11b2000, state=mosq_cs_new) at ../lib/packet_mosq.c:634
+that thread was working on: "\x10\r\x00\x04MQTT\x04\x00\x00<\x00\x01c" from 10.9.0.1:49078, sent at 11:27:43.196
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 37.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  12672 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 249 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:27:32.893 and get all 5115 packets up to 11:27:43.886, at the pace of then
+run 1: with the old build it is 0
+run 1: with ./without-it it is 0
+run 2: with the old build it is 0
+run 2: with ./without-it it is 0
+run 3: with the old build it is 0
+run 3: with ./without-it it is 0
+so with ./without-it it is the same
+== case 12: memcached 1.5.22, seed 12055
+set off at 11:32:34
+   {'max_connections': 1024, 'curr_connections': 15, 'total_connections': 16, 'rejected_connections': 15}
+SYMPTOM: 11 open client connections, none turned away, but rejected_connections is 15
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9941 packets in, 9933 out, 9.4 MB of log
+the server heard nothing for 43 ms at a snapshot (median), 56 ms at worst
+$ whodunit ask -try ./with-the-fix 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x5623c5bdc410) at the last snapshot, 11:32:44.893
+it was 15 from some moment between 11:32:33.887 and 11:32:34.884 (9 copies, 5.4 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27506 of 27506 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27506 of 27506 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27506 of 27506 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x00005623c5baa559 in drive_machine (c=0x562405422520) at memcached.c:6732
+    #1  0x00007f7d4cc1e9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f7d4cc1f1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x00005623c5b9f969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:39690, sent at 11:32:34.129
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 12.6 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  44496 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 16 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:32:23.886 and get all 5317 packets up to 11:32:34.884, at the pace of then
+run 1: with the old build it is 15
+run 1: with ./with-the-fix it is 0
+run 2: with the old build it is 15
+run 2: with ./with-the-fix it is 0
+run 3: with the old build it is 15
+run 3: with ./with-the-fix it is 0
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it 'stats.rejected_conns'
+stats.rejected_conns is 15 (8 bytes at 0x5623c5bdc410) at the last snapshot, 11:32:44.893
+it was 15 from some moment between 11:32:33.887 and 11:32:34.884 (9 copies, 5.5 s)
+replay 1: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27506 of 27506 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 2: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27506 of 27506 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+replay 3: drive_machine at memcached.c:6732; 525 packets, 11 new connections, 0 forced, replies 27506 of 27506 bytes the same, 0.3 s; 7.2 MB of memory, 0 words differ
+
+stats.rejected_conns was set to 15 by drive_machine at memcached.c:6732
+    #0  0x00005623c5baa559 in drive_machine (c=0x562405422520) at memcached.c:6732
+    #1  0x00007f7d4cc1e9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #2  0x00007f7d4cc1f1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #3  0x00005623c5b9f969 in main (argc=<optimized out>, argv=<optimized out>) at memcached.c:9834
+that thread was working on: a new connection from 10.9.0.1:39690, sent at 11:32:34.129
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 13.0 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  44496 bytes below the end of a thread's stack, where no program may read; 6 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  32768 bytes on the stacks of whodunit's shim, which are not the server's; 525 words differed there in all
+  224 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:32:23.886 and get all 5317 packets up to 11:32:34.884, at the pace of then
+run 1: with the old build it is 15
+run 1: with ./without-it it is 15
+run 2: with the old build it is 15
+run 2: with ./without-it it is 15
+run 3: with the old build it is 15
+run 3: with ./without-it it is 15
+so with ./without-it it is the same
+== case 14: beanstalkd 1.4.6, seed 14066
+set off at 11:36:30
+> put 0 0 0 1
+   INSERTED 4905
+SYMPTOM: stats-job 4905 says ttr: 0 (the protocol raises 0 to 1)
+whodunit: the server can call getaddrinfo, arc4random_buf, arc4random, select, recvfrom, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 29742 packets in, 29724 out, 12.7 MB of log
+the server heard nothing for 39 ms at a snapshot (median), 43 ms at worst
+$ whodunit ask -try ./with-the-fix 'default_tube->ready.heap[0]->ttr'
+default_tube->ready.heap[0]->ttr is 1 (8 bytes at 0x55b4e0452b98) at the last snapshot, 11:36:41.253
+it was 1 from some moment between 11:36:30.249 and 11:36:31.249 (9 copies, 5.2 s)
+replay 1: make_job_with_id at job.c:144; 1506 packets, 1 new connections, 0 forced, replies 73472 of 73472 bytes the same, 0.2 s; 0.2 MB of memory, 0 words differ
+replay 2: make_job_with_id at job.c:144; 1506 packets, 1 new connections, 0 forced, replies 73472 of 73472 bytes the same, 0.2 s; 0.2 MB of memory, 0 words differ
+replay 3: make_job_with_id at job.c:144; 1506 packets, 1 new connections, 0 forced, replies 73472 of 73472 bytes the same, 0.2 s; 0.2 MB of memory, 0 words differ
+
+default_tube->ready.heap[0]->ttr was set to 1 by make_job_with_id at job.c:144
+    #0  make_job_with_id (pri=0, delay=delay@entry=0, ttr=ttr@entry=1, body_size=body_size@entry=3, tube=0x55b4e04512d0, id=id@entry=0) at job.c:144
+    #1  0x000055b4bd54182e in dispatch_cmd (c=c@entry=0x55b4e04553c0) at prot.c:1208
+    #2  0x000055b4bd5430d3 in do_cmd (c=0x55b4e04553c0) at prot.c:1599
+    #3  h_conn_data (c=0x55b4e04553c0) at prot.c:1637
+    #4  h_conn (fd=11, which=<optimized out>, c=0x55b4e04553c0) at prot.c:1750
+    #5  h_conn (fd=11, which=<optimized out>, c=0x55b4e04553c0) at prot.c:1732
+    #6  0x00007efe94d949b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #7  0x00007efe94d951bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+that thread was working on: "put 0 0 0 1\r\na\r\n" from 10.9.0.1:45892, sent at 11:36:30.535
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  8256 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 222 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:36:20.249 and get all 15806 packets up to 11:36:31.249, at the pace of then
+run 1: with the old build it is 60000000
+so nothing can be said about ./with-the-fix: the old build did not go wrong again
+$ whodunit ask -try ./without-it 'default_tube->ready.heap[0]->ttr'
+default_tube->ready.heap[0]->ttr is 1 (8 bytes at 0x55b4e0452b98) at the last snapshot, 11:36:41.253
+it was 1 from some moment between 11:36:30.249 and 11:36:31.249 (9 copies, 5.4 s)
+replay 1: make_job_with_id at job.c:144; 1506 packets, 1 new connections, 0 forced, replies 73472 of 73472 bytes the same, 0.2 s; 0.2 MB of memory, 0 words differ
+replay 2: make_job_with_id at job.c:144; 1506 packets, 1 new connections, 0 forced, replies 73472 of 73472 bytes the same, 0.2 s; 0.2 MB of memory, 0 words differ
+replay 3: make_job_with_id at job.c:144; 1506 packets, 1 new connections, 0 forced, replies 73472 of 73472 bytes the same, 0.2 s; 0.2 MB of memory, 0 words differ
+
+default_tube->ready.heap[0]->ttr was set to 1 by make_job_with_id at job.c:144
+    #0  make_job_with_id (pri=0, delay=delay@entry=0, ttr=ttr@entry=1, body_size=body_size@entry=3, tube=0x55b4e04512d0, id=id@entry=0) at job.c:144
+    #1  0x000055b4bd54182e in dispatch_cmd (c=c@entry=0x55b4e04553c0) at prot.c:1208
+    #2  0x000055b4bd5430d3 in do_cmd (c=0x55b4e04553c0) at prot.c:1599
+    #3  h_conn_data (c=0x55b4e04553c0) at prot.c:1637
+    #4  h_conn (fd=11, which=<optimized out>, c=0x55b4e04553c0) at prot.c:1750
+    #5  h_conn (fd=11, which=<optimized out>, c=0x55b4e04553c0) at prot.c:1732
+    #6  0x00007efe94d949b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #7  0x00007efe94d951bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+that thread was working on: "put 0 0 0 1\r\na\r\n" from 10.9.0.1:45892, sent at 11:36:30.535
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 10.9 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  8256 bytes below the end of a thread's stack, where no program may read; 3 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 222 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 1 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:36:20.249 and get all 15806 packets up to 11:36:31.249, at the pace of then
+run 1: with the old build it is 60000000
+so nothing can be said about ./without-it: the old build did not go wrong again
+== case 15: memcached 1.4.33, seed 15077
+set off at 11:37:48
+> cache_memlimit 5000
+   b'OK'
+SYMPTOM: 5000 MB asked for, 904 MB kept
+whodunit: the server can call recvfrom, getaddrinfo, arc4random_buf, arc4random, select, readv. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9927 packets in, 9917 out, 4.9 MB of log
+the server heard nothing for 42 ms at a snapshot (median), 50 ms at worst
+$ whodunit ask -try ./with-the-fix 'settings.maxbytes'
+settings.maxbytes is 947912704 (8 bytes at 0x55990f10da80) at the last snapshot, 11:37:59.575
+it was 947912704 from some moment between 11:37:48.568 and 11:37:49.569 (9 copies, 5.6 s)
+replay 1: do_slabs_adjust_mem_limit at slabs.c:605; 506 packets, 1 new connections, 0 forced, replies 24107 of 24107 bytes the same, 0.2 s; 6.8 MB of memory, 0 words differ
+replay 2: do_slabs_adjust_mem_limit at slabs.c:605; 506 packets, 1 new connections, 0 forced, replies 24107 of 24107 bytes the same, 0.2 s; 6.8 MB of memory, 0 words differ
+replay 3: do_slabs_adjust_mem_limit at slabs.c:605; 506 packets, 1 new connections, 0 forced, replies 24107 of 24107 bytes the same, 0.2 s; 6.8 MB of memory, 0 words differ
+
+settings.maxbytes was set to 947912704 by do_slabs_adjust_mem_limit at slabs.c:605
+    #0  do_slabs_adjust_mem_limit (new_mem_limit=947912704) at slabs.c:605
+    #1  slabs_adjust_mem_limit (new_mem_limit=947912704) at slabs.c:615
+    #2  0x000055990f0e6ef3 in process_memlimit_command (c=<optimized out>, tokens=0x7fb295142cf0, ntokens=3) at memcached.c:3789
+    #3  process_command (c=0x7fb29001e1e0, command=<optimized out>) at memcached.c:4078
+    #4  try_read_command (c=0x7fb29001e1e0) at memcached.c:4211
+    #5  drive_machine (c=0x7fb29001e1e0) at memcached.c:4624
+    #6  0x00007fb299fca9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #7  0x00007fb299fcb1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+that thread was working on: "cache_memlimit 5000\r\n" from 10.9.0.1:50858, sent at 11:37:48.832
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 12.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  25200 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  20480 bytes on the stacks of whodunit's shim, which are not the server's; 459 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 10 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:37:38.567 and get all 5291 packets up to 11:37:49.569, at the pace of then
+run 1: with the old build it is 947912704
+run 1: with ./with-the-fix it is 5242880000
+run 2: with the old build it is 947912704
+run 2: with ./with-the-fix it is 5242880000
+run 3: with the old build it is 947912704
+run 3: with ./with-the-fix it is 5242880000
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it 'settings.maxbytes'
+settings.maxbytes is 947912704 (8 bytes at 0x55990f10da80) at the last snapshot, 11:37:59.575
+it was 947912704 from some moment between 11:37:48.568 and 11:37:49.569 (9 copies, 5.5 s)
+replay 1: do_slabs_adjust_mem_limit at slabs.c:605; 506 packets, 1 new connections, 0 forced, replies 24107 of 24107 bytes the same, 0.2 s; 6.8 MB of memory, 0 words differ
+replay 2: do_slabs_adjust_mem_limit at slabs.c:605; 506 packets, 1 new connections, 0 forced, replies 24107 of 24107 bytes the same, 0.2 s; 6.8 MB of memory, 0 words differ
+replay 3: do_slabs_adjust_mem_limit at slabs.c:605; 506 packets, 1 new connections, 0 forced, replies 24107 of 24107 bytes the same, 0.2 s; 6.8 MB of memory, 0 words differ
+
+settings.maxbytes was set to 947912704 by do_slabs_adjust_mem_limit at slabs.c:605
+    #0  do_slabs_adjust_mem_limit (new_mem_limit=947912704) at slabs.c:605
+    #1  slabs_adjust_mem_limit (new_mem_limit=947912704) at slabs.c:615
+    #2  0x000055990f0e6ef3 in process_memlimit_command (c=<optimized out>, tokens=0x7fb295142cf0, ntokens=3) at memcached.c:3789
+    #3  process_command (c=0x7fb29001e1e0, command=<optimized out>) at memcached.c:4078
+    #4  try_read_command (c=0x7fb29001e1e0) at memcached.c:4211
+    #5  drive_machine (c=0x7fb29001e1e0) at memcached.c:4624
+    #6  0x00007fb299fca9b7 in ?? () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+    #7  0x00007fb299fcb1bf in event_base_loop () from target:/lib/x86_64-linux-gnu/libevent-2.1.so.7
+that thread was working on: "cache_memlimit 5000\r\n" from 10.9.0.1:50858, sent at 11:37:48.832
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 12.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  25200 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  20480 bytes on the stacks of whodunit's shim, which are not the server's; 459 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:37:38.567 and get all 5291 packets up to 11:37:49.569, at the pace of then
+run 1: with the old build it is 947912704
+run 1: with ./without-it it is 947912704
+run 2: with the old build it is 947912704
+run 2: with ./without-it it is 947912704
+run 3: with the old build it is 947912704
+run 3: with ./without-it it is 947912704
+so with ./without-it it is the same
+== case 16: Redis 7.2.4, seed 16088
+set off at 11:41:45
+> XADD s * f v
+   b'1798458108633-0'
+SYMPTOM: XREAD BLOCK 5000 came back with None after 8.0 s
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9932 packets in, 9920 out, 5.4 MB of log
+the server heard nothing for 42 ms at a snapshot (median), 51 ms at worst
+$ whodunit ask -try ./with-the-fix '((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout > 1798458112000'
+((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout is 1798458113634 (8 bytes at 0x55e3cffd07d8) at the last snapshot, 11:41:56.421
+((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout > 1798458112000 was true from some moment between 11:41:48.421 and 11:41:49.418 (9 copies, 5.8 s)
+replay 1: blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373; 502 packets, 0 new connections, 0 forced, replies 23954 of 23954 bytes the same, 0.6 s; 1.8 MB of memory, 0 words differ
+replay 2: blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373; 502 packets, 0 new connections, 0 forced, replies 23954 of 23954 bytes the same, 0.6 s; 1.8 MB of memory, 0 words differ
+replay 3: blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373; 502 packets, 0 new connections, 0 forced, replies 23954 of 23954 bytes the same, 0.6 s; 1.8 MB of memory, 0 words differ
+
+((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout was set to 1798458113634 by blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373
+    #0  0x000055e39c49862b in blockForKeys (c=0x55e3cffd0600, btype=5, keys=0x55e3cffd05e0, numkeys=1, timeout=1798458113634, unblock_on_nokey=0) at /root/unseen/redis-7.2.4/src/blocked.c:373
+    #1  0x000055e39c4cd0c0 in xreadCommand (c=0x55e3cffd0600) at /root/unseen/redis-7.2.4/src/t_stream.c:2428
+    #2  0x000055e39c3e9b34 in call (c=c@entry=0x55e3cffd0600, flags=flags@entry=7) at /root/unseen/redis-7.2.4/src/server.c:3519
+    #3  0x000055e39c3eaccc in processCommand (c=0x55e3cffd0600) at /root/unseen/redis-7.2.4/src/server.c:4160
+    #4  0x000055e39c49980e in processCommandAndResetClient (c=0x55e3cffd0600) at /root/unseen/redis-7.2.4/src/networking.c:2466
+    #5  unblockClientOnKey (c=0x55e3cffd0600, key=<optimized out>) at /root/unseen/redis-7.2.4/src/blocked.c:663
+    #6  handleClientsBlockedOnKey (rl=0x55e3cffd5800) at /root/unseen/redis-7.2.4/src/blocked.c:588
+    #7  handleClientsBlockedOnKeys () at /root/unseen/redis-7.2.4/src/blocked.c:349
+that thread was working on: "*5\r\n$4\r\nXADD\r\n$1\r\ns\r\n$1\r\n*\r\n$1\r\nf\r\n$1\r\nv\r\n" from 10.9.0.1:46402, sent at 11:41:48.643
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 14.1 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  19424 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 180 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 12 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:41:35.413 and get all 6815 packets up to 11:41:49.418, at the pace of then
+run 1: with the old build it is 1798458113643
+run 1: with ./with-the-fix it is 1798458110643
+run 2: with the old build it is 1798458113644
+run 2: with ./with-the-fix it is 1798458110643
+run 3: with the old build it is 1798458113644
+run 3: with ./with-the-fix it is 1798458110643
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it '((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout > 1798458112000'
+((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout is 1798458113634 (8 bytes at 0x55e3cffd07d8) at the last snapshot, 11:41:56.421
+((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout > 1798458112000 was true from some moment between 11:41:48.421 and 11:41:49.418 (9 copies, 5.8 s)
+replay 1: blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373; 502 packets, 0 new connections, 0 forced, replies 23954 of 23954 bytes the same, 0.6 s; 1.8 MB of memory, 0 words differ
+replay 2: blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373; 502 packets, 0 new connections, 0 forced, replies 23954 of 23954 bytes the same, 0.6 s; 1.8 MB of memory, 0 words differ
+replay 3: blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373; 502 packets, 0 new connections, 0 forced, replies 23954 of 23954 bytes the same, 0.7 s; 1.8 MB of memory, 0 words differ
+
+((client *)((connection *)server.el->events[server.el->maxfd].clientData)->private_data)->bstate.timeout was set to 1798458113634 by blockForKeys at /root/unseen/redis-7.2.4/src/blocked.c:373
+    #0  0x000055e39c49862b in blockForKeys (c=0x55e3cffd0600, btype=5, keys=0x55e3cffd05e0, numkeys=1, timeout=1798458113634, unblock_on_nokey=0) at /root/unseen/redis-7.2.4/src/blocked.c:373
+    #1  0x000055e39c4cd0c0 in xreadCommand (c=0x55e3cffd0600) at /root/unseen/redis-7.2.4/src/t_stream.c:2428
+    #2  0x000055e39c3e9b34 in call (c=c@entry=0x55e3cffd0600, flags=flags@entry=7) at /root/unseen/redis-7.2.4/src/server.c:3519
+    #3  0x000055e39c3eaccc in processCommand (c=0x55e3cffd0600) at /root/unseen/redis-7.2.4/src/server.c:4160
+    #4  0x000055e39c49980e in processCommandAndResetClient (c=0x55e3cffd0600) at /root/unseen/redis-7.2.4/src/networking.c:2466
+    #5  unblockClientOnKey (c=0x55e3cffd0600, key=<optimized out>) at /root/unseen/redis-7.2.4/src/blocked.c:663
+    #6  handleClientsBlockedOnKey (rl=0x55e3cffd5800) at /root/unseen/redis-7.2.4/src/blocked.c:588
+    #7  handleClientsBlockedOnKeys () at /root/unseen/redis-7.2.4/src/blocked.c:349
+that thread was working on: "*5\r\n$4\r\nXADD\r\n$1\r\ns\r\n$1\r\n*\r\n$1\r\nf\r\n$1\r\nv\r\n" from 10.9.0.1:46402, sent at 11:41:48.643
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 13.6 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  19424 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 180 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:41:35.413 and get all 6815 packets up to 11:41:49.418, at the pace of then
+run 1: with the old build it is 1798458113644
+run 1: with ./without-it it is 1798458113644
+run 2: with the old build it is 1798458113644
+run 2: with ./without-it it is 1798458113644
+run 3: with the old build it is 1798458113644
+run 3: with ./without-it it is 1798458113643
+so with ./without-it it is the same
+== case 17: Redis 4.0.14, seed 17099
+set off at 11:46:25
+> MULTI
+   b'+OK'
+> SET k v
+   b'+QUEUED'
+> INCR n
+   b'+QUEUED'
+> EXEC
+   [b'+OK', 1]
+SYMPTOM: one EXEC was sent; cmdstat_exec:calls=3,usec=286,usec_per_call=95.33
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9933 packets in, 9931 out, 4.7 MB of log
+the server heard nothing for 40 ms at a snapshot (median), 47 ms at worst
+$ whodunit ask -try ./with-the-fix 'server.execCommand->calls > 1'
+server.execCommand->calls is 3 (8 bytes at 0x55a91ef62eb8) at the last snapshot, 11:46:35.852
+server.execCommand->calls > 1 was true from some moment between 11:46:24.845 and 11:46:25.847 (9 copies, 5.7 s)
+replay 1: call at server.c:2263; 506 packets, 1 new connections, 0 forced, replies 20162 of 20162 bytes the same, 0.1 s; 1.3 MB of memory, 0 words differ
+replay 2: call at server.c:2263; 506 packets, 1 new connections, 0 forced, replies 20162 of 20162 bytes the same, 0.1 s; 1.3 MB of memory, 0 words differ
+replay 3: call at server.c:2263; 506 packets, 1 new connections, 0 forced, replies 20162 of 20162 bytes the same, 0.1 s; 1.3 MB of memory, 0 words differ
+
+server.execCommand->calls was set to 2 by call at server.c:2263
+    #0  call (c=c@entry=0x55a93906fce8, flags=<optimized out>) at server.c:2263
+    #1  0x000055a91eebfaeb in execCommand (c=0x55a93906fce8) at multi.c:161
+    #2  0x000055a91ee7e063 in call (c=c@entry=0x55a93906fce8, flags=flags@entry=15) at server.c:2234
+    #3  0x000055a91ee7e903 in processCommand (c=0x55a93906fce8) at server.c:2520
+    #4  0x000055a91ee8f945 in processInputBuffer (c=0x55a93906fce8) at networking.c:1369
+    #5  0x000055a91ee778c1 in aeProcessEvents (eventLoop=eventLoop@entry=0x55a938f9d9a8, flags=flags@entry=11) at ae.c:443
+    #6  0x000055a91ee7842b in aeProcessEvents (eventLoop=0x55a938f9d9a8, flags=11) at ae.c:363
+    #7  aeMain (eventLoop=0x55a938f9d9a8) at ae.c:501
+that thread was working on: "*1\r\n$4\r\nEXEC\r\n" from 10.9.0.1:49622, sent at 11:46:25.106
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  20128 bytes below the end of a thread's stack, where no program may read; 9 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 189 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 8 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:46:14.838 and get all 5298 packets up to 11:46:25.847, at the pace of then
+run 1: with the old build it is 3
+run 1: with ./with-the-fix it is 1
+run 2: with the old build it is 3
+run 2: with ./with-the-fix it is 1
+run 3: with the old build it is 3
+run 3: with ./with-the-fix it is 1
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it 'server.execCommand->calls > 1'
+server.execCommand->calls is 3 (8 bytes at 0x55a91ef62eb8) at the last snapshot, 11:46:35.852
+server.execCommand->calls > 1 was true from some moment between 11:46:24.845 and 11:46:25.847 (9 copies, 5.5 s)
+replay 1: call at server.c:2263; 506 packets, 1 new connections, 0 forced, replies 20162 of 20162 bytes the same, 0.1 s; 1.3 MB of memory, 0 words differ
+replay 2: call at server.c:2263; 506 packets, 1 new connections, 0 forced, replies 20162 of 20162 bytes the same, 0.1 s; 1.3 MB of memory, 0 words differ
+replay 3: call at server.c:2263; 506 packets, 1 new connections, 0 forced, replies 20162 of 20162 bytes the same, 0.1 s; 1.3 MB of memory, 0 words differ
+
+server.execCommand->calls was set to 2 by call at server.c:2263
+    #0  call (c=c@entry=0x55a93906fce8, flags=<optimized out>) at server.c:2263
+    #1  0x000055a91eebfaeb in execCommand (c=0x55a93906fce8) at multi.c:161
+    #2  0x000055a91ee7e063 in call (c=c@entry=0x55a93906fce8, flags=flags@entry=15) at server.c:2234
+    #3  0x000055a91ee7e903 in processCommand (c=0x55a93906fce8) at server.c:2520
+    #4  0x000055a91ee8f945 in processInputBuffer (c=0x55a93906fce8) at networking.c:1369
+    #5  0x000055a91ee778c1 in aeProcessEvents (eventLoop=eventLoop@entry=0x55a938f9d9a8, flags=flags@entry=11) at ae.c:443
+    #6  0x000055a91ee7842b in aeProcessEvents (eventLoop=0x55a938f9d9a8, flags=11) at ae.c:363
+    #7  aeMain (eventLoop=0x55a938f9d9a8) at ae.c:501
+that thread was working on: "*1\r\n$4\r\nEXEC\r\n" from 10.9.0.1:49622, sent at 11:46:25.106
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.7 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  20128 bytes below the end of a thread's stack, where no program may read; 9 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  16384 bytes on the stacks of whodunit's shim, which are not the server's; 189 words differed there in all
+  128 bytes where the kernel writes which processor a thread runs on (rseq); 6 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:46:14.838 and get all 5298 packets up to 11:46:25.847, at the pace of then
+run 1: with the old build it is 3
+run 1: with ./without-it it is 3
+run 2: with the old build it is 3
+run 2: with ./without-it it is 3
+run 3: with the old build it is 3
+run 3: with ./without-it it is 3
+so with ./without-it it is the same
+== case 18: Mosquitto 2.0.16, seed 18110
+set off at 11:50:21
+connected; the broker says it takes 20 unfinished messages: True
+message 1 of QoS 2: (5, 0, b'\x00\x01')
+message 2 of QoS 2: (5, 0, b'\x00\x02\x97')
+SYMPTOM: reason 0x97 (151) for the second one means that the limit is reached
+whodunit: the server can call getaddrinfo. What these answer is not recorded: where it matters a replay ends differently, and then no line is named
+recording mch_c15e094c7910ced373ab: the server is at 10.9.0.2, a snapshot every 1s
+24 snapshots; 9563 packets in, 9557 out, 2.7 MB of log
+the server heard nothing for 41 ms at a snapshot (median), 48 ms at worst
+$ whodunit ask -try ./with-the-fix '((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum'
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum is 1 (2 bytes at 0x564c75c4044c) at the last snapshot, 11:50:31.932
+it was 1 from some moment between 11:50:20.922 and 11:50:21.925 (9 copies, 5.7 s)
+replay 1: context__init at context.c:86; 495 packets, 1 new connections, 0 forced, replies 20 of 20 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 2: context__init at context.c:86; 495 packets, 1 new connections, 0 forced, replies 20 of 20 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 3: context__init at context.c:86; 495 packets, 1 new connections, 0 forced, replies 20 of 20 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum was set to 1 by context__init at context.c:86
+    #0  context__init (sock=10) at context.c:86
+    #1  0x0000564c457af2bc in net__socket_accept (listensock=listensock@entry=0x564c75c35830) at net.c:187
+    #2  0x0000564c457af0d7 in mux_epoll__handle () at mux_epoll.c:212
+    #3  0x0000564c457aec05 in mux__handle (listensock=listensock@entry=0x564c75c35830, listensock_count=listensock_count@entry=1) at mux.c:76
+    #4  0x0000564c457ae270 in mosquitto_main_loop (listensock=0x564c75c35830, listensock_count=1) at loop.c:205
+    #5  0x0000564c4579d6b2 in main (argc=<optimized out>, argv=<optimized out>) at mosquitto.c:576
+that thread was working on: a new connection from 10.9.0.1:40158, sent at 11:50:21.182
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.5 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  10176 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 219 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 3 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:50:10.921 and get all 5115 packets up to 11:50:21.925, at the pace of then
+run 1: with the old build it is 1
+run 1: with ./with-the-fix it is 20
+run 2: with the old build it is 1
+run 2: with ./with-the-fix it is 20
+run 3: with the old build it is 1
+run 3: with ./with-the-fix it is 20
+so with ./with-the-fix it is not so
+$ whodunit ask -try ./without-it '((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum'
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum is 1 (2 bytes at 0x564c75c4044c) at the last snapshot, 11:50:31.932
+it was 1 from some moment between 11:50:20.922 and 11:50:21.925 (9 copies, 5.7 s)
+replay 1: context__init at context.c:86; 495 packets, 1 new connections, 0 forced, replies 20 of 20 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 2: context__init at context.c:86; 495 packets, 1 new connections, 0 forced, replies 20 of 20 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+replay 3: context__init at context.c:86; 495 packets, 1 new connections, 0 forced, replies 20 of 20 bytes the same, 0.1 s; 0.1 MB of memory, 0 words differ
+
+((struct mosquitto *)((char *)db.contexts_by_id->hh_id.tbl->tail - db.contexts_by_id->hh_id.tbl->hho))->msgs_in.inflight_maximum was set to 1 by context__init at context.c:86
+    #0  context__init (sock=10) at context.c:86
+    #1  0x0000564c457af2bc in net__socket_accept (listensock=listensock@entry=0x564c75c35830) at net.c:187
+    #2  0x0000564c457af0d7 in mux_epoll__handle () at mux_epoll.c:212
+    #3  0x0000564c457aec05 in mux__handle (listensock=listensock@entry=0x564c75c35830, listensock_count=listensock_count@entry=1) at mux.c:76
+    #4  0x0000564c457ae270 in mosquitto_main_loop (listensock=0x564c75c35830, listensock_count=1) at loop.c:205
+    #5  0x0000564c4579d6b2 in main (argc=<optimized out>, argv=<optimized out>) at mosquitto.c:576
+that thread was working on: a new connection from 10.9.0.1:40158, sent at 11:50:21.182
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.4 s in all
+left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
+  10176 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
+  4096 bytes on the stacks of whodunit's shim, which are not the server's; 219 words differed there in all
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 2 words differed there in all
+for each of 3 runs two more copies start the server anew at 11:50:10.921 and get all 5115 packets up to 11:50:21.925, at the pace of then
+run 1: with the old build it is 1
+run 1: with ./without-it it is 1
+run 2: with the old build it is 1
+run 2: with ./without-it it is 1
+run 3: with the old build it is 1
+run 3: with ./without-it it is 1
+so with ./without-it it is the same

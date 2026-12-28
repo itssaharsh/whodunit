@@ -89,7 +89,7 @@ def unseen():
 def current():
     """All ten with the current version: the newest output of each list."""
     newest = lambda where, *outputs: next(filter(None, (cases(where, output) for output in outputs)))
-    return newest("unseen", "unseen/sixth.txt", "unseen/fifth.txt") + newest("fresh", "fresh/fifth.txt", "fresh/fourth.txt")
+    return newest("unseen", "unseen/seventh.txt", "unseen/sixth.txt") + newest("fresh", "fresh/seventh.txt", "fresh/fifth.txt")
 
 def often():
     """The ten again with a snapshot every 200 ms: those around the mistake are gone when the question comes."""
@@ -114,7 +114,7 @@ FIXED = {"1": "touchAllWatchedKeysInDb", "2": "evalGenericCommand", "3": "net__s
 def fixes():
     known = {c["id"]: c for where in ("unseen", "fresh") for c in json.load(open(os.path.join(top, where, "list.json")))}
     for title, name in (("Does the fix help? The first run, the one that counts: each build started once", "fixes/run.txt"), ("The same again, each build started three times", "fixes/second.txt"),
-                        ("The same with the current version", "fixes/third.txt")):
+                        ("The same with faster answers", "fixes/third.txt"), ("The same on virtax 0.1.24", "fixes/fourth.txt")):
         if not os.path.exists(os.path.join(here, name)):
             continue
         rows, tally = [], {}
@@ -182,11 +182,11 @@ def long():
 
 def windows():
     rows = []
-    text = read("windows-c911ee2.txt")
-    for m, part in parts(text, r"^(?:=== (windows|expiring|chapters);|-- (one byte changed)).*$"):
+    text = read("windows-1fb81cc.txt")
+    for m, part in parts(text, r"^(?:=== (windows|expiring|chapters|coarse);|-- (one byte changed)).*$"):
         same = re.search(r"^(\d+) of (\d+) windows the same", part, re.M)
         none = re.search(r"^(\d+) of these had no request", part, re.M)
-        what = {"windows": "a minute, unchanged", "expiring": "half a minute with keys that expire", "chapters": "150 seconds, so with old snapshots thinned out"}.get(m[1], "the minute again, one byte of one request changed in each")
+        what = {"windows": "a minute, unchanged", "expiring": "half a minute with keys that expire", "chapters": "150 seconds, so with old snapshots thinned out", "coarse": "150 seconds, a snapshot every half minute"}.get(m[1], "the minute again, one byte of one request changed in each")
         sizes = [int(n) for n in re.findall(r"^ *\d+ -> +\d+: (\d+) packets", part, re.M)]
         extra = re.search(r"keys that expired: (\d+)", part)
         rows.append((what, "%s of %d" % (same[1], int(same[2]) - (int(none[1]) if none else 0)), number(max(sizes)), extra[1] if extra else ""))
