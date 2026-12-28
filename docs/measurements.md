@@ -154,6 +154,7 @@ last ten kept the server waiting for more than 80 ms (median). With that program
 **After run 27: it was the upgrade.** We had brought this machine from 0.1.19 to 0.1.24 at 09:01 UTC and began run 26 at 09:02 and run 27 at 09:55. virtax ends such an upgrade
 [an hour after the last node has the new release](https://docs.virtax.dev/setup/upgrades), by raising its rules. Since then the same program on the same machine waits 41 ms at a snapshot, with 134 of them.
 So 26 and 27 are of a machine whose upgrade was not finished. They stay in the table. The program stays as it is, and there is one more recording, 35, so that five are of a finished upgrade: 28 to 31 and 35.
+The rest of the list, the ten old mistakes, the ten fixes, the windows and `make demo`, runs on the boxd machine, at the same time, so that it all ends sooner.
 
 ## Ten old mistakes in released servers
 
