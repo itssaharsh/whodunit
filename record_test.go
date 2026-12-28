@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -17,10 +19,10 @@ func TestRoom(t *testing.T) {
 	}{
 		// What a pool of 160 GiB said: 64 handed to the worker, 37.75 of them used.
 		{`{"reserve":68719476736,"volumes":[{"by":[{"handed":68719476736,"node":"worker-0","used":40533753856}],"handed":68719476736,"size":171798691840,"used":40533753856,"volume":"local"}]}`, 160*gib - 40533753856 - 64*gib},
-		// A small pool keeps half.
-		{`{"volumes":[{"size":34359738368,"by":[{"node":"a","handed":34359738368,"used":17179869184}]}]}`, 0},
+		// Nothing is left but the reserve.
+		{`{"reserve":17179869184,"volumes":[{"size":34359738368,"by":[{"node":"a","handed":34359738368,"used":17179869184}]}]}`, 0},
 		// The fuller of two workers counts, and neither has what the other was handed.
-		{`{"volumes":[{"size":429496729600,"by":[{"node":"a","handed":214748364800,"used":0},{"node":"b","handed":214748364800,"used":107374182400}]}]}`, 36 * gib},
+		{`{"reserve":68719476736,"volumes":[{"size":429496729600,"by":[{"node":"a","handed":214748364800,"used":0},{"node":"b","handed":214748364800,"used":107374182400}]}]}`, 36 * gib},
 	} {
 		var p pool
 		if err := json.Unmarshal([]byte(c.pool), &p); err != nil {
@@ -123,6 +125,34 @@ func TestShutsOnce(t *testing.T) {
 		if a.heard(message{kind: 'H', a: c.word}, nil); a.shut != c.shut {
 			t.Errorf("word %d: shut is %v", c.word, a.shut)
 		}
+	}
+}
+
+// The past gets coarser from its old end, and neither the first point nor the newest go.
+func TestThin(t *testing.T) {
+	var p points
+	for n := range 100 {
+		p.all = append(p.all, fmt.Sprint(n))
+	}
+	went := map[string]bool{}
+	for _, want := range []int{29, 29, 0} { // of 100 points two stretches can go, and 42 are left
+		gone := p.thin()
+		if len(gone) != want {
+			t.Fatalf("%d points go, not %d", len(gone), want)
+		}
+		for _, id := range gone {
+			if went[id] {
+				t.Fatal("a point went twice:", id)
+			}
+			went[id] = true
+		}
+	}
+	if left := strings.Join(p.all[:3], " "); left != "0 30 60" || len(p.all) != 42 {
+		t.Fatalf("%d are left, first %s", len(p.all), left)
+	}
+	p.forget([]string{"0", "1", "30"}) // the log's oldest parts went; 1 had gone before
+	if p.all[0] != "60" || p.coarse != 0 {
+		t.Fatalf("%s is the first, after %d coarse ones", p.all[0], p.coarse)
 	}
 }
 
