@@ -212,22 +212,22 @@ function draw(j) {
     else { const ym = Math.max(ry + px(16), ptop - px(10)); seg(rx, ry + px(13), rx, ym); seg(rx, ym, xg, ym); seg(xg, ym, xg, hy); }
     seg(xg, hy, edge, hy); g.globalAlpha = 1;
   }
-  const gone = smooth(0.92, 0.98, p);
+  const gone = smooth(0.92, 0.98, p), low = spare < px(84), axis = low ? 1 - gone : 1;   // low: the two bars need the room of the times, which go
   // where they stood, nothing stands
   if (gone > 0) { g.globalAlpha = gone; g.fillStyle = FIELD; g.beginPath(); g.arc(rx, ry, px(9), 0, 7); g.fill(); g.strokeStyle = RED; g.lineWidth = px(2.2); g.stroke(); g.globalAlpha = 1; mono(11, 600); label("here stood the " + SEVEN + " that are left out", rx + px(14), fieldTop - px(14), gone, "left"); rule(XR, fieldTop - px(9), ry - px(8), px(1), gone * 0.8); }
 
   if (gone > 0) {                                                     // the two numbers, to one scale
-    const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(27), thick = Math.round(px(12)); mono(12.5, 600);
+    const x0 = Math.max(px(6), Math.round(X(0))), all = Math.round(X(LONG) - X(0)), y = fieldBottom + px(27), thick = Math.round(px(low ? 8 : 12)), under = y + px(low ? 32 : 40); mono(12.5, 600);
     label("with them, server.dirty is " + count(R.last.value), x0, y - px(7), gone, "left"); g.fillRect(x0, y, all, thick);
-    label("without them, " + count(R.without.value) + ", on the same scale", x0, y + px(33), gone, "left"); g.fillStyle = inkOf(0.16 * gone); g.fillRect(x0, y + px(40), all, thick); g.fillStyle = inkOf(gone); g.fillRect(x0, y + px(40), Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
+    label("without them, " + count(R.without.value) + (narrow ? ", same scale" : ", on the same scale"), x0, under - px(7), gone, "left"); g.fillStyle = inkOf(0.16 * gone); g.fillRect(x0, under, all, thick); g.fillStyle = inkOf(gone); g.fillRect(x0, under, Math.max(Math.round(px(1.5)), Math.round(all * R.without.value / R.last.value)), thick);
   }
   // the times under the field: a finer step comes in as the zoom makes room for its labels
   const shows = []; let places = -1; TICKS.forEach((every, i) => { const room = px(26 + 6.8 * (PLACES[i] < 0 ? 5 : 8 + (PLACES[i] && PLACES[i] + 1))), a = smooth(room * 0.86, room, every * pps); if (a > 0) { shows.push([every, a, PLACES[i]]); places = PLACES[i]; } });
   mono(11); const floor = head + rows, done = new Set();
-  g.fillStyle = inkOf(0.5); g.fillRect(Math.max(0, X(0)), floor, Math.min(Wd, X(LONG)) - Math.max(0, X(0)), Math.max(1, px(1)));
+  g.fillStyle = inkOf(0.5 * axis); g.fillRect(Math.max(0, X(0)), floor, Math.min(Wd, X(LONG)) - Math.max(0, X(0)), Math.max(1, px(1)));
   for (const [every, a, digits] of shows) for (let i = Math.ceil((T0 + tl) / every - 1e-9); i * every <= T0 + tl + w; i++) {
     const t = i * every - T0, id = Math.round(t * 1000); if (t < -1e-6 || t > LONG + 1e-6 || done.has(id)) continue; done.add(id);
-    const x = X(t); g.fillStyle = inkOf(0.5 * a); g.fillRect(Math.round(x), floor, Math.max(1, px(1)), px(6)); const said = clock(t, digits), wide = g.measureText(said).width / 2; label(said, Math.max(Math.min(x, X(LONG) - wide), X(0) + wide), floor + px(20), 0.72 * a, "center", true);
+    const x = X(t); g.fillStyle = inkOf(0.5 * a * axis); g.fillRect(Math.round(x), floor, Math.max(1, px(1)), px(6)); const said = clock(t, digits), wide = g.measureText(said).width / 2; label(said, Math.max(Math.min(x, X(LONG) - wide), X(0) + wide), floor + px(20), 0.72 * a * axis, "center", true);
   }
   if (hover >= 0 && !held && !narrow) { const t = tl + hover * dpr / pps, x = hover * dpr; if (t >= 0 && t <= LONG) { g.fillStyle = inkOf(0.55); g.fillRect(Math.round(x), fieldTop - px(9), Math.max(1, px(1)), fieldH + px(14)); mono(11, 600); label(clock(t, Math.max(0, places + 1)), x, over, [XA, XB, S0, S1].some((s) => Math.abs(X(s) - x) < px(110)) && pair + second > 0.4 ? 0 : 1); } }
 
