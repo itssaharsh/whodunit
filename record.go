@@ -22,8 +22,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The points, from old to new. All stay, a snapshot apart, until virtax's storage runs short. Then the past gets coarser, not shorter: of
-// the oldest perChapter points that still stand so close the first stays, and virtax takes back what only the others held.
+// The points, from old to new. All stay, a snapshot apart, until virtax's storage runs short or a new one takes long. Then the past gets
+// coarser, not shorter: of the oldest perChapter points that still stand so close the first stays, and virtax takes back what only the others held.
 type points struct {
 	all    []string
 	coarse int // so many at the front are what is left of such a stretch
@@ -32,6 +32,7 @@ type points struct {
 const (
 	perChapter = 30
 	settle     = 10 // so many snapshots later virtax has given back what thinning out freed
+	longWait   = 80 * time.Millisecond // shortcut: one limit for every host; a server that always waits longer keeps the newest 30 to 60 as they are
 )
 
 // thin says which points go: none when only the newest are left.
@@ -447,19 +448,21 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		// stops first, with room left for the snapshots that ask takes of its copies.
 		need := room(memory)
 		why, err := tight(3 * need)
-		if err == nil && why != "" {
-			if n >= thinned+settle {
-				if gone := past.thin(); len(gone) > 0 {
-					if past.coarse == 1 {
-						fmt.Fprintf(os.Stderr, "whodunit: virtax's storage runs short: from now on the oldest snapshots are thinned out to one of %d\n", perChapter)
+		if slow := r.slow(); err == nil && (why != "" || slow) && n >= thinned+settle {
+			if gone := past.thin(); len(gone) > 0 {
+				if past.coarse == 1 {
+					because := "virtax's storage runs short"
+					if slow {
+						because = fmt.Sprintf("a snapshot keeps the server waiting for more than %s", longWait)
 					}
-					removePoints(gone)
-					thinned = n
+					fmt.Fprintf(os.Stderr, "whodunit: %s: from now on the oldest snapshots are thinned out to one of %d\n", because, perChapter)
 				}
+				removePoints(gone)
+				thinned = n
 			}
-			if full == "" { // once it is full, go on only when it is worth it
-				why, err = tight(2 * need)
-			}
+		}
+		if err == nil && why != "" && full == "" { // once it is full, go on only when it is worth it
+			why, err = tight(2 * need)
 		}
 		if err != nil {
 			why = fmt.Sprintf("nobody can say how full the storage is (%v)", err)
@@ -488,6 +491,18 @@ func captures(ctx context.Context, r *recorder, c *net.UDPConn, every time.Durat
 		past.all = append(past.all, p)
 	}
 	return taken
+}
+
+// slow is whether the last captures kept the world waiting for long. On some hosts virtax takes the longer for a point the more there are.
+func (r *recorder) slow() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.shut) < settle {
+		return false
+	}
+	last := slices.Clone(r.shut[len(r.shut)-settle:])
+	slices.Sort(last)
+	return last[settle/2] > longWait
 }
 
 // capture takes one point and notes it. One that came too late is not noted. It stays until forget: virtax merges the memory of a

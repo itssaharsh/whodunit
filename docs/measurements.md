@@ -135,13 +135,21 @@ virtax 0.1.24 is of 27 December. Up to 0.1.19 a machine with more than 64 layers
 but the newest 30. Since 0.1.20 virtax merges these layers under a machine's own snapshots. So whodunit now keeps every snapshot, a second apart, and thins out the oldest only
 when virtax's storage runs short.
 
-**The rule, written before the first counted run.** The program is the one of the commit that brings this text, on the same AWS machine as before.
+**The rule, written before the first counted run.** The program is the one of the commit that brings this text (95f23c6), on the same AWS machine as before.
 
-- Five recordings of ten minutes, 26 to 30, with the load, the mistake and the question of the runs before. A run is right if it names `spopWithCountCommand`, t_set.c:432, and the SPOP of
+- Five recordings of ten minutes, from 26 on, with the load, the mistake and the question of the runs before. A run is right if it names `spopWithCountCommand`, t_set.c:432, and the SPOP of
   the client that sent it, and if no word of memory and no byte of the replies differs in any copy that is compared. The time is the one that whodunit prints.
 - The ten old mistakes and the ten public fixes once more, one run each, by the rules of [unseen/](../unseen/README.md) and [fixes/](../fixes/README.md); the lines must be the ten lines of before.
 - The windows between two snapshots, also with snapshots half a minute apart, and `make demo`.
 - Every run is in `results/` and below, whatever it shows. If the program has to be changed after a counted run, that run stays here and all of them are done again.
+
+**What run 26 showed, and what was changed after it.** The line and the request were right and no word of memory differed, but Redis answered fewer than 20,000 requests a second, and the
+answer took 110.2 seconds. On this machine, a VM in a VM with 4 processors, a new snapshot keeps the server waiting the longer the more snapshots there are: 69 ms with 10 of them, 94 with 70, about 200 with
+270; and a copy takes longer to start. On a [boxd](https://boxd.sh) machine with 8 processors it does not: 41 ms with 604. So now the oldest snapshots are also thinned out when the
+last ten kept the server waiting for more than 80 ms (median). With that program, by the same rule and again committed before the first run:
+
+- Five recordings on the AWS machine, 27 to 31, and everything else in the list above.
+- Three on the boxd machine, 32 to 34, with virtax's storage large enough for every snapshot (200 GiB). It is asked for 20,000 requests a second too; how many it reaches is in the table.
 
 ## Ten old mistakes in released servers
 

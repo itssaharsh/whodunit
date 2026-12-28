@@ -12,7 +12,7 @@
    that stretch until it has the step in which the value last changed. (A change between two looks that was undone again is not seen; `-at` asks
    about any earlier moment.) If the first snapshot has the same value as the last, it looks at up to 32 in between for one that has another, and if there is none it replays
    the steps themselves, the newest first, because the value can have gone away and come back within one.
-4. All snapshots stay, until virtax's storage runs short. Then the oldest are thinned out, 30 at a time, to the first of them: one for every half minute. If the step is such a long one, a
+4. All snapshots stay, until virtax's storage runs short or a new one keeps the server waiting for more than 80 ms. Then the oldest are thinned out, 30 at a time, to the first of them: one for every half minute. If the step is such a long one, a
    single copy goes through it first, without the watchpoint of step 5, which costs most of the time. It stops at each place where a snapshot was, and there `ask`
    reads the variable. virtax takes a snapshot of the copy at the last place where the value is not there yet, and at the next one. The copy goes on to the
    end of the half minute and is held against the real snapshot there. Then the question is only about the second between the copy's two snapshots. If the value went away

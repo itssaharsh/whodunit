@@ -156,6 +156,29 @@ func TestThin(t *testing.T) {
 	}
 }
 
+// Only the last captures count, and one slow one among them does not.
+func TestSlow(t *testing.T) {
+	var r recorder
+	for n, c := range []struct {
+		wait time.Duration
+		slow bool
+	}{{2 * longWait, false}, {longWait / 2, false}, {2 * longWait, true}} {
+		times := settle
+		if n == 0 {
+			times-- // too few to say
+		}
+		for range times {
+			r.shut = append(r.shut, c.wait)
+		}
+		if n == 1 {
+			r.shut[len(r.shut)-1] = 5 * longWait
+		}
+		if r.slow() != c.slow {
+			t.Errorf("after %d waits of %s: slow is %v", len(r.shut), c.wait, !c.slow)
+		}
+	}
+}
+
 // Without root there is no device and no recording. That must come out before the server is started in the machine.
 func TestNoDevice(t *testing.T) {
 	if os.Geteuid() == 0 {
