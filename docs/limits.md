@@ -39,19 +39,20 @@
 
 ## How long an answer takes
 
-- The newest 30 snapshots are a second apart. In that half minute an answer took 5 to 10 seconds with about 500 requests a second, 17 with 1,000.
-- Older snapshots are half a minute apart. One copy goes through that half minute and finds the second in it, and only that is replayed three times. At 20,000 requests a second,
-  with about 600,000 packets in the half minute, such an answer took 58 to 62 seconds.
+- All snapshots of a recording are a second apart, as long as virtax's storage has room. With about 500 requests a second an answer took 5 to 10 seconds, 17 with 1,000.
+  At the end of ten minutes at 20,000 requests a second it took 64.6, 76.2 and 80.9 seconds on our AWS machine.
+- When the storage runs short, the oldest are thinned out to one for every half minute. One copy goes through that half minute and finds the second in it, and only that is replayed three times.
+  At 20,000 requests a second, with about 600,000 packets in the half minute, such an answer took 58 to 62 seconds on virtax 0.1.19, where that was so for all but the newest 30, and 115.2 and 128.2 on 0.1.24.
 - `-try` adds six times the time from the first snapshot to the wrong number, because the copies run at the pace of then, and keeps those packets in memory. `-times 1`
   makes it one run of each build, and one replay.
-- After about 11 minutes at a snapshot a second everything older is one step. We filled virtax's storage with five snapshots a second: a question into the oldest
-  165 seconds got the right line and request after 160 ([output](../results/storage.txt)).
+- When there is no room even for the thinned-out ones, the snapshots stop, the server runs on, and all that comes after is one step. On virtax 0.1.19 we filled the storage with five snapshots a second:
+  a question into a step of 165 seconds got the right line and request after 160 ([output](../results/storage.txt)).
 
 ## How long it can record
 
-- Measured: ten minutes of Redis at 20,000 requests a second, twenty-five times. A recording had 603 or 604 snapshots, about 75 MiB of virtax's storage each (44 GiB in
-  all), and 6 GB of packets (`-log 14`; without it the newest 4 GB are kept).
-- Calculated from that, for a pool of 160 GiB of which virtax keeps 64 GiB in reserve: about 1,300 snapshots, so 21 minutes at one a second, or three and
-  a half hours with `-every 10s`. Then the snapshots stop and the server runs on.
+- Measured: ten minutes of Redis at 15,000 to 20,000 requests a second, thirty-five times. On virtax 0.1.24 the six hundred snapshots of a recording take 75 to 80 GiB of virtax's storage, about
+  130 MiB each, and the packets 4 to 6 GB (`-log 14`; without it the newest 4 GB are kept).
+- Calculated from that, for a pool of 160 GiB of which virtax keeps 40 GiB in reserve: about 900 snapshots, so a quarter of an hour at one a second, or two and a half hours with `-every 10s`.
+  Then the oldest are thinned out and the recording goes on. virtax also wants 20 GiB of the host's own disk free.
 - The storage is free again when the machine is removed. For a new series of recordings, take a new machine.
 - You can ask while the recording runs.

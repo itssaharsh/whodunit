@@ -31,4 +31,5 @@ that set it off ([output](../results/fresh/second.txt), [table](../docs/measurem
 **A third run**, 24 December, 14:26 UTC, build of commit 07abb88, after a code review, and **a fourth**, 19:49 UTC, build of commit 38d0532, which has `ask -try`: the same results as in
 the second (output of the [third](../results/fresh/third.txt) and the [fourth](../results/fresh/fourth.txt)). **A fifth and a sixth**, 22:46 and 22:53 UTC, build of commit 25bc80f, which answers
 faster about a moment long ago: the same again, with a snapshot every second and with one every 200 ms
-([fifth](../results/fresh/fifth.txt), [sixth](../results/fresh/often.txt), [table](../docs/measurements.md#ten-old-mistakes-in-released-servers)).
+([fifth](../results/fresh/fifth.txt), [sixth](../results/fresh/often.txt)). **A seventh**, 28 December, 10:57 UTC, build of commit d596c0b, on virtax 0.1.24 and a boxd machine: the same again
+([output](../results/fresh/seventh.txt), [table](../docs/measurements.md#ten-old-mistakes-in-released-servers)).

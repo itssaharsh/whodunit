@@ -89,7 +89,7 @@ def unseen():
 def current():
     """All ten with the current version: the newest output of each list."""
     newest = lambda where, *outputs: next(filter(None, (cases(where, output) for output in outputs)))
-    return newest("unseen", "unseen/seventh.txt", "unseen/sixth.txt") + newest("fresh", "fresh/sixth.txt", "fresh/fifth.txt")
+    return newest("unseen", "unseen/seventh.txt", "unseen/sixth.txt") + newest("fresh", "fresh/seventh.txt", "fresh/fifth.txt")
 
 def often():
     """The ten again with a snapshot every 200 ms: those around the mistake are gone when the question comes."""
@@ -182,7 +182,7 @@ def long():
 
 def windows():
     rows = []
-    text = read("windows-c911ee2.txt")
+    text = read("windows-1fb81cc.txt")
     for m, part in parts(text, r"^(?:=== (windows|expiring|chapters|coarse);|-- (one byte changed)).*$"):
         same = re.search(r"^(\d+) of (\d+) windows the same", part, re.M)
         none = re.search(r"^(\d+) of these had no request", part, re.M)

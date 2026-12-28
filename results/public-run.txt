@@ -1,40 +1,40 @@
-make demo on one of GitHub's free runners (ubuntu-26.04), with virtax 0.1.19 on that runner, 2026-12-24 22:45 UTC
-https://github.com/itssaharsh/whodunit/actions/runs/51680526251, commit 25bc80f
-kernel 7.0.0-1024-azure, AMD EPYC 7763, 4 processors, 15 GiB
+make demo on one of GitHub's free runners (ubuntu-26.04), with virtax 0.1.24 on that runner, 2026-12-28 11:37 UTC
+https://github.com/itssaharsh/whodunit/actions/runs/52286542502, commit 6c4a03c
+kernel 7.0.0-1024-azure, AMD EPYC 9V74, 4 processors, 15 GiB
 bash examples/demo.sh
-making a machine; its messages are in /tmp/tmp.0WkGeKzfwl/machine.log
+making a machine; its messages are in /tmp/tmp.woNgMKMiAx/machine.log
 Wrote 3 KiB to /root/victim.c.
 Wrote 3 KiB to /root/victim-fixed.c.
-Saved 25.7 KiB of /root/victim-fixed in the machine mch_e719e6e77f6fc1a4f696 to victim-fixed.
+Saved 25.7 KiB of /root/victim-fixed in the machine mch_e5c448dae278fd1972df to victim-fixed.
 eight clients for 26 seconds; every session has a quota of 100, and one request will spoil that of session 17
-{"requests": 26000, "reconnects": 534, "wrong_quota": {"17": "=16961"}, "sent_at": 1798152396.3811002}
-recording mch_e719e6e77f6fc1a4f696: the server is at 10.9.0.2, a snapshot every 1s
-30 snapshots; 28776 packets in, 27145 out, 7.8 MB of log
-the server heard nothing for 54 ms at a snapshot (median), 101 ms at worst
+{"requests": 26000, "reconnects": 534, "wrong_quota": {"17": "=16961"}, "sent_at": 1798457869.5073206}
+recording mch_e5c448dae278fd1972df: the server is at 10.9.0.2, a snapshot every 1s
+30 snapshots; 28798 packets in, 27146 out, 7.7 MB of log
+the server heard nothing for 41 ms at a snapshot (median), 71 ms at worst
 victim-fixed is the same server with one line changed: it copies no more of a name than there is room for
 $ whodunit ask -without -try ./victim-fixed 'sessions[17].quota'
-sessions[17].quota is 16961 (4 bytes at 0x559397c063a8) at the last snapshot, 22:46:54.129
-it was 16961 from some moment between 22:46:36.114 and 22:46:37.118 (9 copies, 4.9 s)
-replay 1: rename_session at /root/victim.c:25; 1133 packets, 22 new connections, 0 forced, replies 6602 of 6602 bytes the same, 0.4 s; 3.5 MB of memory, 0 words differ
-replay 2: rename_session at /root/victim.c:25; 1133 packets, 22 new connections, 0 forced, replies 6602 of 6602 bytes the same, 0.4 s; 3.5 MB of memory, 0 words differ
-replay 3: rename_session at /root/victim.c:25; 1133 packets, 22 new connections, 0 forced, replies 6602 of 6602 bytes the same, 0.4 s; 3.5 MB of memory, 0 words differ
+sessions[17].quota is 16961 (4 bytes at 0x558ff696a3a8) at the last snapshot, 11:38:07.199
+it was 16961 from some moment between 11:37:49.190 and 11:37:50.190 (9 copies, 4.3 s)
+replay 1: rename_session at /root/victim.c:25; 1104 packets, 20 new connections, 0 forced, replies 6375 of 6375 bytes the same, 0.3 s; 3.5 MB of memory, 0 words differ
+replay 2: rename_session at /root/victim.c:25; 1104 packets, 20 new connections, 0 forced, replies 6375 of 6375 bytes the same, 0.3 s; 3.5 MB of memory, 0 words differ
+replay 3: rename_session at /root/victim.c:25; 1104 packets, 20 new connections, 0 forced, replies 6375 of 6375 bytes the same, 0.3 s; 3.5 MB of memory, 0 words differ
 
 sessions[17].quota was set to 16961 by rename_session at /root/victim.c:25
-    #0  0x00007f7cb958851f in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
-    #1  0x0000559397c03631 in rename_session (id=<optimized out>, name=0x7fffbdf07810 'x' <repeats 32 times>, "AB") at /root/victim.c:25
-    #2  handle (line=<optimized out>, out=0x7fffbdf07c10 "=\n") at /root/victim.c:41
-    #3  serve (c=c@entry=0x5593999ef2c0) at /root/victim.c:61
-    #4  0x0000559397c03909 in main () at /root/victim.c:91
-that thread was working on: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:41810, sent at 22:46:36.367
-checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 11.8 s in all
+    #0  0x00007f5089a48799 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+    #1  0x0000558ff6967631 in rename_session (id=<optimized out>, name=0x7fff2e038710 'x' <repeats 32 times>, "AB") at /root/victim.c:25
+    #2  handle (line=<optimized out>, out=0x7fff2e038b10 "+OK\n") at /root/victim.c:41
+    #3  serve (c=c@entry=0x5590014b92f0) at /root/victim.c:61
+    #4  0x0000558ff6967909 in main () at /root/victim.c:91
+that thread was working on: "N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n" from 10.9.0.1:58466, sent at 11:37:49.507
+checked: 3 of 3 replays ended as the real machine did: the same replies and the same writable memory, word for word; 9.6 s in all
 left out of the comparison, each for a reason known before anything is compared (most bytes in one replay):
-  9296 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
+  9040 bytes below the end of a thread's stack, where no program may read; 0 words differed there in all
   67100672 bytes in the file and the data of whodunit's shim: the answers it writes down, not the server's memory; not read at all
   4096 bytes on the stacks of whodunit's shim, which are not the server's; 162 words differed there in all
-  32 bytes where the kernel writes which processor a thread runs on (rseq); 3 words differed there in all
-one more copy got the same packets without the 125 of 10.9.0.1:41810 and ran by itself: at its end sessions[17].quota is 100
+  32 bytes where the kernel writes which processor a thread runs on (rseq); 1 words differed there in all
+one more copy got the same packets without the 59 of 10.9.0.1:58466 and ran by itself: at its end sessions[17].quota is 100
 so without that client it is not so
-for each of 3 runs two more copies start the server anew at 22:46:27.111 and get all 10834 packets up to 22:46:37.118, at the pace of then
+for each of 3 runs two more copies start the server anew at 11:37:40.188 and get all 10737 packets up to 11:37:50.190, at the pace of then
 run 1: with the old build it is 16961
 run 1: with ./victim-fixed it is 100
 run 2: with the old build it is 16961
@@ -44,13 +44,13 @@ run 3: with ./victim-fixed it is 100
 so with ./victim-fixed it is not so
 
 now we change one byte of the recording: the last letter of the name that was too long, which the server wrote into the quota
-byte: packet 9977, b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n' is now b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAC\n'
+byte: packet 9989, b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAB\n' is now b'N 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAC\n'
 $ whodunit ask 'sessions[17].quota'
-sessions[17].quota is 16961 (4 bytes at 0x559397c063a8) at the last snapshot, 22:46:54.129
-it was 16961 from some moment between 22:46:36.114 and 22:46:37.118 (9 copies, 4.9 s)
-whodunit: not proven: replay 1 of 3: the replay left 17217, the real machine 16961 (1133 packets, 22 new connections, 0 forced, replies 6602 of 6602 bytes the same, 0.4 s)
+sessions[17].quota is 16961 (4 bytes at 0x558ff696a3a8) at the last snapshot, 11:38:07.199
+it was 16961 from some moment between 11:37:49.190 and 11:37:50.190 (9 copies, 4.6 s)
+whodunit: not proven: replay 1 of 3: the replay left 17217, the real machine 16961 (1104 packets, 20 new connections, 0 forced, replies 6375 of 6375 bytes the same, 0.3 s)
 the replay does not end as the real server did, so whodunit names no line
-│ Stopping machine mch_e719e6e77f6fc1a4f696
-Removed the machine mch_e719e6e77f6fc1a4f696.
-Removed its disks dsk_8fa1d8132c03b4524a31.
-Removed the network net_b3c18a0307bf1533a0b1.
+│ Stopping machine mch_e5c448dae278fd1972df
+Removed the machine mch_e5c448dae278fd1972df.
+Removed its disks dsk_a8abab404a17c5bb55f9.
+Removed the network net_3f1eb6f15ff24ca4495c.

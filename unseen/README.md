@@ -43,6 +43,7 @@ run. **This run is the result.**
 - 24 December, 19:45 UTC, build of commit 38d0532, which has `ask -try`: the same as before ([output](../results/unseen/fifth.txt)).
 - 24 December, 22:42 UTC, build of commit 25bc80f, which answers faster about a moment long ago: the same as before ([output](../results/unseen/sixth.txt)). Then once more with
   a snapshot every 200 ms (`EVERY=200ms`), so that the snapshots around the mistake are gone when the question comes: the same lines ([output](../results/unseen/often.txt)).
+- 28 December, 10:52 UTC, build of commit d596c0b, on virtax 0.1.24 and a boxd machine: the same as before ([output](../results/unseen/seventh.txt)).
 
 The questions are in `list.json`. Some are long, because gdb has to be told the way to a key's value through Redis' tables.
 11: the fix of 3 December 2026 is in the project's public repository and in no release yet. It is not our find.
